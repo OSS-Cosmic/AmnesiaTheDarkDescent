@@ -41,6 +41,10 @@ project "Newton"
         disablewarnings { "4312" }
     filter "system:linux"
         defines { "_LINUX_VER", "_LINUX_VER_64" }
+    filter "system:macosx"
+        -- arm64: dgTypes.h drops DG_BUILD_SIMD_CODE (SSE-only) on non-x86, so
+        -- Newton runs its scalar paths.
+        defines { "_MAC_VER" }
     filter "toolset:gcc or clang"
         buildoptions { "-Wno-extern-c-compat" }
     filter {}

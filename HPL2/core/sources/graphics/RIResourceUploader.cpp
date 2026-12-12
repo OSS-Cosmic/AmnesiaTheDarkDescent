@@ -12,6 +12,16 @@
 #include <algorithm>
 #include <cassert>
 #include <cstring>
+#if (DEVICE_IMPL_MTL)
+#include "graphics/RIMTL.h"
+#endif
+
+// Backends whose upload sets recycle through an RI timeline rather than
+// native fences (D3D12, Metal).
+static inline bool ri_upl_timeline_backend() {
+  return RIIsTargetSelected(RI_DEVICE_API_D3D12) ||
+         RIIsTargetSelected(RI_DEVICE_API_MTL);
+}
 
 // Wait for the active set's fence (signalled means the GPU is done with the
 // previous use), free overflow temporaries, reset the pool, begin the cmd
@@ -55,17 +65,19 @@ static VkCommandBuffer __AcquireCmd(struct RIDevice *device,
   return VK_NULL_HANDLE;
 }
 
-#if (DEVICE_IMPL_D3D12)
+#if (DEVICE_IMPL_D3D12 || DEVICE_IMPL_MTL)
 static void __AcquireCmdD3D12(struct RIDevice *device,
                               struct RITransferCommandGroup *group) {
-  if (!RIIsTargetSelected(RI_DEVICE_API_D3D12) || group->is_recording)
+  if (!ri_upl_timeline_backend() || group->is_recording)
     return;
 
   const size_t set = group->active_set;
   if (group->d3d12_set_signal_values[set] > 0)
     group->d3d12_timeline.wait(device, group->d3d12_set_signal_values[set]);
+#if (DEVICE_IMPL_D3D12)
   if (group->d3d12_mip_owner)
     group->d3d12_mip_owner->reclaim(*device, uint32_t(set));
+#endif
 
   group->staging_buffer_offset = 0;
   for (size_t j = 0; j < (size_t)arrlen(group->temporary_buffers[set]); j++)
@@ -128,6 +140,27 @@ static void __InitTransferCommandGroup(struct RIDevice *device,
       group->temporary_buffers[i] = NULL;
     }
 #endif
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    group->d3d12_timeline.init(device);
+    if (mtlc_shared_event_is_nil(group->d3d12_timeline.mtl.event))
+      return;
+    for (size_t i = 0; i < RI_RESOURCE_MAX_SETS; i++) {
+      group->cmd_pool[i].init(device, queue);
+      group->cmd[i].init(device, &group->cmd_pool[i]);
+      group->staging_buffer[i] = RIBuffer::create(
+          device, {(uint64_t)RI_RESOURCE_STAGE_BUFFER_SIZE,
+                   RI_BUFFER_USAGE_TRANSFER_SRC | RI_BUFFER_USAGE_TRANSFER_DST,
+                   RI_MEMORY_HOST_UPLOAD, 0});
+      if (group->staging_buffer[i].isEmpty()) {
+        __FreeTransferCommandGroup(device, group);
+        return;
+      }
+      group->d3d12_set_signal_values[i] = 0;
+      group->temporary_buffers[i] = NULL;
+    }
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     group->d3d12_timeline.init(device);
@@ -183,6 +216,23 @@ static void __FreeTransferCommandGroup(struct RIDevice *device,
       vkDestroyFence(device->vk.device, group->vk.fences[i], NULL);
       vkDestroySemaphore(device->vk.device, group->vk.semaphores[i], NULL);
     }
+#endif
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    for (size_t i = 0; i < RI_RESOURCE_MAX_SETS; i++) {
+      if (group->d3d12_set_signal_values[i] > 0)
+        group->d3d12_timeline.wait(device, group->d3d12_set_signal_values[i]);
+      for (size_t j = 0; j < (size_t)arrlen(group->temporary_buffers[i]); j++)
+        group->temporary_buffers[i][j].dispose(device);
+      arrfree(group->temporary_buffers[i]);
+      if (!group->cmd[i].isEmpty())
+        group->cmd[i].dispose(device);
+      group->cmd_pool[i].dispose(device);
+      if (!group->staging_buffer[i].isEmpty())
+        group->staging_buffer[i].dispose(device);
+    }
+    group->d3d12_timeline.dispose(device);
+  }
 #endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
@@ -306,8 +356,8 @@ void RI_FreeResourceUploader(struct RIDevice *device,
 void RI_ResourceBeginCopyBuffer(struct RIDevice *device,
                                 struct RIResourceUploader *res,
                                 struct RIResourceBufferTransaction *trans) {
-  if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
-#if (DEVICE_IMPL_D3D12)
+  if (ri_upl_timeline_backend()) {
+#if (DEVICE_IMPL_D3D12 || DEVICE_IMPL_MTL)
     __AcquireCmdD3D12(device, &res->upload_resource);
 #endif
   } else {
@@ -356,8 +406,8 @@ void RI_ResourceEndCopyBuffer(struct RIDevice *device,
     }
   }
 #endif
-#if (DEVICE_IMPL_D3D12)
-  if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
+#if (DEVICE_IMPL_D3D12 || DEVICE_IMPL_MTL)
+  if (ri_upl_timeline_backend()) {
     __AcquireCmdD3D12(device, &res->upload_resource);
     struct RICmd *barrierCmd =
         &res->upload_resource.cmd[res->upload_resource.active_set];
@@ -389,8 +439,8 @@ void RI_ResourceEndCopyBuffer(struct RIDevice *device,
 void RI_ResourceBeginCopyTexture(struct RIDevice *device,
                                  struct RIResourceUploader *res,
                                  struct RIResourceTextureTransaction *trans) {
-#if (DEVICE_IMPL_D3D12)
-  if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
+#if (DEVICE_IMPL_D3D12 || DEVICE_IMPL_MTL)
+  if (ri_upl_timeline_backend()) {
     const struct RIFormatProps *formatProps = GetRIFormatProps(trans->format);
     const uint64_t alignedRowPitch = RIFormatAlignRowPitch(
         trans->rowPitch,
@@ -452,8 +502,8 @@ void RI_ResourceBeginCopyTexture(struct RIDevice *device,
 void RI_ResourceEndCopyTexture(struct RIDevice *device,
                                struct RIResourceUploader *res,
                                struct RIResourceTextureTransaction *trans) {
-#if (DEVICE_IMPL_D3D12)
-  if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
+#if (DEVICE_IMPL_D3D12 || DEVICE_IMPL_MTL)
+  if (ri_upl_timeline_backend()) {
     const struct RIFormatProps *formatProps = GetRIFormatProps(trans->format);
     const uint32_t rowBlockNum = trans->alignRowPitch / formatProps->stride;
     const uint32_t bufferRowLength = rowBlockNum * formatProps->blockWidth;
@@ -585,6 +635,16 @@ void RI_ResourceEndCopyTexture(struct RIDevice *device,
 }
 
 bool RI_FormatSupportsMipGeneration(struct RIDevice *device, uint32_t format) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    // -generateMipmapsForTexture: needs a color-renderable, filterable format.
+    (void)device;
+    const struct RIFormatProps *props = GetRIFormatProps(format);
+    return props && !props->isCompressed && props->blockWidth == 1 &&
+           !props->isDepth && !props->isInteger && !props->isExpShared &&
+           RIFormatToMTL(format) != MTLC_PIXEL_FORMAT_INVALID;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
     return RID3D12_MipFormatSupported(*device, format, false);
@@ -616,6 +676,19 @@ bool RI_FormatSupportsMipGeneration(struct RIDevice *device, uint32_t format) {
 void RI_ResourceGenerateMips(struct RIDevice *device,
                              struct RIResourceUploader *res,
                              struct RIGenerateMipsDesc *desc) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    if (!desc || desc->mipNum <= 1)
+      return;
+    // Metal regenerates the whole chain of every slice from its mip 0; the
+    // uploader has just written those, so the wider range is harmless.
+    __AcquireCmdD3D12(device, &res->upload_resource);
+    RIMTL_GenerateMipmaps(
+        res->upload_resource.cmd[res->upload_resource.active_set],
+        &desc->target);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     assert(desc);
@@ -784,11 +857,11 @@ RI_VKFlushResourceUpdate(struct RIDevice *device,
 }
 #endif
 
-#if (DEVICE_IMPL_D3D12)
+#if (DEVICE_IMPL_D3D12 || DEVICE_IMPL_MTL)
 struct RIResourceUploaderD3D12Result
 RI_D3D12FlushResourceUpdate(struct RIDevice *device,
                             struct RIResourceUploader *res) {
-  assert(RIIsTargetSelected(RI_DEVICE_API_D3D12));
+  assert(ri_upl_timeline_backend());
   struct RITransferCommandGroup *group = &res->upload_resource;
   const size_t active = group->active_set;
   if (!group->is_recording)

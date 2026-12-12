@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // Interpolated fallback. It emits the same material inputs as reconstruction
 // (albedo, world position, view normal, UV/material/object IDs) without using
 // barycentrics or any ray-tracing module.
@@ -13,7 +14,7 @@ V vsMain(uint vertexID : SV_VertexID, uint drawInst : SV_InstanceID,
          uint baseInst : SV_StartInstanceLocation)
 {
     uint id = drawInst + baseInst;
-    UniformObject obj = gSceneObjects[id];
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(id);
     StandardRasterVertex vertex = fetchStandardRasterVertex(obj, vertexID);
     float4 worldPosition = mul(obj.modelMat, float4(vertex.position, 1.0f));
     V v;
@@ -52,7 +53,7 @@ O psMain(V v)
     vertexData.normalW = v.normalV;
     vertexData.texC = uv;
     if (materialAlphaTest(vertexData, v.materialID,
-                          gSceneObjects[v.objectID].dissolveAmount))
+                          BINDLESS_SCENE_OBJECTS(v.objectID).dissolveAmount))
         discard;
 
     O o;

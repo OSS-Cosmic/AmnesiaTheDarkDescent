@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 /// Copyright 2023 Michael Pollind
 /// SPDX-License-Identifier: GPL-3.0
 //
@@ -77,7 +78,7 @@ float4 psMain(WaterVSOut psIn) : SV_TARGET
     float2 dBaseUvDy = ddy(psIn.uv);
     float3 dpdx = ddx(psIn.posW);
     float3 dpdy = ddy(psIn.posW);
-    UniformObject obj   = gSceneObjects[psIn.objectId];
+    UniformObject obj   = BINDLESS_SCENE_OBJECTS(psIn.objectId);
     WaterMaterial water = loadWaterMaterial(obj.materialID);
 
     // Transmission and reflection share visibility; the ADD pass contributes

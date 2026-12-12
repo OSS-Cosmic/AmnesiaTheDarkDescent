@@ -1,4 +1,5 @@
 #pragma once
+#include "BindlessAccess.h"
 
 // Shared path continuation and hit shading, extracted from
 // PathTracePass.rt.slang so a second, reduced-resolution producer can reuse the
@@ -155,7 +156,7 @@ public void pathTraceHandleHit(TriangleHit triangleHit, inout ScatterPayload sca
     scatterPayload.coneWidth       = cone.width;
     scatterPayload.coneSpreadAngle = cone.spreadAngle;
 
-    uint materialID = gSceneObjects[triangleHit.instanceID].materialID;
+    uint materialID = BINDLESS_SCENE_OBJECTS(triangleHit.instanceID).materialID;
 
     // Refractive glass / water: a delta interface, not a shaded vertex. Bend or
     // reflect the ray and continue without NEE, BSDF evaluation or Russian
@@ -187,7 +188,7 @@ public void pathTraceHandleHit(TriangleHit triangleHit, inout ScatterPayload sca
         return;
     }
 
-    float illuminationAmount = gSceneObjects[triangleHit.instanceID].illuminationAmount;
+    float illuminationAmount = BINDLESS_SCENE_OBJECTS(triangleHit.instanceID).illuminationAmount;
     DiffuseShading sd = prepareDiffuseShading(v, materialID, illuminationAmount,
                                               texLodBase, surfaceFootprintW,
                                               /*decodeRoughness=*/true,

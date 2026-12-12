@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // LightGridBuildPass — builds the coarse, camera-centered world-space light
 // grid used by the path tracer's NEE, the direct-lighting passes and the
 // MainCompositePass direct cull.
@@ -232,11 +233,11 @@ void binLights(uint3 dispatchThreadId: SV_DispatchThreadID)
     for (uint k = 0u; k < top.count; ++k)
     {
         running += top.w[k];
-        gLightGridList[flat * kLightsPerCellMax + k]   = top.id[k];
-        gLightGridWeight[flat * kLightsPerCellMax + k] = running;
+        BINDLESS_LIGHT_GRID_LIST(flat * kLightsPerCellMax + k)   = top.id[k];
+        BINDLESS_LIGHT_GRID_WEIGHT(flat * kLightsPerCellMax + k) = running;
     }
 
     // Every cell written → no host clear. The change fraction rides in the
     // spare high bits; readers unpack through getCellLights.
-    gLightGridCount[flat] = lightGridPackCount(top.count, change.fraction());
+    BINDLESS_LIGHT_GRID_COUNT(flat) = lightGridPackCount(top.count, change.fraction());
 }

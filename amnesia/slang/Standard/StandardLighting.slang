@@ -1,4 +1,5 @@
 #pragma once
+#include "BindlessAccess.h"
 
 // RT-free lighting for the Standard renderer.  The record declarations below
 // are deliberately kept in this module: StandardLightData.h is their CPU
@@ -166,7 +167,7 @@ public float standardRadialFalloff(uint textureIndex, float distanceSquared)
     if (!isfinite(distanceSquared) || distanceSquared >= 1.0f || distanceSquared < 0.0f)
         return 0.0f;
     if (textureIndex == kInvalidTextureIndex) return 1.0f;
-    return gTextures2D[NonUniformResourceIndex(textureIndex)].SampleLevel(
+    return BINDLESS_TEX2D(NonUniformResourceIndex(textureIndex)).SampleLevel(
         standardRampSampler, float2(saturate(distanceSquared), 0.5f), 0.0f).x;
 }
 
@@ -194,7 +195,7 @@ public float standardConeFalloff(uint textureIndex, float oneMinusCos,
         return 0.0f;
     if (textureIndex == kInvalidTextureIndex)
         return 1.0f;
-    return gTextures2D[NonUniformResourceIndex(textureIndex)].SampleLevel(
+    return BINDLESS_TEX2D(NonUniformResourceIndex(textureIndex)).SampleLevel(
         standardRampSampler,
         float2(saturate(oneMinusCos / oneMinusCosHalfFov), 0.5f), 0.0f).x;
 }
@@ -233,11 +234,11 @@ public float3 standardSampleGobo(uint textureIndex, float2 uv,
     {
         uint a = textureIndex & ~kAnimatedTextureBit;
         float frame = (float)animFrame(gPerFrame.afT,
-                                       gAnimTex[NonUniformResourceIndex(a)]);
-        return gTextures2DArray[NonUniformResourceIndex(a)].SampleGrad(
+                                       BINDLESS_ANIM_TEX(NonUniformResourceIndex(a)));
+        return BINDLESS_TEX2DARRAY(NonUniformResourceIndex(a)).SampleGrad(
             standardGoboSampler, float3(uv, frame), uvDx, uvDy).rgb;
     }
-    return gTextures2D[NonUniformResourceIndex(textureIndex)].SampleGrad(
+    return BINDLESS_TEX2D(NonUniformResourceIndex(textureIndex)).SampleGrad(
         standardGoboSampler, uv, uvDx, uvDy).rgb;
 }
 
@@ -332,7 +333,7 @@ public float3 standardPointLight(StandardLightSurface s, float3 V,
         if (!standardFinite3(localDir) ||
             (localDir.x == 0.0f && localDir.y == 0.0f && localDir.z == 0.0f))
             return float3(0.0f);
-        gobo = gTexturesCube[NonUniformResourceIndex(light.goboTexture)]
+        gobo = BINDLESS_TEXCUBE(NonUniformResourceIndex(light.goboTexture))
              .Sample(standardGoboSampler, localDir).rgb;
     }
     return standardLegacyLight(s, V, L, light.color * gobo, attenuation, visibility,

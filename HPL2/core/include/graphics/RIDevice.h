@@ -14,6 +14,7 @@
 #include "graphics/RICommand.h"
 #include "graphics/RIDescriptor.h"
 #include "graphics/RID3D12.h"
+#include "graphics/RIMTL.h"
 #include <cassert>
 #include <cstring>
 
@@ -75,6 +76,12 @@ struct RIRenderer {
       uint32_t enableGpuValidation : 1;
     } d3d12;
 #endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      // MTLCreateSystemDefaultDevice(); owned, released by ShutdownRIRenderer.
+      struct mtlc_device device;
+    } mtl;
+#endif
   };
 };
 
@@ -119,27 +126,19 @@ bool RIQueryMemoryStats(const struct RIDevice *device,
 void RISealRetiredBuffers(struct RIDevice *device, uint64_t timelineValue);
 void RIReclaimRetiredBuffers(struct RIDevice *device, uint64_t completedValue);
 
-// Active backend (RIDeviceAPI_e); defined in RIRenderer.cpp. Always available:
-// single-backend builds know the answer at compile time and use
-// RI_ACTIVE_BACKEND_API below for that, but callers that only need the value at
-// runtime -- the SDK loaders, which cache a verdict per backend -- would
-// otherwise have to repeat this #if at every call site.
+// Active backend (RIDeviceAPI_e); defined in RIRenderer.cpp. RI_DEVICE_API_UNKNOWN
+// until InitRIRenderer picks one, and again after ShutdownRIRenderer.
 uint8_t RIActiveBackendApi();
 
-#if !DEVICE_MULTI_BACKEND
-#if DEVICE_IMPL_VULKAN
-#define RI_ACTIVE_BACKEND_API RI_DEVICE_API_VK
-#elif DEVICE_IMPL_D3D12
-#define RI_ACTIVE_BACKEND_API RI_DEVICE_API_D3D12
-#endif
-#endif
-
+// Backend-specific code is written as
+//   #if (DEVICE_IMPL_X)
+//     if (RIIsTargetSelected(RI_DEVICE_API_X)) { ... }
+//   #endif
+// The #if drops backends that are not compiled in; the runtime check picks the
+// live one among those that are. The check is always against the renderer's
+// actual choice, so a build can never claim a backend it is not running.
 static inline bool RIIsTargetSelected(uint8_t targetApi) {
-#if DEVICE_MULTI_BACKEND
   return targetApi == RIActiveBackendApi();
-#else
-  return targetApi == RI_ACTIVE_BACKEND_API;
-#endif
 }
 
 #if (DEVICE_IMPL_VULKAN)
@@ -199,6 +198,13 @@ struct RIBackendInit {
       uint8_t validationLevel; // RID3D12ValidationLevel_e
       uint8_t dredMode;        // RID3D12DredMode_e
     } d3d12;
+#endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      // Metal API validation is an environment switch (MTL_DEBUG_LAYER=1),
+      // read by the runtime before any device exists; this only logs intent.
+      uint32_t enableValidation : 1;
+    } mtl;
 #endif
 #if (DEVICE_IMPL_VULKAN)
     struct {
@@ -445,6 +451,15 @@ struct RIPhysicalAdapter {
       uint8_t isWarp : 1;
     } d3d12;
 #endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      void *device; // id<MTLDevice>, borrowed from RIRenderer::mtl.device
+      uint8_t argumentBuffersTier; // mtlc_argument_buffers_tier
+      uint8_t hasUnifiedMemory : 1;
+      uint8_t isMetal3 : 1;     // MTLGPUFamilyMetal3: gpuAddress / gpuResourceID
+      uint8_t isAppleGPU : 1;   // MTLGPUFamilyApple7+ (Apple Silicon)
+    } mtl;
+#endif
   };
 };
 
@@ -511,6 +526,26 @@ struct RIDevice {
       uint32_t nextGeometrySrvIndex;
     } d3d12;
 #endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      struct mtlc_device device; // retained reference to the renderer's device
+      // One MTLCommandQueue per RI queue slot; Metal queues are untyped, so
+      // graphics/compute/copy only differ by which slot submits.
+      struct mtlc_command_queue queues[RI_QUEUE_LEN];
+      // Device-wide occlusion results. A render pass must name its visibility
+      // buffer before its encoder exists, long before any query is begun, so
+      // every pass attaches this one buffer and each RIQueryPool owns a range.
+      struct mtlc_buffer visibilityBuffer; // Shared, owned
+      uint32_t visibilityCapacity;         // bytes
+      uint32_t visibilityUsed;             // bytes handed out (bump only)
+      // Buffers shaders reach through raw gpuAddress pointers (vertex streams
+      // in UniformObject, bindless buffers). Metal only makes resident what an
+      // encoder names, so every encoder that binds gBindless also declares
+      // these with useResources. Owned; RIMTL.cpp.
+      struct RIMTLResidency *residency;
+      uint8_t hasUnifiedMemory : 1;
+    } mtl;
+#endif
   };
 };
 
@@ -522,6 +557,10 @@ inline bool RITexture::isEmpty() const {
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
     return RID3D12_TextureIsEmpty(*this);
+#endif
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL))
+    return mtlc_texture_is_nil(mtl.texture);
 #endif
   assert(false && "unhandled backend");
   return true;
@@ -536,6 +575,10 @@ inline bool RIBuffer::isEmpty() const {
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
     return RID3D12_BufferIsEmpty(*this);
 #endif
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL))
+    return mtlc_buffer_is_nil(mtl.buffer);
+#endif
   assert(false && "unhandled backend");
   return true;
 }
@@ -548,6 +591,10 @@ inline bool RITextureView::isEmpty() const {
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
     return RID3D12_TextureViewIsEmpty(*this);
+#endif
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL))
+    return mtlc_texture_is_nil(mtl.texture);
 #endif
   assert(false && "unhandled backend");
   return true;
@@ -562,6 +609,10 @@ inline bool RICmd::isEmpty() const {
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
     return d3d12.cmdList == nullptr || d3d12.allocator == nullptr;
 #endif
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL))
+    return mtlc_command_queue_is_nil(mtl.queue);
+#endif
   assert(false && "unhandled backend");
   return true;
 }
@@ -575,6 +626,10 @@ inline bool RISampler::isEmpty() const {
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
     return RID3D12_SamplerIsEmpty(*this);
 #endif
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL))
+    return mtlc_sampler_state_is_nil(mtl.sampler);
+#endif
   assert(false && "unhandled backend");
   return true;
 }
@@ -587,6 +642,10 @@ inline bool RIAccelStructure::isEmpty() const {
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
     return RID3D12_AccelStructureIsEmpty(*this);
+#endif
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL))
+    return true; // no Metal ray tracing
 #endif
   assert(false && "unhandled backend");
   return true;

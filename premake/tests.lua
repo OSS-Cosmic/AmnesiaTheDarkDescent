@@ -196,7 +196,9 @@ project "StandardWaterReflectionTests"
 
 -- Device-free coverage for the RIDescriptor builders.  It links the engine so
 -- the test calls the production builders, but uses fake backend handles and
--- never initializes a graphics device.
+-- never initializes a graphics device. The fakes are Vulkan handles (.vk), so
+-- the project is skipped on Metal-only macOS builds.
+if os.target() ~= "macosx" then
 project "RIDescriptorBuilderTests"
     kind "ConsoleApp"
     language "C++"
@@ -209,6 +211,7 @@ project "RIDescriptorBuilderTests"
     vulkan_includes()
     link_engine('tests')
     add_test_postbuild()
+end
 
 -- The bindless slot pools are pure CPU data structures (IndexPool + ObjectPool),
 -- so they test without Vulkan or the engine. Own directory because the

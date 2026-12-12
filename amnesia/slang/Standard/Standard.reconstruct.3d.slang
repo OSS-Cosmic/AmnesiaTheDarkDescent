@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // Fullscreen graphics reconstruction from the packed raster TriangleHit.
 // BDA triangle fetch makes this path equivalent to interpolated raster data,
 // including inverse-transpose normals and material UV transforms.
@@ -55,7 +56,7 @@ void triangleUVGradients(float4 c0, float4 c1, float4 c2,
         discard;
 
     TriangleHit hit = hitInfo.getTriangleHit();
-    UniformObject obj = gSceneObjects[hit.instanceID];
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(hit.instanceID);
     // Visibility is already coverage-tested. Do not re-run material alpha
     // after barycentric reconstruction, and do not reject the valid
     // far-plane hit accepted by the LEQUAL visibility depth test.

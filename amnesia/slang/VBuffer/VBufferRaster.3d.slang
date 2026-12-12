@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // Raster G-buffer pass — Slang port of amnesia/glsl/gbuffer.{vert,frag}.
 //
 // vsMain pulls position / uv from per-instance VkDeviceAddress arrays
@@ -60,7 +61,7 @@ VSOut vsMain(uint vertexID    : SV_VertexID,
 
     // Stream BDAs now live in the per-object UniformObject (folded in from the
     // former gOpaque*Handles buffers).
-    UniformObject obj = gSceneObjects[instanceID];
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(instanceID);
     uint64_t indexAddr = obj.indexHandle;
     uint64_t posAddr   = obj.posHandle;
     uint64_t uv0Addr   = obj.uv0Handle;
@@ -91,7 +92,7 @@ VSOut vsMain(uint vertexID    : SV_VertexID,
     o.prevClip   = mul(prevViewProj, prevWorldP);
     o.texC       = mul(obj.uvMat, float4(aUv, 0.0f, 1.0f)).xy;
     o.instanceID = instanceID;
-    o.materialID = gSceneObjects[instanceID].materialID;
+    o.materialID = BINDLESS_SCENE_OBJECTS(instanceID).materialID;
     return o;
 }
 
@@ -107,7 +108,7 @@ GBufferOut psMain(VSOut vsOut,
     VertexData v = {};
     v.texC = vsOut.texC;
     if (materialAlphaTest(v, vsOut.materialID,
-                          gSceneObjects[vsOut.instanceID].dissolveAmount))
+                          BINDLESS_SCENE_OBJECTS(vsOut.instanceID).dissolveAmount))
         discard;
 
     GBufferOut o;

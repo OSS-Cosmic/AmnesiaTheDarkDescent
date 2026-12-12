@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // Standard opaque decal resolve.  This is a separate fullscreen graphics pass
 // before lighting: it modifies only the reconstructed albedo and preserves its
 // alpha for the later lighting/output attachment.
@@ -49,7 +50,7 @@ float4 psMain(V v) : SV_TARGET0
     if (position.w <= 0.0f)
         return color;
 
-    UniformObject object = gSceneObjects[packed.x];
+    UniformObject object = BINDLESS_SCENE_OBJECTS(packed.x);
     float3 normalW = mul((float3x3)gPerFrame.invViewRotationMat,
                          normalView.xyz);
     uint count = object.decalList & 0xffu;

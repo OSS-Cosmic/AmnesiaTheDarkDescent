@@ -1,11 +1,18 @@
 #include "graphics/RIQuery.h"
 
 #include "graphics/RITypes.h"
+#if (DEVICE_IMPL_MTL)
+#include "graphics/RIMTL.h"
+#endif
 
 #include <cassert>
 #include <cstring>
 
 bool RIQueryPool::isEmpty() const {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL))
+    return mtl.base == UINT32_MAX;
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK))
     return vk.pool == VK_NULL_HANDLE;
@@ -24,6 +31,18 @@ bool RIQueryPool::init(struct RIDevice *device,
   if (!device || desc.queryCount == 0)
     return false;
 
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    // Counts land in the device visibility buffer, which is CPU-visible, so
+    // a pool needs no resolve step; precise counting is always available.
+    if (!RIMTL_QueryPoolInit(*device, *this, desc.queryCount))
+      return false;
+    queryCount = desc.queryCount;
+    resolvedCount = 0;
+    type = desc.type;
+    return true;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     if (!device->vk.device)
@@ -88,6 +107,10 @@ bool RIQueryPool::init(struct RIDevice *device,
 }
 
 void RIQueryPool::dispose(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL) && device)
+    RIMTL_QueryPoolDispose(*device, *this);
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     if (vk.pool && device && device->vk.device)
@@ -152,6 +175,14 @@ bool RIQueryPool::getResults(struct RIDevice *device, uint32_t first,
   if (first > queryCount || count > queryCount - first)
     return false;
 
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    // Mirrors D3D12: a range no resolve has published reads as not ready.
+    if (first + count > resolvedCount)
+      return false;
+    return RIMTL_QueryPoolResults(*device, *this, first, count, results);
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     // No WAIT bit: VK_NOT_READY is a valid "try again next frame", not an error.

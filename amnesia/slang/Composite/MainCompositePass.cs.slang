@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // Final composite pass.
 //
 // Evaluates hard gobo spotlight diffuse lighting after denoising. Reads the
@@ -227,7 +228,7 @@ void csMain(uint3 tid : SV_DispatchThreadID)
     }
 
     TriangleHit triangleHit = hitInfo.getTriangleHit();
-    UniformObject obj = gSceneObjects[triangleHit.instanceID];
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(triangleHit.instanceID);
 
     if (overlayMode == kOverlayModeShadowFlag)
     {

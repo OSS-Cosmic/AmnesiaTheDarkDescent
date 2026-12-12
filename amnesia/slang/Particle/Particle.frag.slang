@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 /// Copyright © 2009-2020 Frictional Games
 /// Copyright 2023 Michael Pollind
 /// SPDX-License-Identifier: GPL-3.0
@@ -45,7 +46,7 @@ struct ParticleVSOut
 [shader("fragment")]
 float4 psMain(ParticleVSOut psIn) : SV_TARGET
 {
-    UniformObject       obj = gSceneObjects[psIn.objectId];
+    UniformObject       obj = BINDLESS_SCENE_OBJECTS(psIn.objectId);
     // Particle materials are all Type="translucent", so the material blob is
     // tagged MATERIAL_TYPE_TRANSLUCENT. Read them the same way Translucent.frag does.
     TranslucentMaterial mat = loadTranslucentMaterial(obj.materialID);

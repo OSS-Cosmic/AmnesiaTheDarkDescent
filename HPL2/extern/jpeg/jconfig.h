@@ -29,6 +29,17 @@ typedef unsigned char boolean;
 #define TRUE	1
 #endif
 #define HAVE_BOOLEAN		/* prevent jmorecfg.h from redefining it */
+#elif defined(__APPLE__)
+/* macOS builds DevIL (C++) with clang, which -- unlike gcc -fpermissive -- rejects
+ * int -> enum conversions, so use the plain-int boolean jmorecfg.h itself offers. */
+typedef int boolean;
+#ifndef FALSE
+#define FALSE	0
+#endif
+#ifndef TRUE
+#define TRUE	1
+#endif
+#define HAVE_BOOLEAN
 #endif
 
 #define HAVE_STDDEF_H

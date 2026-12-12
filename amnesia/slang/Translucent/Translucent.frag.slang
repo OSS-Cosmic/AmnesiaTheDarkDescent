@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 /// Copyright © 2009-2020 Frictional Games
 /// Copyright 2023 Michael Pollind
 /// SPDX-License-Identifier: GPL-3.0
@@ -150,7 +151,7 @@ float2 refractionDirection(TranslucentVSOut v, TranslucentMaterial m)
 [shader("fragment")]
 float4 psMain(TranslucentVSOut psIn) : SV_TARGET
 {
-    UniformObject       obj = gSceneObjects[psIn.objectId];
+    UniformObject       obj = BINDLESS_SCENE_OBJECTS(psIn.objectId);
     // Entity coverage (prop fade-in / life-length fade-out): fully faded
     // objects draw nothing, matching Standard.translucent.3d.slang.
     if (obj.dissolveAmount <= 0.0f)
@@ -193,7 +194,7 @@ float4 psMain(TranslucentVSOut psIn) : SV_TARGET
     if (obj.dissolveAmount < 1.0f ||
         (cfg & (kMaterialFlagEnableDissolveAlpha | kMaterialFlagUseDissolveFilter)) != 0u)
     {
-        float d = gDissolveMap.SampleLevel(gMaterialSampler, psIn.uv, 0).r;
+        float d = BINDLESS_DISSOLVE_MAP.SampleLevel(BINDLESS_MATERIAL_SAMPLER, psIn.uv, 0).r;
         if ((cfg & kMaterialFlagEnableDissolveAlpha) != 0u)
         {
             d = d * 0.25f + 0.75f;
@@ -298,8 +299,8 @@ float4 psMain(TranslucentVSOut psIn) : SV_TARGET
         // Cube maps use UNORM views, so decode their color once before
         // adding it to the linear diffuse source.
         float4 reflectionColor =
-            gTexturesCube[NonUniformResourceIndex(mat.cubeMapTextureIndex)]
-                .Sample(gMaterialSampler, envDirWorld);
+            BINDLESS_TEXCUBE(NonUniformResourceIndex(mat.cubeMapTextureIndex))
+                .Sample(BINDLESS_MATERIAL_SAMPLER, envDirWorld);
         reflectionColor.rgb = sRGBToLinear(reflectionColor.rgb);
 
         // Optional 2D alpha mask that fades the reflection contribution by UV.

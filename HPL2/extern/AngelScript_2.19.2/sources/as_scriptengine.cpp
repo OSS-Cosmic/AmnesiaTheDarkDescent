@@ -162,6 +162,9 @@ AS_API const char * asGetLibraryOptions()
 #ifdef AS_ARM
 		"AS_ARM "
 #endif
+#ifdef AS_ARM64
+		"AS_ARM64 "
+#endif
 #ifdef AS_X64_GCC
 		"AS_X64_GCC "
 #endif
@@ -2967,7 +2970,11 @@ bool asCScriptEngine::CallObjectMethodRetBool(void *obj, int func)
 			struct
 			{
 				asFUNCTION_t func;
+#ifdef AS_ARM64
+				asPWORD baseOffset;  // Same size as the pointer
+#else
 				asDWORD baseOffset;
+#endif
 			} f;
 		} p;
 		p.f.func = (void (*)())(i->func);
@@ -3033,7 +3040,11 @@ int asCScriptEngine::CallObjectMethodRetInt(void *obj, int func)
 			struct
 			{
 				asFUNCTION_t func;
+#ifdef AS_ARM64
+				asPWORD baseOffset;  // Same size as the pointer
+#else
 				asDWORD baseOffset;
+#endif
 			} f;
 		} p;
 		p.f.func = (void (*)())(i->func);

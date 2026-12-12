@@ -22,7 +22,7 @@ bool cGpuParticleSystem::Enabled() {
 
 cGpuParticleSystem::cGpuParticleSystem(cGraphics *apGraphics)
     : mpGraphics(apGraphics) {
-  if (!mpGraphics || mpGraphics->device.vk.device == VK_NULL_HANDLE)
+  if (!mpGraphics || !RIDeviceIsValid(&mpGraphics->device))
     return;
 
   m_freeRuns.push_back({0u, kGpuParticleCapacity});

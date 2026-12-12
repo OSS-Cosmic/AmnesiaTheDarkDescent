@@ -15,6 +15,7 @@
 // the capability automatically when the array type is bound by `[]`.
 
 #include "Constants.h"
+#include "BindlessAccess.h"
 import SceneTypes;
 import PerFrame.resource;   // gPerFrame.afT for animated-texture frame selection
 
@@ -23,7 +24,43 @@ import PerFrame.resource;   // gPerFrame.afT for animated-texture frame selectio
 // DXIL requires an unbounded range to be last in its register space. Vulkan's
 // geometry path remains BDA-only and must not reflect or bind this table.
 #if defined(DXIL)
-public ByteAddressBuffer gGeometryBuffers[] : register(t0, space36);
+public ByteAddressBuffer gGeometryBuffers[] HPL_REGISTER(t0, space36);
+#endif
+
+// -----------------------------------------------------------------------------
+// Metal: set 0 as one argument buffer.
+//
+// Metal has no unbounded descriptor arrays and Slang's Metal target ignores
+// register spaces, so the discrete set-0 globals below are replaced under
+// -DMETAL by a single ParameterBlock. Slang lowers it to one argument buffer
+// (`BindlessSet0_* constant* [[buffer(n)]]`) in every entry point that touches
+// set 0. Rules for this struct (the host encodes the argument buffer against
+// it, see the reflection JSON's gBindless field offsets):
+//   * resource members only (no plain data), so the block needs no implicit
+//     constant-buffer member;
+//   * members in ascending kBinding* order;
+//   * fixed array sizes from Constants.h (kMetalMax*), matching the Vulkan
+//     descriptor counts.
+// Shader code reaches these through the BINDLESS_* macros (BindlessAccess.h).
+// -----------------------------------------------------------------------------
+#if defined(METAL)
+public struct BindlessSet0
+{
+    public Texture2D                            textures2D[kMetalMaxTextures2D];           // kBindingTextures2D            (0)
+    public TextureCube                          texturesCube[kMetalMaxTexturesCube];       // kBindingTexturesCube          (1)
+    public Texture2DArray                       textures2DArray[kMetalMaxTextures2DArray]; // kBindingTextures2DArray       (2)
+    public StructuredBuffer<AnimTexRec>         animTex;                                   // kBindingAnimTex               (3)
+    public SamplerState                         materialSampler;                           // kBindingMaterialSampler       (9)
+    public RWStructuredBuffer<UniformObject>    sceneObjects;                              // kBindingSceneObjects          (20)
+    public StructuredBuffer<MaterialDataBlob>   materials;                                 // kBindingMaterials             (21)
+    public RWStructuredBuffer<uint>             bindlessSlotGeneration;                    // kBindingBindlessSlotGeneration (38)
+    public RWStructuredBuffer<uint>             lightGridCount;                            // kBindingLightGridCount        (40)
+    public RWStructuredBuffer<uint>             lightGridList;                             // kBindingLightGridList         (41)
+    public RWStructuredBuffer<float>            lightGridWeight;                           // kBindingLightGridWeight       (45)
+    public Texture2D<float4>                    dissolveMap;                               // kBindingDissolveMap           (48)
+};
+
+public ParameterBlock<BindlessSet0> gBindless;
 #endif
 
 // -----------------------------------------------------------------------------
@@ -32,24 +69,27 @@ public ByteAddressBuffer gGeometryBuffers[] : register(t0, space36);
 // `Sampler2D(gTextures2D[i], gMaterialSampler)` (or HLSL-style
 // `gTextures2D[i].Sample(gMaterialSampler, uv)`).
 // -----------------------------------------------------------------------------
+#if !defined(METAL)
 [vk::binding(kBindingTextures2D, 0)]
-public Texture2D gTextures2D[] : register(t0, space32);
+public Texture2D gTextures2D[] HPL_REGISTER(t0, space32);
 
 [vk::binding(kBindingTexturesCube, 0)]
-public TextureCube gTexturesCube[] : register(t0, space33);
+public TextureCube gTexturesCube[] HPL_REGISTER(t0, space33);
 
 // Animated images: one Texture2DArray per animated Image (N frames = N layers).
 // A texture index with kAnimatedTextureBit set selects this array; the bindless
 // sample helpers below strip the bit and pick the current layer from gAnimTex +
 // gPerFrame.afT. cTextureManager writes the descriptor once (no per-frame rewrite).
 [vk::binding(kBindingTextures2DArray, 0)]
-public Texture2DArray gTextures2DArray[] : register(t0, space34);
+public Texture2DArray gTextures2DArray[] HPL_REGISTER(t0, space34);
 
 [vk::binding(kBindingAnimTex, 0)]
-public StructuredBuffer<AnimTexRec> gAnimTex : register(t0, space35);
+public StructuredBuffer<AnimTexRec> gAnimTex HPL_REGISTER(t0, space35);
 
 [vk::binding(kBindingMaterialSampler, 0)]
-public SamplerState gMaterialSampler : register(s0, space41);
+public SamplerState gMaterialSampler HPL_REGISTER(s0, space41);
+#endif
+
 
 // Current animation layer from the accumulated animation-time `afT` (seconds).
 public uint animFrame(float afT, AnimTexRec r)
@@ -75,10 +115,10 @@ public float4 sampleBindless2DLevel(uint idx, float2 uv, float lod)
     if ((idx & kAnimatedTextureBit) != 0u)
     {
         uint a = idx & ~kAnimatedTextureBit;
-        float frame = (float)animFrame(gPerFrame.afT, gAnimTex[NonUniformResourceIndex(a)]);
-        return gTextures2DArray[NonUniformResourceIndex(a)].SampleLevel(gMaterialSampler, float3(uv, frame), lod);
+        float frame = (float)animFrame(gPerFrame.afT, BINDLESS_ANIM_TEX(NonUniformResourceIndex(a)));
+        return BINDLESS_TEX2DARRAY(NonUniformResourceIndex(a)).SampleLevel(BINDLESS_MATERIAL_SAMPLER, float3(uv, frame), lod);
     }
-    return gTextures2D[NonUniformResourceIndex(idx)].SampleLevel(gMaterialSampler, uv, lod);
+    return BINDLESS_TEX2D(NonUniformResourceIndex(idx)).SampleLevel(BINDLESS_MATERIAL_SAMPLER, uv, lod);
 }
 
 // Explicit-LOD twin of sampleBindless2D's SampleBias.  Ray-traced primary
@@ -97,23 +137,23 @@ public float4 sampleBindless2DCone(uint idx, float2 uv, float lodBase)
     if ((idx & kAnimatedTextureBit) != 0u)
     {
         uint a = idx & ~kAnimatedTextureBit;
-        float frame = (float)animFrame(gPerFrame.afT, gAnimTex[NonUniformResourceIndex(a)]);
+        float frame = (float)animFrame(gPerFrame.afT, BINDLESS_ANIM_TEX(NonUniformResourceIndex(a)));
         uint w;
         uint h;
         uint elements;
-        gTextures2DArray[NonUniformResourceIndex(a)].GetDimensions(w, h, elements);
+        BINDLESS_TEX2DARRAY(NonUniformResourceIndex(a)).GetDimensions(w, h, elements);
         float lod = lodBase
                   + 0.5f * log2(max(float(w) * float(h), 1.0f))
                   + gPerFrame.materialMipBias;
-        return gTextures2DArray[NonUniformResourceIndex(a)].SampleLevel(gMaterialSampler, float3(uv, frame), lod);
+        return BINDLESS_TEX2DARRAY(NonUniformResourceIndex(a)).SampleLevel(BINDLESS_MATERIAL_SAMPLER, float3(uv, frame), lod);
     }
     uint w;
     uint h;
-    gTextures2D[NonUniformResourceIndex(idx)].GetDimensions(w, h);
+    BINDLESS_TEX2D(NonUniformResourceIndex(idx)).GetDimensions(w, h);
     float lod = lodBase
               + 0.5f * log2(max(float(w) * float(h), 1.0f))
               + gPerFrame.materialMipBias;
-    return gTextures2D[NonUniformResourceIndex(idx)].SampleLevel(gMaterialSampler, uv, lod);
+    return BINDLESS_TEX2D(NonUniformResourceIndex(idx)).SampleLevel(BINDLESS_MATERIAL_SAMPLER, uv, lod);
 }
 
 // Explicit-LOD cube-map sampler for ray-traced projected gobos. Cube textures
@@ -129,11 +169,11 @@ public float4 sampleBindlessCubeCone(uint idx, float3 dir, float lodBase)
     if (idx == kInvalidTextureIndex) return float4(0.0f, 0.0f, 0.0f, 1.0f);
     uint w;
     uint h;
-    gTexturesCube[NonUniformResourceIndex(idx)].GetDimensions(w, h);
+    BINDLESS_TEXCUBE(NonUniformResourceIndex(idx)).GetDimensions(w, h);
     float lod = lodBase
               + 0.5f * log2(max(float(w) * float(h), 1.0f))
               + gPerFrame.materialMipBias;
-    return gTexturesCube[NonUniformResourceIndex(idx)].SampleLevel(gMaterialSampler, dir, lod);
+    return BINDLESS_TEXCUBE(NonUniformResourceIndex(idx)).SampleLevel(BINDLESS_MATERIAL_SAMPLER, dir, lod);
 }
 
 // Auto-mip variant for fragment passes (gradient-based LOD), applying
@@ -145,10 +185,10 @@ public float4 sampleBindless2D(uint idx, float2 uv)
     if ((idx & kAnimatedTextureBit) != 0u)
     {
         uint a = idx & ~kAnimatedTextureBit;
-        float frame = (float)animFrame(gPerFrame.afT, gAnimTex[NonUniformResourceIndex(a)]);
-        return gTextures2DArray[NonUniformResourceIndex(a)].SampleBias(gMaterialSampler, float3(uv, frame), gPerFrame.materialMipBias);
+        float frame = (float)animFrame(gPerFrame.afT, BINDLESS_ANIM_TEX(NonUniformResourceIndex(a)));
+        return BINDLESS_TEX2DARRAY(NonUniformResourceIndex(a)).SampleBias(BINDLESS_MATERIAL_SAMPLER, float3(uv, frame), gPerFrame.materialMipBias);
     }
-    return gTextures2D[NonUniformResourceIndex(idx)].SampleBias(gMaterialSampler, uv, gPerFrame.materialMipBias);
+    return BINDLESS_TEX2D(NonUniformResourceIndex(idx)).SampleBias(BINDLESS_MATERIAL_SAMPLER, uv, gPerFrame.materialMipBias);
 }
 
 // Explicit-gradient variant for fragment paths that have already propagated
@@ -162,13 +202,13 @@ public float4 sampleBindless2DGrad(uint idx, float2 uv, float2 dUVdx, float2 dUV
     if ((idx & kAnimatedTextureBit) != 0u)
     {
         uint a = idx & ~kAnimatedTextureBit;
-        float frame = (float)animFrame(gPerFrame.afT, gAnimTex[NonUniformResourceIndex(a)]);
+        float frame = (float)animFrame(gPerFrame.afT, BINDLESS_ANIM_TEX(NonUniformResourceIndex(a)));
         // Texture2DArray gradients are 2D: the array layer has no derivative.
-        return gTextures2DArray[NonUniformResourceIndex(a)].SampleGrad(
-            gMaterialSampler, float3(uv, frame), dUVdx * g, dUVdy * g);
+        return BINDLESS_TEX2DARRAY(NonUniformResourceIndex(a)).SampleGrad(
+            BINDLESS_MATERIAL_SAMPLER, float3(uv, frame), dUVdx * g, dUVdy * g);
     }
-    return gTextures2D[NonUniformResourceIndex(idx)].SampleGrad(
-        gMaterialSampler, uv, dUVdx * g, dUVdy * g);
+    return BINDLESS_TEX2D(NonUniformResourceIndex(idx)).SampleGrad(
+        BINDLESS_MATERIAL_SAMPLER, uv, dUVdx * g, dUVdy * g);
 }
 
 // -----------------------------------------------------------------------------
@@ -183,8 +223,11 @@ public float4 sampleBindless2DGrad(uint idx, float2 uv, float2 dUVdx, float2 dUV
 // m_diffuseBindless (re)assigns that bindless slot to a different object (see
 // cHybridRenderer::Draw), so a consumer holding a cached slot index can detect
 // that the slot now refers to different geometry.
+#if !defined(METAL)
 [vk::binding(kBindingBindlessSlotGeneration, 0)]
-public RWStructuredBuffer<uint> gBindlessSlotGeneration : register(u0, space70);
+public RWStructuredBuffer<uint> gBindlessSlotGeneration HPL_REGISTER(u0, space70);
+#endif
+
 
 // Coarse world-space light grid (LightGridBuildPass writes, the shading passes'
 // NEE reads). gLightGridList stores PACKED light ids (packLightId(type, slot) — the
@@ -198,15 +241,18 @@ public RWStructuredBuffer<uint> gBindlessSlotGeneration : register(u0, space70);
 // NEE can importance-sample the cell instead of picking uniformly — with a
 // uniform pick, the odds of drawing the light that actually matters are 1/count,
 // and every miss still pays a full shadow-ray traversal.
+#if !defined(METAL)
 [vk::binding(kBindingLightGridCount, 0)]
-public RWStructuredBuffer<uint> gLightGridCount : register(u0, space72);
+public RWStructuredBuffer<uint> gLightGridCount HPL_REGISTER(u0, space72);
 
 [vk::binding(kBindingLightGridList, 0)]
-public RWStructuredBuffer<uint> gLightGridList : register(u0, space73);
+public RWStructuredBuffer<uint> gLightGridList HPL_REGISTER(u0, space73);
 
 // space = 32 + binding (GlobalManagedSets.cpp), so kBindingLightGridWeight 45 → 77.
 [vk::binding(kBindingLightGridWeight, 0)]
-public RWStructuredBuffer<float> gLightGridWeight : register(u0, space77);
+public RWStructuredBuffer<float> gLightGridWeight HPL_REGISTER(u0, space77);
+#endif
+
 
 // -----------------------------------------------------------------------------
 // Scene-object + per-material-variant tables. Slot-allocated by the same
@@ -220,15 +266,21 @@ public RWStructuredBuffer<float> gLightGridWeight : register(u0, space77);
 // descriptor type. Host upload still goes through the staging-copy path,
 // not via shader writes.
 // -----------------------------------------------------------------------------
+#if !defined(METAL)
 [vk::binding(kBindingSceneObjects, 0)]
-public RWStructuredBuffer<UniformObject> gSceneObjects : register(u0, space52);
+public RWStructuredBuffer<UniformObject> gSceneObjects HPL_REGISTER(u0, space52);
+#endif
+
 
 // Flat material table (Falcor MaterialSystem model). gMaterials[materialID] is a
 // fixed-size MaterialDataBlob; the Material.slang loaders read the type from
 // its header and reinterpret<T> it into the concrete material struct. Replaces the
 // old typed DiffuseMaterial / TranslucentMaterial / WaterMaterial / DecalMaterial SSBOs.
+#if !defined(METAL)
 [vk::binding(kBindingMaterials, 0)]
-public StructuredBuffer<MaterialDataBlob> gMaterials : register(t0, space53);
+public StructuredBuffer<MaterialDataBlob> gMaterials HPL_REGISTER(t0, space53);
+#endif
+
 
 // -----------------------------------------------------------------------------
 // Per-world light/fog SSBOs. These live on the dedicated per-world set kWorldSet
@@ -283,10 +335,16 @@ public Texture2D<float> gSceneDepth;
 // core_dissolve.tga — the legacy 128×128 dissolve noise (solid_z.frag.fsl).
 // Immutable, written once at init; sampled UV-space (wrap) by the shared
 // Material.alphaTest for the CoverageAmount dissolve fade.
+#if !defined(METAL)
 [vk::binding(kBindingDissolveMap, 0)]
-public Texture2D<float4> gDissolveMap : register(t0, space80);
+public Texture2D<float4> gDissolveMap HPL_REGISTER(t0, space80);
+#endif
+
 
 // Scene top-level acceleration structure (TLAS). Pushed on set 1
-// per-dispatch (the TLAS is rebuilt every frame).
+// per-dispatch (the TLAS is rebuilt every frame). Slang cannot target Metal
+// ray tracing, so the Metal (Standard renderer only) build omits it.
+#if !defined(METAL)
 [vk::binding(kBindingTlas, 1)]
 public RaytracingAccelerationStructure gRtAccel;
+#endif

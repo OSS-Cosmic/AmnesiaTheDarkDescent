@@ -1,4 +1,5 @@
 #pragma once
+#include "BindlessAccess.h"
 
 // Material — inline RayQuery shadow / reflection traces over the engine's flat
 // material table and compatibility exports for the raster material helpers.
@@ -12,6 +13,9 @@ import Scene;            // getVertexData (vertex fetch for the RayQuery traces)
 import PerFrame.resource;
 __exported import MaterialRaster;
 
+// RayQuery helpers. Slang cannot target Metal ray tracing, so the Metal
+// (Standard renderer only) build omits them along with bindless's gRtAccel.
+#if !defined(METAL)
 // Inline non-opaque shadow query. The BLAS is built with
 // VK_GEOMETRY_OPAQUE_BIT cleared (VertexBuffer_RI.cpp:589 sets
 // geom.flags = 0), so the driver reports every triangle hit as a
@@ -47,11 +51,11 @@ public bool traceShadowRay(float3 origin, float3 dir, float tMax)
             hit.primitiveIndex = q.CandidatePrimitiveIndex();
             hit.barycentrics   = q.CandidateTriangleBarycentrics();
 
-            uint materialID = gSceneObjects[hit.instanceID].materialID;
+            uint materialID = BINDLESS_SCENE_OBJECTS(hit.instanceID).materialID;
             VertexData v    = getVertexData(hit);
 
             if (!materialAlphaTest(v, materialID,
-                                   gSceneObjects[hit.instanceID].dissolveAmount))
+                                   BINDLESS_SCENE_OBJECTS(hit.instanceID).dissolveAmount))
                 q.CommitNonOpaqueTriangleHit();
         }
     }
@@ -82,10 +86,10 @@ public bool traceReflectionHit(float3 origin, float3 dir, float tMax, out Triang
             c.instanceID     = q.CandidateInstanceID();
             c.primitiveIndex = q.CandidatePrimitiveIndex();
             c.barycentrics   = q.CandidateTriangleBarycentrics();
-            uint matID  = gSceneObjects[c.instanceID].materialID;
+            uint matID  = BINDLESS_SCENE_OBJECTS(c.instanceID).materialID;
             VertexData v = getVertexData(c);
             if (!materialAlphaTest(v, matID,
-                                   gSceneObjects[c.instanceID].dissolveAmount))
+                                   BINDLESS_SCENE_OBJECTS(c.instanceID).dissolveAmount))
                 q.CommitNonOpaqueTriangleHit();
         }
     }
@@ -98,3 +102,4 @@ public bool traceReflectionHit(float3 origin, float3 dir, float tMax, out Triang
     outHit.barycentrics   = q.CommittedTriangleBarycentrics();
     return true;
 }
+#endif // !METAL

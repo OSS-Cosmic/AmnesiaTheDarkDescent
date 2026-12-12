@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 /// Copyright © 2009-2020 Frictional Games
 /// Copyright 2023 Michael Pollind
 /// SPDX-License-Identifier: GPL-3.0
@@ -51,7 +52,7 @@ ParticleVSOut vsMain(uint vertexId : SV_VertexID,
     // Stream BDAs now live in the per-object UniformObject (folded in from the
     // former gOpaque*Handles buffers — for particles these point at the
     // per-viewport translucent scratch ring, written via ObjectSubmitDesc).
-    UniformObject obj  = gSceneObjects[instanceId];
+    UniformObject obj  = BINDLESS_SCENE_OBJECTS(instanceId);
     uint64_t indexAddr = obj.indexHandle;
     uint64_t posAddr   = obj.posHandle;
     uint64_t uv0Addr   = obj.uv0Handle;

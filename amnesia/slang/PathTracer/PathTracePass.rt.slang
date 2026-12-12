@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // Reference per-pixel path tracer — two-channel output (diffuse + specular).
 //
 // This pass outputs INDIRECT diffuse only (albedo-demodulated). The ReSTIR DI
@@ -112,9 +113,9 @@ void ptAnyHit(inout ScatterPayload scatterPayload, BuiltInTriangleIntersectionAt
     hit.primitiveIndex = PrimitiveIndex();
     hit.barycentrics   = attribs.barycentrics;
     VertexData v = getVertexData(hit);
-    uint materialID = gSceneObjects[hit.instanceID].materialID;
+    uint materialID = BINDLESS_SCENE_OBJECTS(hit.instanceID).materialID;
     if (materialAlphaTest(v, materialID,
-                          gSceneObjects[hit.instanceID].dissolveAmount))
+                          BINDLESS_SCENE_OBJECTS(hit.instanceID).dissolveAmount))
         IgnoreHit();
 }
 
@@ -161,7 +162,7 @@ void rayGen()
     TriangleHit th = hitInfo.getTriangleHit();
     float triLod;
     VertexData v = getVertexDataAndLodConstant(th, triLod);
-    UniformObject obj = gSceneObjects[th.instanceID];
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(th.instanceID);
     // The primary cone uses the geometric interpolated normal. It must be
     // captured before prepareDiffuseShading applies the normal map, because
     // cone-to-surface projection is a geometry term.

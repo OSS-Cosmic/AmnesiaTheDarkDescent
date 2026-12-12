@@ -166,10 +166,26 @@ typedef float float4x4[16];
 // HLSL-only, and only the DXIL compile is given -DDXIL. The __SLANG_COMPILER__
 // guard keeps register() out of the C++ translation units that share this file.
 // -----------------------------------------------------------------------------
-#if defined(__SLANG_COMPILER__) && defined(DXIL)
+#if defined(__SLANG_COMPILER__) && defined(DXIL) && !defined(METAL)
     #define HPL_PUSH_CONSTANT_REGISTER : register(b0, space9)
 #else
     #define HPL_PUSH_CONSTANT_REGISTER
+#endif
+
+// -----------------------------------------------------------------------------
+// Explicit HLSL register annotation, e.g.
+//   public Texture2D gFoo[] HPL_REGISTER(t0, space32);
+// Expands to `: register(...)` for SPIR-V (where vk::binding wins and the
+// register is ignored) and DXIL (where it pins the root-signature slot), and
+// to nothing under -DMETAL: Slang's Metal target ignores `space`, so every
+// pinned `tN, spaceM` would collide at [[texture(N)]] / [[buffer(N)]]. Metal
+// slots are auto-assigned per resource kind instead (set 0 is the gBindless
+// argument buffer there; see bindless.slang).
+// -----------------------------------------------------------------------------
+#if defined(__SLANG_COMPILER__) && !defined(METAL)
+    #define HPL_REGISTER(...) : register(__VA_ARGS__)
+#else
+    #define HPL_REGISTER(...)
 #endif
 
 // -----------------------------------------------------------------------------

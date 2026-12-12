@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // Bounded planar water capture. This is an ordinary raster pass; it never
 // invokes the main renderer and therefore cannot recurse through water.
 #include "Constants.h"
@@ -23,7 +24,7 @@ struct ReflectionOutputs { float4 color:SV_TARGET0; float4 position:SV_TARGET1; 
 [shader("vertex")]
 V vsMain(I x, uint di:SV_InstanceID, uint bi:SV_StartInstanceLocation)
 {
-    V v; v.id=di+bi; UniformObject o=gSceneObjects[v.id];
+    V v; v.id=di+bi; UniformObject o=BINDLESS_SCENE_OBJECTS(v.id);
     v.p=mul(o.modelMat,float4(x.p,1)).xyz;
     v.n=standardSafeNormalize(mul(transpose((float3x3)o.invModelMat),x.n),float3(0,1,0));
     v.uv=mul(o.uvMat,float4(x.uv,0,1)).xy;
@@ -35,7 +36,7 @@ V vsMain(I x, uint di:SV_InstanceID, uint bi:SV_StartInstanceLocation)
 ReflectionOutputs psMain(V v)
 {
     if (dot(gPushConstants.plane.xyz,v.p)+gPushConstants.plane.w < 0.0f) discard;
-    UniformObject o=gSceneObjects[v.id];
+    UniformObject o=BINDLESS_SCENE_OBJECTS(v.id);
     // Same coverage gate as every other Standard raster pass. Without it,
     // alpha-cutout geometry -- grates, slime nets, foliage -- reflects as
     // solid quads. No parallax here, so the raw UV is the lookup.

@@ -37,6 +37,11 @@ struct RIDescriptorSetSlot {
 			uint32_t samplerCount;
 		} d3d12;
 #endif
+#if ( DEVICE_IMPL_MTL )
+		struct {
+			void *unused; // Metal binds by reflected name; nothing is allocated
+		} mtl;
+#endif
 	};
 };
 
@@ -65,6 +70,11 @@ struct RIDescriptorPoolAllocSlot {
 			struct {
 				VkDescriptorPool handle;
 			} vk;
+#endif
+#if ( DEVICE_IMPL_MTL )
+			struct {
+				void *unused;
+			} mtl;
 #endif
 		};
 };

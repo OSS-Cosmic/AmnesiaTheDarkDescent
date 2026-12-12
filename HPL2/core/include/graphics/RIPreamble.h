@@ -62,6 +62,22 @@
 #define VMA_STATIC_VULKAN_FUNCTIONS 0
 #define VMA_DYNAMIC_VULKAN_FUNCTIONS 1
 #include "vk_mem_alloc.h"
+#else
+// No Vulkan backend (macOS/Metal). Backend-neutral code still uses the Vulkan
+// enums and plain structs as data -- VkDescriptorType, VkShaderStageFlags,
+// VkDescriptorPoolSize in descriptor-layout declarations, which D3D12 reuses as
+// well -- so pull in the core header for its types only. VK_NO_PROTOTYPES makes
+// any stray vk* call outside a DEVICE_IMPL_VULKAN block a compile error rather
+// than an unresolved symbol.
+#ifndef VK_NO_PROTOTYPES
+#define VK_NO_PROTOTYPES
+#endif
+#include <vulkan/vulkan_core.h>
+#endif
+
+#ifdef DEVICE_SUPPORT_MTL
+// metal-c: plain C over the Objective-C runtime, no Objective-C compiler.
+#include "metal-c/metal-c.h"
 #endif
 
 #ifdef DEVICE_SUPPORT_D3D12
@@ -132,6 +148,27 @@ static inline bool __D3D12_WrapResult(HRESULT result, const char *sourceFilename
   if (FAILED(result)) {
     hpl::Log("RI: D3D12 HRESULT 0x%08lX, file %s:%i (%s)\n",
              (unsigned long)result, sourceFilename, sourceLine, functionName);
+    return false;
+  }
+  return true;
+}
+#endif
+
+#ifdef DEVICE_SUPPORT_MTL
+// Logs + returns false when a Metal call reported an NSError; true otherwise.
+// `err` is the autoreleased ns_error a metal-c *_error call wrote (nil on
+// success); it is not released here.
+#define MTL_WrapError(err, what)                                               \
+  __MTL_WrapError(err, what, __FILE__, __FUNCTION__, __LINE__)
+
+static inline bool __MTL_WrapError(struct ns_error err, const char *what,
+                                   const char *sourceFilename,
+                                   const char *functionName, int sourceLine) {
+  if (err.obj != NULL) {
+    const char *desc = ns_string_utf8(ns_error_localized_description(err));
+    hpl::Log("RI: MTL %s failed: %s, file %s:%i (%s)\n", what ? what : "call",
+             desc ? desc : "(no description)", sourceFilename, sourceLine,
+             functionName);
     return false;
   }
   return true;

@@ -517,8 +517,11 @@
     */
 #  include <float.h>
 
+   /* TARGET_OS_MAC dropped as in upstream libpng 1.6.38: modern macOS SDKs
+    * define it (via <TargetConditionals.h>) but ship no <fp.h>.
+    */
 #  if (defined(__MWERKS__) && defined(macintosh)) || defined(applec) || \
-    defined(THINK_C) || defined(__SC__) || defined(TARGET_OS_MAC)
+    defined(THINK_C) || defined(__SC__)
    /* We need to check that <math.h> hasn't already been included earlier
     * as it seems it doesn't agree with <fp.h>, yet we should really use
     * <fp.h> if possible.

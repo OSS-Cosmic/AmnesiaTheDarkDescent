@@ -9,7 +9,8 @@
 --
 -- Linux keeps the shared-library deployment flow and copies the resulting .so
 -- files next to the game. Windows builds static SDL2/openal-soft libraries, so
--- no SDL2/OpenAL DLLs need to be deployed next to the executable.
+-- no SDL2/OpenAL DLLs need to be deployed next to the executable. macOS also
+-- builds them static (native arm64); NRD and FSR are not built there at all.
 
 EXT_ROOT = ROOT .. "/build-premake/external"
 local function winpath(p) return (p:gsub("/", "\\")) end
@@ -20,6 +21,12 @@ local NRD_PROJECT = "NRD"
 -- Otherwise links { "NRD" } is resolved as a project dependency and gmake2
 -- omits -lNRD from final executable link lines.
 local NRD_BUILD_PROJECT = "NRDExternal"
+
+local IS_MACOS = os.target() == "macosx"
+-- Extra CMake arguments for every macOS sub-build: native Apple Silicon at the
+-- workspace deployment target (premake5.lua).
+local MACOS_CMAKE_ARGS = "-DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="
+    .. (MACOS_DEPLOYMENT_TARGET or "13.0")
 
 -- Runtime deployment is normally owned by Amnesia. Product projects can opt
 -- into another output tree by calling external_use_product() before declaring
@@ -286,17 +293,20 @@ end
 -- and NRD below.
 cmake_makefile(SDL2_PROJECT,
     DEPS_EXTERN .. "/SDL",
-    "-DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF -DSDL2_DISABLE_INSTALL=ON -DSDL_RPATH=OFF",
+    IS_MACOS
+        and ("-DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF -DSDL2_DISABLE_INSTALL=ON -DSDL_RPATH=OFF "
+            .. MACOS_CMAKE_ARGS)
+        or "-DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF -DSDL2_DISABLE_INSTALL=ON -DSDL_RPATH=OFF",
     "-DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF -DSDL2_DISABLE_INSTALL=ON -DSDL_RPATH=OFF "
         .. "-DCMAKE_C_FLAGS=\"/FS\" -DCMAKE_CXX_FLAGS=\"/FS\"",
-    "libSDL2*.so*", nil, nil, "Redux-Amnesia-SDL2-%{cfg.buildcfg}")
+    (not IS_MACOS) and "libSDL2*.so*" or nil, nil, nil, "Redux-Amnesia-SDL2-%{cfg.buildcfg}")
 
 -- SDL2 and openal-soft are static on Windows, so their product-specific
 -- wrappers only need to exist on POSIX. The CMake build itself remains
 -- shared by all products; only the copy into each product's libs/ directory
 -- is split.
 local function declare_sdl_openal_staging(context)
-    if context == DEFAULT_CONTEXT or os.target() == "windows" then return end
+    if context == DEFAULT_CONTEXT or os.target() == "windows" or IS_MACOS then return end
 
     declare_stage_project(context, "SDL2", { SDL2_PROJECT }, {
         string.format('mkdir -p "%s"', context.libs),
@@ -351,6 +361,14 @@ function link_sdl2(runtime_context)
         links { "SDL2-staticd" }
     filter { "system:windows", "configurations:Release" }
         links { "SDL2-static" }
+    -- macOS: static archive (libSDL2.a / libSDL2d.a); its system frameworks are
+    -- linked by link_engine(). Passed as a linker input: links { "SDL2" } would
+    -- resolve to the SDL2 wrapper project above (and be dropped), and a path in
+    -- links {} becomes "-llibSDL2.a". Apple's ld does not depend on input order.
+    filter { "system:macosx", "configurations:Release" }
+        linkoptions { EXT_ROOT .. "/" .. SDL2_PROJECT .. "/Release/libSDL2.a" }
+    filter { "system:macosx", "configurations:Debug" }
+        linkoptions { EXT_ROOT .. "/" .. SDL2_PROJECT .. "/Debug/libSDL2d.a" }
     filter {}
 end
 
@@ -372,6 +390,10 @@ end
 -- non-module #include path is the supported fallback, so force it everywhere.
 cmake_makefile(OPENAL_PROJECT,
     DEPS_EXTERN .. "/openal-soft",
+    IS_MACOS and ("-DLIBTYPE=STATIC -DALSOFT_ENABLE_MODULES=OFF -DALSOFT_UTILS=OFF -DALSOFT_EXAMPLES=OFF -DALSOFT_INSTALL=OFF "
+        .. "-DALSOFT_INSTALL_CONFIG=OFF -DALSOFT_INSTALL_HRTF_DATA=OFF -DALSOFT_INSTALL_AMBDEC_PRESETS=OFF "
+        .. "-DALSOFT_INSTALL_EXAMPLES=OFF -DALSOFT_INSTALL_UTILS=OFF -DALSOFT_UPDATE_BUILD_VERSION=OFF "
+        .. MACOS_CMAKE_ARGS) or
     "-DLIBTYPE=SHARED -DALSOFT_ENABLE_MODULES=OFF -DALSOFT_UTILS=OFF -DALSOFT_EXAMPLES=OFF -DALSOFT_INSTALL=OFF "
         .. "-DALSOFT_INSTALL_CONFIG=OFF -DALSOFT_INSTALL_HRTF_DATA=OFF -DALSOFT_INSTALL_AMBDEC_PRESETS=OFF "
         .. "-DALSOFT_INSTALL_EXAMPLES=OFF -DALSOFT_INSTALL_UTILS=OFF -DALSOFT_UPDATE_BUILD_VERSION=OFF",
@@ -379,7 +401,7 @@ cmake_makefile(OPENAL_PROJECT,
         .. "-DALSOFT_INSTALL_CONFIG=OFF -DALSOFT_INSTALL_HRTF_DATA=OFF -DALSOFT_INSTALL_AMBDEC_PRESETS=OFF "
         .. "-DALSOFT_INSTALL_EXAMPLES=OFF -DALSOFT_INSTALL_UTILS=OFF -DALSOFT_UPDATE_BUILD_VERSION=OFF "
         .. "-DCMAKE_C_FLAGS=\"/FS\" -DCMAKE_CXX_FLAGS=\"/FS /EHsc /wd4267 /wd4875\"",
-    "libopenal.so*", nil, nil, "Redux-Amnesia-OpenAL-%{cfg.buildcfg}")
+    (not IS_MACOS) and "libopenal.so*" or nil, nil, nil, "Redux-Amnesia-OpenAL-%{cfg.buildcfg}")
 
 function link_openal(runtime_context)
     local context = external_context(runtime_context)
@@ -398,6 +420,9 @@ function link_openal(runtime_context)
             EXT_ROOT .. "/" .. OPENAL_PROJECT .. "/%{cfg.buildcfg}/%{cfg.buildcfg}",
         }
         links { "OpenAL32" }
+    filter "system:macosx"
+        libdirs { EXT_ROOT .. "/" .. OPENAL_PROJECT .. "/%{cfg.buildcfg}" }
+        links { "openal" }   -- static libopenal.a
     filter {}
 end
 
@@ -431,12 +456,17 @@ local NRD_COMMON_ARGS =
 local NRD_DXIL_ARG = (_OPTIONS["with-d3d12"] == "yes")
     and " -DNRD_EMBEDS_DXIL_SHADERS=ON "
     or " -DNRD_EMBEDS_DXIL_SHADERS=OFF "
+-- NRD is a Vulkan/D3D12 denoiser: it is neither built nor staged on macOS
+-- (Metal-only), and nrd_use()/link_nrd() add nothing there.
+local NRD_ENABLED = not IS_MACOS
+if NRD_ENABLED then
 cmake_makefile(NRD_BUILD_PROJECT,
     DEPS_EXTERN .. "/NRD",
     NRD_COMMON_ARGS,
     NRD_COMMON_ARGS .. NRD_DXIL_ARG .. "-DNRD_EMBEDS_DXBC_SHADERS=OFF "
         .. "-DCMAKE_C_FLAGS=\"/FS\" -DCMAKE_CXX_FLAGS=\"/FS /EHsc\"",
     nil, nil, nil, "Redux-Amnesia-NRD-%{cfg.buildcfg}")
+end
 
 -- Add NRD's public headers. No libdirs and no links: NrdIntegration.cpp
 -- resolves every entry point through LoadLibrary/dlopen, so NRD is never bound
@@ -447,6 +477,17 @@ cmake_makefile(NRD_BUILD_PROJECT,
 -- (Integration/ is deliberately not exposed: NRDIntegration.hpp needs NRI,
 -- which is disabled via -DNRD_NRI=OFF.)
 function nrd_use()
+    if not NRD_ENABLED then
+        -- NRD is not built here, but NrdIntegration.cpp still needs its
+        -- header: the library is dlopen'ed at runtime, so with no library the
+        -- denoiser simply reports itself unavailable. It is only used by the
+        -- ray-traced renderer, which the Metal backend never selects.
+        defines { "HPL2_NRD_AVAILABLE=0" }
+        includedirs {
+            DEPS_EXTERN .. "/NRD/Include",
+        }
+        return
+    end
     includedirs {
         DEPS_EXTERN .. "/NRD/Include",
     }
@@ -468,7 +509,7 @@ end
 -- already has workspace scope here (agility.lua is loaded before it and
 -- therefore needs the deferred form).
 local NRD_RUNTIME_PROJECT = "NRDRuntimeGame"
-do
+if NRD_ENABLED then
     local runtime = runtime_dir("")
     local runtime_libs = runtime_dir("libs")
     -- The DLL is redistributed under NVIDIA's terms, so its license ships
@@ -514,10 +555,12 @@ do
         filter {}
 end
 
-DEFAULT_CONTEXT.staging.NRD = NRD_RUNTIME_PROJECT
+if NRD_ENABLED then
+    DEFAULT_CONTEXT.staging.NRD = NRD_RUNTIME_PROJECT
+end
 
 local function declare_nrd_staging(context)
-    if context == DEFAULT_CONTEXT then return end
+    if context == DEFAULT_CONTEXT or not NRD_ENABLED then return end
 
     local license_dir = context.licenses .. "/nrd"
     local license_src = DEPS_EXTERN .. "/NRD/LICENSE.txt"
@@ -542,7 +585,7 @@ function link_nrd(target_layout, runtime_context)
     nrd_use()
     -- Test executables never construct a denoiser, and nothing links NRD, so
     -- they need no staged runtime. Same reasoning as link_xess below.
-    if target_layout == "tests" then
+    if target_layout == "tests" or not NRD_ENABLED then
         return
     end
     dependson { context.staging.NRD or NRD_RUNTIME_PROJECT }
@@ -639,7 +682,10 @@ local function require_fsr_cmake()
     end
 end
 
-local FSR_ENABLED = _OPTIONS["with-fsr"] ~= "no"
+-- Not supported on macOS (Vulkan-only SDK backend): premake5.lua rejects
+-- --with-fsr=yes there and the option defaults to no, so the SDK is never
+-- downloaded or built and fsr_use() emits the "unavailable" defines.
+local FSR_ENABLED = _OPTIONS["with-fsr"] ~= "no" and not IS_MACOS
 -- The D3D12 module's permutations are HLSL compiled to DXIL, which only the
 -- SDK's vendored DXC can produce, so it exists on Windows only -- and it is
 -- pointless without the engine's own D3D12 backend. cmake/fsr gates the target

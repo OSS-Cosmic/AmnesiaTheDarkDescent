@@ -179,6 +179,16 @@ SHARED_CONST uint kAnimatedTextureBit        = 0x80000000u; // texture-index hig
 SHARED_CONST uint kAnimModeLoop              = 1u;
 SHARED_CONST uint kAnimModeOscillate         = 2u;
 
+// Metal (slangc -target metal -DMETAL) bindless set 0. Metal has no unbounded
+// descriptor arrays, so bindless.slang declares set 0 as ONE argument buffer
+// (`ParameterBlock<BindlessSet0> gBindless`) whose texture arrays have these
+// fixed sizes. They equal the Vulkan descriptor counts GlobalManagedSets
+// allocates for kBindingTextures2D / kBindingTexturesCube /
+// kBindingTextures2DArray, so a bindless slot index is valid on every backend.
+SHARED_CONST uint kMetalMaxTextures2D        = kTextureSlotCapacity;     // gBindless.textures2D[]
+SHARED_CONST uint kMetalMaxTexturesCube      = kTextureSlotCapacity;     // gBindless.texturesCube[]
+SHARED_CONST uint kMetalMaxTextures2DArray   = kTexture2DArrayCapacity;  // gBindless.textures2DArray[]
+
 // -----------------------------------------------------------------------------
 // TLAS instance-mask categories. Each TLAS instance picks one (or more) of
 // these bits; each TraceRay / TraceRayInline passes a cull mask of the

@@ -57,6 +57,20 @@ bool resolveExplicitStreamRef(RIDevice *device,
     Error("Vulkan implementation not available");
 #endif
   }
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    const uint64_t base = ref.buffer->GetDeviceHandle(device);
+    const uint64_t length =
+        mtlc_buffer_is_nil(ref.buffer->mtl.buffer)
+            ? 0
+            : mtlc_buffer_length(ref.buffer->mtl.buffer);
+    if (base == 0 || length < sizeof(uint32_t) ||
+        ref.byteOffset > length - sizeof(uint32_t))
+      return false;
+    outHandle = base + ref.byteOffset;
+    return true;
+  }
+#endif
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
 #if (DEVICE_IMPL_D3D12)
     const uint64_t base = ref.buffer->GetShaderResourceHandle(device);
@@ -172,7 +186,14 @@ bool GlobalManagedSets::initialize(RIDevice *device, cResources *resources) {
     // One sampler: gMaterialSampler.
     poolSizes[2] = VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_SAMPLER, 1};
 
-    if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
+    if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+#if (DEVICE_IMPL_MTL)
+      // One argument buffer, laid out by binding order (RIMTLProgram.cpp).
+      m_bindlessSet.initialize(device, bindings, poolSizes);
+      if (!m_bindlessSet.mtl.state)
+        return false;
+#endif
+    } else if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
 #if (DEVICE_IMPL_D3D12)
       std::vector<RIBindlessDescriptorSet::BackendBinding> d3d12Bindings;
       d3d12Bindings.reserve(bindings.size() + 1);

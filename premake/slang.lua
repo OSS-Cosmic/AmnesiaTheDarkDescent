@@ -594,6 +594,141 @@ function slang_dxil_production_prebuild(product)
     filter {}
 end
 
+-- Opt-in `xcrun metal` syntax check of every emitted .metal (needs the Xcode
+-- Metal toolchain, which the command-line tools alone do not ship).
+newoption {
+    trigger     = "metal-shader-check",
+    description = "Compile each generated .metal with `xcrun metal` as a build-time syntax check (macOS)",
+}
+
+-- Folders whose shaders only the Hybrid (ray-traced) renderer loads. The
+-- Metal backend runs the Standard raster renderer only (Slang cannot target
+-- Metal ray tracing), so these sources are not compiled to MSL.
+local SLANG_METAL_SKIP_DIRS = {
+    "PathTracer", "DirectLighting", "Probe", "VBuffer", "Composite",
+    "Translucent", "Water", "Particle",
+}
+-- Ray-tracing file suffixes and entry stages, likewise skipped.
+local SLANG_METAL_SKIP_SUFFIXES = {
+    ".rgen.slang", ".rchit.slang", ".rmiss.slang", ".rahit.slang",
+    ".rint.slang", ".rcall.slang", ".rt.slang",
+}
+local SLANG_METAL_RT_STAGES = {
+    raygeneration = true, closesthit = true, miss = true, anyhit = true,
+    intersection = true, callable = true,
+}
+
+local function slang_metal_wanted(src, file)
+    local rel = path.getrelative(src, file):gsub("\\", "/")
+    for _, dir in ipairs(SLANG_METAL_SKIP_DIRS) do
+        if rel:sub(1, #dir + 1) == dir .. "/" then return false end
+    end
+    for _, suffix in ipairs(SLANG_METAL_SKIP_SUFFIXES) do
+        if file:sub(-#suffix) == suffix then return false end
+    end
+    return true
+end
+
+-- Production Metal (MSL) build rules for the macOS native Metal backend.
+-- Each Standard-renderer entry source becomes ONE <basename>.metal holding all
+-- of its entry points (slangc emits every [shader] entry into one MSL
+-- translation unit when no -entry is given; entry names are kept, except a
+-- literal `main`, which MSL reserves and Slang renames to `main_0`), plus a
+-- <basename>.metal.reflection-v1.json and a HPL2_SHADER_ARTIFACT .meta sidecar
+-- (format=msl). -DMETAL selects the argument-buffer form of bindless set 0
+-- (gBindless, see amnesia/slang/bindless.slang) and drops the explicit HLSL
+-- register pins (HPL_REGISTER). Metal has no scalar-layout switch: structured
+-- buffers are already emitted packed, and the few constant blocks whose
+-- natural Metal layout differs from the C++/Vulkan scalar layout are
+-- special-cased in the sources under METAL (gPerFrame is read through the
+-- one-element structured buffer gPerFrameBuffer).
+function slang_metal_prebuild(product)
+    if type(product) == "table" then
+        product = product.product or product.context
+    end
+    product = runtime_context(product)
+    local slangc = resolve_slangc()
+    local src = ROOT .. "/amnesia/slang"
+    local out = runtime_dir(product, "compiled_shaders/mtl")
+    local defs = "-DMETAL" .. (product == "amfp" and " -DAMFP" or "")
+    local check = _OPTIONS["metal-shader-check"] ~= nil
+    local air_dir = BUILD_OUT .. "/generated/%{cfg.buildcfg}/metal-air/" .. product
+
+    local sources = {}
+    local shared_deps = { slangc }
+    for _, file in ipairs(os.matchfiles(src .. "/**.slang")) do
+        if is_entry_shader(file) then
+            if slang_metal_wanted(src, file) then
+                local entries = {}
+                local has_rt = false
+                for _, entry in ipairs(discover_slang_entries(file)) do
+                    if SLANG_METAL_RT_STAGES[entry.stage] then
+                        has_rt = true
+                    else
+                        table.insert(entries, entry)
+                    end
+                end
+                if has_rt then
+                    -- Mixed raster/RT sources would need per-entry -entry
+                    -- lists; none exist outside the skipped folders.
+                    error("Slang Metal: source mixes ray-tracing and raster entries: " .. file)
+                end
+                if #entries == 0 then
+                    error("Slang: entry shader has no explicit [shader] entry point: " .. file)
+                end
+                table.insert(sources, { path = file, entries = entries })
+            end
+        else
+            table.insert(shared_deps, file)
+        end
+    end
+    for _, pattern in ipairs({ "/**.h", "/**.slangh" }) do
+        for _, file in ipairs(os.matchfiles(src .. pattern)) do table.insert(shared_deps, file) end
+    end
+    files((function()
+        local result = {}
+        for _, source in ipairs(sources) do table.insert(result, source.path) end
+        return result
+    end)())
+
+    for _, source in ipairs(sources) do
+        local base = path.getbasename(source.path)
+        local metal = out .. "/" .. base .. ".metal"
+        local reflection = metal .. ".reflection-v1.json"
+        local meta = metal .. ".meta"
+        local sourceName = path.getrelative(src, source.path):gsub("[/\\]", "/")
+        local entries = {}
+        for _, entry in ipairs(source.entries) do
+            table.insert(entries, entry.stage .. ":" .. entry.entry)
+        end
+        local stage = #source.entries == 1 and source.entries[1].stage or "library"
+        local metaText = string.format(
+            "HPL2_SHADER_ARTIFACT\\nversion=1\\nformat=msl\\nsource=%s\\nstage=%s\\nentry=%s\\nreflection=%s\\n",
+            sourceName, stage, table.concat(entries, ","), path.getname(reflection))
+        local commands = {
+            'mkdir -p "' .. out .. '"',
+            string.format(
+                '"%s" "%s" -target metal %s -matrix-layout-column-major -I"%s" -o "%s" -reflection-json "%s"',
+                slangc, source.path, defs, src, metal, reflection),
+            string.format("printf '%s' > \"%s\"", metaText, meta),
+            'test -s "' .. metal .. '" && test -s "' .. reflection .. '" && test -s "' .. meta .. '"',
+        }
+        if check then
+            table.insert(commands, 'mkdir -p "' .. air_dir .. '"')
+            table.insert(commands, string.format(
+                'xcrun -sdk macosx metal -std=metal3.1 -c "%s" -o "%s/%s.air"',
+                metal, air_dir, base))
+        end
+        local pattern = "files:**/" .. path.getname(source.path)
+        filter { pattern }
+            buildinputs(shared_deps)
+            buildoutputs { metal, reflection, meta }
+        filter { pattern, "system:macosx" }
+            buildcommands(commands)
+        filter {}
+    end
+end
+
 -- The D3D12 mip shader is private to HPL2. Compile each entry separately and
 -- embed the resulting DXIL into generated headers; no runtime compiler or
 -- checked-in binary is part of the engine.

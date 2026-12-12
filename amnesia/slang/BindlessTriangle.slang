@@ -1,4 +1,5 @@
 #pragma once
+#include "BindlessAccess.h"
 
 // Slang mirror of amnesia/glsl/bindless_triangle.glsl::FetchBindlessTriangle.
 // Each call resolves the per-instance VkDeviceAddress for every vertex
@@ -48,7 +49,7 @@ public void fetchBindlessTriangle(uint instanceId, uint primId, out BindlessTria
 {
     // Stream BDAs now live in the per-object UniformObject (folded in from the
     // former gOpaque*Handles buffers — same per-slot index).
-    UniformObject obj  = gSceneObjects[instanceId];
+    UniformObject obj  = BINDLESS_SCENE_OBJECTS(instanceId);
     uint64_t indexAddr = obj.indexHandle;
     uint64_t posAddr   = obj.posHandle;
     uint64_t nrmAddr   = obj.normalHandle;

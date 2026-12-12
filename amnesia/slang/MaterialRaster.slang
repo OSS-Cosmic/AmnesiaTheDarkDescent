@@ -1,4 +1,5 @@
 #pragma once
+#include "BindlessAccess.h"
 
 // Raster-safe typed blob loads and the shared alpha/dissolve rejection gate
 // over the engine's flat material table (gMaterials, set 0). Material data
@@ -20,19 +21,19 @@ import bindless;         // gMaterials, gMaterialSampler, gDissolveMap, sampleBi
 // and shared flags without committing to a concrete type.
 public MaterialHeader loadMaterialHeader(uint materialID)
 {
-    return reinterpret<MaterialHeader, MaterialDataBlob>(gMaterials[materialID]);
+    return reinterpret<MaterialHeader, MaterialDataBlob>(BINDLESS_MATERIALS(materialID));
 }
 public DiffuseMaterial loadDiffuseMaterial(uint materialID)
 {
-    return reinterpret<DiffuseMaterial, MaterialDataBlob>(gMaterials[materialID]);
+    return reinterpret<DiffuseMaterial, MaterialDataBlob>(BINDLESS_MATERIALS(materialID));
 }
 public TranslucentMaterial loadTranslucentMaterial(uint materialID)
 {
-    return reinterpret<TranslucentMaterial, MaterialDataBlob>(gMaterials[materialID]);
+    return reinterpret<TranslucentMaterial, MaterialDataBlob>(BINDLESS_MATERIALS(materialID));
 }
 public WaterMaterial loadWaterMaterial(uint materialID)
 {
-    return reinterpret<WaterMaterial, MaterialDataBlob>(gMaterials[materialID]);
+    return reinterpret<WaterMaterial, MaterialDataBlob>(BINDLESS_MATERIALS(materialID));
 }
 
 // Alpha-test for the diffuse opaque path: read tex[2] (alpha slot —
@@ -102,7 +103,7 @@ public bool materialAlphaTest(VertexData v, uint materialID, float dissolveAmoun
     bool hasDissolveFilter = (m.materialConfig & kMaterialFlagUseDissolveFilter)  != 0u;
     if (dissolveAmount < 1.0f || hasDissolveAlpha || hasDissolveFilter)
     {
-        float d = gDissolveMap.SampleLevel(gMaterialSampler, v.texC, 0.f).x;
+        float d = BINDLESS_DISSOLVE_MAP.SampleLevel(BINDLESS_MATERIAL_SAMPLER, v.texC, 0.f).x;
         if (hasDissolveAlpha)
         {
             // Combine the global noise with the material's DissolveAlpha

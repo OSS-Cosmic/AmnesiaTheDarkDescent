@@ -18,6 +18,11 @@ project "png"
 
     filter "system:linux"
         includedirs { CONFIG_DIR .. "/linux/zlib" }
+    filter "system:macosx"
+        includedirs { CONFIG_DIR .. "/linux/zlib" }
+        -- libpng auto-enables its NEON filters on arm64, but the vendored tree
+        -- has no arm/ sources; use the portable C code.
+        defines { "PNG_ARM_NEON_OPT=0" }
     filter "system:windows"
         includedirs { CONFIG_DIR .. "/windows/zlib" }
         disablewarnings { "4267", "4244", "4018", "4996" }

@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // Standard packed visibility raster pass. This module intentionally has no
 // Scene/Material ray-tracing imports: it is a raster-only TriangleHit writer.
 import PerFrame.resource;
@@ -13,7 +14,7 @@ struct O { uint4 hit:SV_TARGET0; float4 diagnostic:SV_TARGET1; float2 velocity:S
 [shader("vertex")] V vsMain(uint vertexID:SV_VertexID,uint drawInst:SV_InstanceID,uint baseInst:SV_StartInstanceLocation)
 {
     uint id = drawInst + baseInst;
-    UniformObject obj = gSceneObjects[id];
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(id);
     StandardRasterVertex vertex = fetchStandardRasterVertex(obj, vertexID);
     float4 worldPosition = mul(obj.modelMat, float4(vertex.position, 1.0f));
     V v;
@@ -33,7 +34,7 @@ struct O { uint4 hit:SV_TARGET0; float4 diagnostic:SV_TARGET1; float2 velocity:S
 [shader("pixel")] O psMain(V v,uint primitiveID:SV_PrimitiveID,float3 bary:SV_Barycentrics)
 {
     VertexData vd={}; vd.texC=v.uv;
-    if(materialAlphaTest(vd,v.materialID,gSceneObjects[v.objectID].dissolveAmount)) discard;
+    if(materialAlphaTest(vd,v.materialID,BINDLESS_SCENE_OBJECTS(v.objectID).dissolveAmount)) discard;
     DiffuseMaterial material = loadDiffuseMaterial(v.materialID);
     O o;
     TriangleHit hit;

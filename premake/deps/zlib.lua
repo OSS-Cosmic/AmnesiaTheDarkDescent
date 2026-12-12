@@ -12,6 +12,11 @@ project "zlib"
     filter "system:linux"
         includedirs { CONFIG_DIR .. "/linux/zlib" }
         defines { "_LARGEFILE64_SOURCE=1" }
+    filter "system:macosx"
+        -- Linux reaches <unistd.h> via _LARGEFILE64_SOURCE; macOS has no LFS64
+        -- API, so ask for unistd.h directly.
+        includedirs { CONFIG_DIR .. "/linux/zlib" }
+        defines { "Z_HAVE_UNISTD_H" }
     filter "system:windows"
         includedirs { CONFIG_DIR .. "/windows/zlib" }
     filter {}

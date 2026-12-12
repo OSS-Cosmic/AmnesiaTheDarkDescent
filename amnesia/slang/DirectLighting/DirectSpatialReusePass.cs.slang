@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // Direct-lighting pass — stage 2 of 3 (ReSTIR DI spatial reuse + resolve).
 //
 // Per pixel: reconstruct the surface, take the temporally-merged reservoir from
@@ -59,7 +60,7 @@ void csMain(uint3 tid : SV_DispatchThreadID)
     }
 
     TriangleHit th  = hitInfo.getTriangleHit();
-    uint materialID = gSceneObjects[th.instanceID].materialID;
+    uint materialID = BINDLESS_SCENE_OBJECTS(th.instanceID).materialID;
     float triLod;
     VertexData v    = getVertexDataAndLodConstant(th, triLod);
     // Use the geometric interpolated normal: cone-to-surface projection must
@@ -71,7 +72,7 @@ void csMain(uint3 tid : SV_DispatchThreadID)
                                          toHit / max(hitT, 1e-6f));
     float surfaceFootprintW = rayConeSurfaceFootprint(cone, v.normalW,
                                                       toHit / max(hitT, 1e-6f));
-    UniformObject obj = gSceneObjects[th.instanceID];
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(th.instanceID);
     DiffuseShading sd = prepareDiffuseShading(v, materialID, obj.illuminationAmount,
                                               texLodBase, surfaceFootprintW,
                                               /*decodeRoughness*/ false, /*applyNormalMap*/ true);

@@ -9,6 +9,9 @@ using namespace std;
 #ifdef _WIN32_WCE
 #include <windows.h> // For GetModuleFileName
 #endif
+#ifdef __APPLE__
+#include <unistd.h> // getcwd
+#endif
 
 
 BEGIN_AS_NAMESPACE

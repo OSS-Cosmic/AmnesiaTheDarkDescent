@@ -30,6 +30,11 @@ struct ID3D12RootSignature;
 struct ID3D12StateObject;
 #endif
 
+#if (DEVICE_IMPL_MTL)
+struct RIMTLProgramState;
+struct RIMTLBindlessState;
+#endif
+
 #include "resources/FileSearcher.h"
 #include "system/SystemTypes.h"
 
@@ -127,31 +132,26 @@ public:
   } d3d12;
 #endif
 
+#if (DEVICE_IMPL_MTL)
+  struct {
+    RIMTLBindlessState *state = nullptr; // owned; argument buffer + residency
+  } mtl;
+#endif
+
   RIBindlessDescriptorSet() {}
 
   RIBindlessLayout layout() const {
     RIBindlessLayout result{};
 #if (DEVICE_IMPL_VULKAN)
-#if DEVICE_MULTI_BACKEND
     if (RIIsTargetSelected(RI_DEVICE_API_VK))
       result.vk = vk.m_bindlessSetLayout;
-#else
-    result.vk = vk.m_bindlessSetLayout;
-#endif
 #endif
 #if (DEVICE_IMPL_D3D12)
-#if DEVICE_MULTI_BACKEND
     if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
       result.d3d12 = {d3d12.rootSignature,         d3d12.bindings,
                       d3d12.resourceRootParameter, d3d12.geometryRootParameter,
                       d3d12.samplerRootParameter,  d3d12.geometryRangeCount,
                       d3d12.geometryRangeOffset};
-#else
-    result.d3d12 = {d3d12.rootSignature,         d3d12.bindings,
-                    d3d12.resourceRootParameter, d3d12.geometryRootParameter,
-                    d3d12.samplerRootParameter,  d3d12.geometryRangeCount,
-                    d3d12.geometryRangeOffset};
-#endif
 #endif
     return result;
   }
@@ -236,6 +236,11 @@ public:
         uint32_t vertexBindingStrides[MAX_VERTEX_ATTRIBUTES];
       } d3d12;
 #endif
+#if (DEVICE_IMPL_MTL)
+      struct {
+        void *unused; // Metal PSOs live in RIMTLProgramState
+      } mtl;
+#endif
     };
   };
 
@@ -277,6 +282,11 @@ public:
         D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE hitRange;
         D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE callableRange;
       } d3d12;
+#endif
+#if (DEVICE_IMPL_MTL)
+      struct {
+        void *unused; // no ray tracing on Metal
+      } mtl;
 #endif
     };
 #if (DEVICE_IMPL_D3D12)
@@ -336,6 +346,11 @@ public:
         uint32_t samplerRootParameter;
         uint32_t geometryRangeOffset;
       } d3d12;
+#endif
+#if (DEVICE_IMPL_MTL)
+      struct {
+        void *unused; // Metal binds by reflected name, not by set
+      } mtl;
 #endif
     };
     struct RIDescriptorSetAlloc alloc; // the set allocator
@@ -637,6 +652,9 @@ public:
     return impl.vk.pushConstant.shaderStageFlags;
   }
 #endif
+#if (DEVICE_IMPL_MTL)
+  RIMTLProgramState *getMTLState() const { return impl.mtl.state; }
+#endif
   explicit RIProgram() {}
 
 private:
@@ -702,6 +720,11 @@ private:
       // descriptor tables were invalidated before it.
       uint64_t rootArgumentMask;
     } d3d12;
+#endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      RIMTLProgramState *state; // owned; RIMTLProgram.cpp
+    } mtl;
 #endif
   } impl{};
 #if (DEVICE_IMPL_D3D12)

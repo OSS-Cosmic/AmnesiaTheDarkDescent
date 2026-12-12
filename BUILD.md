@@ -1,6 +1,6 @@
 # Building Amnesia64
 
-Amnesia64 is built with premake5. The root [`premake5.lua`](premake5.lua) defines the Linux gmake2 and Windows Visual Studio projects; the wrapper scripts cover containerized Linux and Windows command-line builds. CI and the Linux build image pin premake5 to `5.0.0-beta8`. macOS builds are not yet supported.
+Amnesia64 is built with premake5. The root [`premake5.lua`](premake5.lua) defines the Linux gmake2 and Windows Visual Studio projects; the wrapper scripts cover containerized Linux and Windows command-line builds. CI and the Linux build image pin premake5 to `5.0.0-beta8`. macOS (Apple Silicon, Metal-only) builds are experimental; see [macOS](#macos-experimental).
 
 ## Quick start
 
@@ -11,6 +11,7 @@ Pick the path matching your host:
 | Linux (containerized; canonical) | `./build-linux-docker.sh`                                  |
 | Linux (native)               | `./build-linux.sh` (native wrapper); or `premake5 gmake2`, then `make -C build-premake config=release -j"$(nproc)"` |
 | Windows (PowerShell)         | `.\build-windows.ps1`                                         |
+| macOS (Apple Silicon; experimental) | `./build-macos.sh`; or `premake5 gmake`, then `make -C build-premake config=release -j"$(sysctl -n hw.ncpu)"` |
 
 The wrappers default to a release build. TDD runtime output is placed under `build-premake/amnesia/<Debug|Release>/`
 (or the equivalent backslash-separated path on Windows). AMFP has a separate runtime tree described below.
@@ -248,6 +249,28 @@ The Linux toolchain is premake5 `5.0.0-beta8`, a C/C++ compiler, GNU Make, Pytho
 
 `cmake` is still required as an installed tool: [`premake/external.lua`](premake/external.lua) drives the bundled SDL2 and openal-soft builds through their own CMake projects. The `--cmake=PATH` option points Premake at that executable. The FidelityFX SDK is built through the [`cmake/fsr/CMakeLists.txt`](cmake/fsr/CMakeLists.txt) wrapper. CMake is not the repository's top-level build driver.
 
+### macOS (experimental)
+
+macOS builds are native **arm64** (Apple Silicon), target macOS **13.0** or newer (Metal 3, argument buffers tier 2), and use the **Metal** runtime backend only. The Metal backend is work in progress, so the graphics translation units and therefore the final executables do not build yet.
+
+Requirements: Xcode (or the Command Line Tools) for Apple clang, `premake5` (5.0.0 from Homebrew or `5.0.0-beta8`), `cmake`, and the initialized submodules. `brew install premake cmake` covers the tools.
+
+```bash
+./build-macos.sh                      # release; debug, --clean and -- <premake args> as in build-linux.sh
+# Or directly:
+premake5 gmake                        # gmake2 on premake 5.0.0-beta releases
+make -C build-premake config=release -j"$(sysctl -n hw.ncpu)"
+```
+
+What differs from Linux:
+
+- `--with-metal` defaults to `yes` and defines `DEVICE_SUPPORT_MTL` workspace-wide; [`RIDefines.h`](HPL2/core/include/graphics/RIDefines.h) then leaves `DEVICE_SUPPORT_VULKAN` undefined. `--with-metal=no` is rejected, as is `--with-metal=yes` on other platforms.
+- volk, VMA, NRD, FSR (the SDK is not downloaded; `--with-fsr` defaults to `no` and `yes` is rejected), XeSS and D3D12 are not built or linked. Only the Vulkan-Headers include directory is kept, because engine headers use `Vk*` types as plain data.
+- [`premake/deps/metal-c.lua`](premake/deps/metal-c.lua) builds the `metal-c` C bindings for Metal/Foundation/QuartzCore from `HPL2/extern/metal-c`. Final executables link it together with the system frameworks the static SDL2 and openal-soft archives need.
+- SDL2 and openal-soft are built as **static** arm64 libraries through their own CMake. No shared libraries are copied into `libs/`.
+- MathLib runs on NEON through `sse2neon` (vendored in `HPL2/extern/sse2neon`) with `ML_INTRINSIC_LEVEL=0`, the same SSE3 level the Linux build uses. `-mssse3` is not passed.
+- Newton uses its scalar (non-SSE) code paths on arm64.
+
 ### Shader compilers
 
 Engine shaders are Slang (`.slang`, with a stage suffix such as `.vert.slang`, `.frag.slang`, `.comp.slang`, `.rgen.slang`). [`premake/slang.lua`](premake/slang.lua) compiles each to SPIR-V with a prebuilt `slangc`, which Premake downloads at configuration time into `build-premake/_deps/slang-prebuilt/`. The pinned version is `SLANG_VERSION = "2026.22"` in that file. Override the download with `--slangc=/path/to/slangc`.
@@ -441,7 +464,7 @@ The options below are defined in [`premake/options.lua`](premake/options.lua). P
 | ------ | ------- | ------- |
 | `--slangc=PATH` | Auto-download the pinned compiler | Use a local `slangc`; otherwise Premake downloads it to `build-premake/_deps/slang-prebuilt/` during configuration. |
 | `--build-version=VERSION` | `V0000` | Embed the displayed release version. CI release builds use the release tag. The short commit hash is read from the checkout when Premake generates the build. |
-| `--with-fsr=yes\|no` | `yes` | Build and link the FidelityFX Super Resolution SDK. |
+| `--with-fsr=yes\|no` | `yes` (`no` on macOS) | Build and link the FidelityFX Super Resolution SDK. Not supported on macOS. |
 | `--fsr-sdk-dir=PATH` | Unset; auto-acquire when FSR is enabled | Use a local FidelityFX SDK root containing `sdk/`. |
 | `--with-xess=yes\|no` | `yes` | Enable XeSS on Windows; ignored on Linux. |
 | `--xess-sdk-dir=PATH` | Unset; auto-acquire on Windows when XeSS is enabled | Use a local XeSS SDK root containing `inc/xess/xess_vk.h`. |
@@ -457,6 +480,7 @@ The options below are defined in [`premake/options.lua`](premake/options.lua). P
 | `--memory-tracking=yes\|no` | `no` | Opt in to FluidStudios tracking for global replaceable C++ operators and HPL buffers; applies to Debug and Release. Regenerate and rebuild when changing it. |
 | `--graphics-x11=on\|off` | `on` on Linux | Enable the X11 Vulkan surface backend. |
 | `--graphics-wayland=on\|off` | `on` on Linux | Enable the Wayland Vulkan surface backend. |
+| `--with-metal=yes\|no` | `yes` on macOS, `no` elsewhere | macOS only. Build the native Metal backend (macOS builds are Metal-only). |
 | `--cmake=PATH` | `cmake` on `PATH` | Select the CMake executable Premake uses for the bundled SDL2 and openal-soft builds and the FSR wrapper. |
 
 ## 8. Running

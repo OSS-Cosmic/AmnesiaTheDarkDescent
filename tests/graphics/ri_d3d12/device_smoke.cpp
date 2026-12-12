@@ -489,10 +489,8 @@ void CheckUnavailableApi() {
   int enumerateResult = EnumerateRIAdapters(NULL, &numAdapters);
   Require(enumerateResult == RI_FAIL && numAdapters == 1234,
           "enumeration leaves failed renderer state untouched");
-#if DEVICE_MULTI_BACKEND
   Require(RIActiveBackendApi() == RI_DEVICE_API_UNKNOWN,
           "failed API selection leaves renderer API unknown");
-#endif
   ShutdownRIRenderer();
 }
 

@@ -1,4 +1,5 @@
 #pragma once
+#include "BindlessAccess.h"
 
 // Shared vertex-stream and transform helpers for the Standard raster paths.
 // Missing streams deliberately have the same safe defaults in every path.
@@ -26,8 +27,8 @@ public float3 standardCubeMapFold(DiffuseMaterial material, float3 albedoLinear,
     float3 eye = viewPosition * rsqrt(eyeLengthSq);
     float3 normal = viewNormal * rsqrt(normalLengthSq);
     float3 directionW = mul((float3x3)gPerFrame.invViewRotationMat, reflect(eye, normal));
-    float4 reflection = gTexturesCube[NonUniformResourceIndex(material.cubeMapTextureIndex)]
-                            .Sample(gMaterialSampler, directionW);
+    float4 reflection = BINDLESS_TEXCUBE(NonUniformResourceIndex(material.cubeMapTextureIndex))
+                            .Sample(BINDLESS_MATERIAL_SAMPLER, directionW);
     float facing = 1.0f - max(dot(-eye, normal), 0.0f);
     float fresnel = max(material.frenselBias + (1.0f - material.frenselBias) *
                         pow(abs(facing), material.frenselPow), 0.0f);
@@ -138,8 +139,8 @@ public float3 standardSolidCubeReflection(DiffuseMaterial material, float3 albed
     float3 eyeV = standardSafeNormalize(mul(gPerFrame.viewMat, float4(positionW, 1.0f)).xyz,
                                         float3(0.0f, 0.0f, -1.0f));
     float3 dirW = mul((float3x3)gPerFrame.invViewRotationMat, reflect(eyeV, shadingNormalV));
-    float4 reflection = gTexturesCube[NonUniformResourceIndex(material.cubeMapTextureIndex)]
-                            .Sample(gMaterialSampler, dirW);
+    float4 reflection = BINDLESS_TEXCUBE(NonUniformResourceIndex(material.cubeMapTextureIndex))
+                            .Sample(BINDLESS_MATERIAL_SAMPLER, dirW);
     if ((material.materialConfig & kMaterialFlagEnableCubeMapAlpha) != 0u &&
         material.tex[7] != kInvalidTextureIndex)
         reflection *= sampleBindless2D(material.tex[7], uv).a;

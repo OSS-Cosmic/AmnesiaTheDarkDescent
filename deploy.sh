@@ -75,7 +75,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-case "${PRODUCT,,}" in
+case "$(printf "%s" "$PRODUCT" | tr "[:upper:]" "[:lower:]")" in
     amnesia|tdd) PRODUCT="amnesia" ;;
     amfp)        PRODUCT="amfp" ;;
     *) echo "error: --product must be amnesia or amfp" >&2; exit 1 ;;
@@ -133,10 +133,20 @@ fi
 
 is_delta() { [[ "$1" == *.map_delta || "$1" == *.ent_delta ]]; }
 
+# Lexical absolute path that need not exist (GNU `realpath -m`; macOS ships
+# BSD realpath without -m, so normalise portably).
+normalize_path() {
+    if realpath -m -- / >/dev/null 2>&1; then
+        realpath -m -- "$1"
+    else
+        python3 -c 'import os, sys; print(os.path.abspath(sys.argv[1]))' "$1"
+    fi
+}
+
 is_safe_destination() {
     local destination="$1" rel="$2" base candidate
-    base="$(realpath -m -- "$destination")"
-    candidate="$(realpath -m -- "$destination/$rel")"
+    base="$(normalize_path "$destination")"
+    candidate="$(normalize_path "$destination/$rel")"
     [[ "$candidate" == "$base"/* ]]
 }
 

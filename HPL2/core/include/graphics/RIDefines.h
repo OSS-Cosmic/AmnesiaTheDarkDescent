@@ -1,8 +1,11 @@
 #ifndef RI_DEFINES_H
 #define RI_DEFINES_H
 
-/* Vulkan is unconditionally enabled; D3D12 is opt-in through premake on Windows. */
+/* Vulkan is enabled everywhere except macOS Metal builds (premake defines
+ * DEVICE_SUPPORT_MTL workspace-wide there); D3D12 is opt-in through premake on Windows. */
+#if !defined(DEVICE_SUPPORT_MTL)
 #define DEVICE_SUPPORT_VULKAN
+#endif
 
 // Compile-time maximums for templated/array-sized backing storage.
 #define RI_MAX_SWAPCHAIN_IMAGES 8
@@ -39,10 +42,5 @@ enum RIDeviceAPI_e {
 #else
 #define DEVICE_IMPL_D3D12 0
 #endif
-
-// True when more than one backend is compiled in. RIIsTargetSelected uses it to
-// decide whether to runtime-dispatch; in single-backend builds it is 0, so that
-// check reduces to an assert.
-#define DEVICE_MULTI_BACKEND ( ( DEVICE_IMPL_D3D12 + DEVICE_IMPL_D3D11 + DEVICE_IMPL_MTL + DEVICE_IMPL_VULKAN ) > 1 )
 
 #endif // RI_DEFINES_H

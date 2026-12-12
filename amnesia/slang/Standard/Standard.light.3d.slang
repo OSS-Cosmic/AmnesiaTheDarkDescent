@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // Standard opaque lighting resolve.  This pass intentionally has no Scene,
 // Material, RayQuery, or re_* imports: it is usable by the later translucent,
 // particle, and water paths with a caller-supplied shadow visibility.
@@ -345,7 +346,15 @@ float4 psMain(V v) : SV_TARGET0
     uint spotCount = standardLightCounts.spotCount;
     // Queried once here, not per light: see standardShadowTileAt.
     uint shadowTileCount, shadowTileStride;
+#if defined(METAL)
+    // MSL has no buffer-length query (Slang rejects StructuredBuffer
+    // GetDimensions for Metal), so the Metal host passes the bound record
+    // count in StandardLightCounts.reserved0 (byte offset 20).
+    shadowTileCount = standardLightCounts.reserved0;
+    shadowTileStride = 0u;
+#else
     standardShadowTiles.GetDimensions(shadowTileCount, shadowTileStride);
+#endif
 
     // Box lights applied first, then point and spot lights additively, finally emission.
     uint boxCount = standardLightCounts.boxCount;
@@ -411,7 +420,7 @@ float4 psMain(V v) : SV_TARGET0
                                     positionDx, positionDy);
     }
 
-    UniformObject object = gSceneObjects[packed.x];
+    UniformObject object = BINDLESS_SCENE_OBJECTS(packed.x);
     result += standardIllumination(material, object.illuminationAmount, uv);
 
     // Emission is added here after direct lighting, before environment and fog composite.

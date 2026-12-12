@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 /// Copyright © 2009-2020 Frictional Games
 /// Copyright 2023 Michael Pollind
 /// SPDX-License-Identifier: GPL-3.0
@@ -40,7 +41,7 @@ struct DecalVSOut
 [shader("fragment")]
 float4 psMain(DecalVSOut psIn) : SV_TARGET
 {
-    UniformObject   obj = gSceneObjects[psIn.objectId];
+    UniformObject   obj = BINDLESS_SCENE_OBJECTS(psIn.objectId);
     DiffuseMaterial mat = loadDiffuseMaterial(obj.materialID);
 
     // Emit the DISPLAY-space (gamma) decal colour: the accumulators + the

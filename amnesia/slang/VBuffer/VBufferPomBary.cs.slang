@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // POM barycentric correction compute pass.
 //
 // Copies the raw raster V-buffer (gPackedHitInfoRaster / visibilityTexture)
@@ -56,7 +57,7 @@ void csMain(uint3 dtid : SV_DispatchThreadID)
     }
 
     TriangleHit triangleHit = hitInfo.getTriangleHit();
-    uint materialID = gSceneObjects[triangleHit.instanceID].materialID;
+    uint materialID = BINDLESS_SCENE_OBJECTS(triangleHit.instanceID).materialID;
 
     // Only opaque diffuse surfaces can carry a height map.
     if (loadMaterialHeader(materialID).type == MATERIAL_TYPE_DIFFUSE)
@@ -102,7 +103,7 @@ void csMain(uint3 dtid : SV_DispatchThreadID)
             // triangle's UV edge vectors (UV is affine in barycentrics). duv is
             // in material-animated UV space (v.texC carries uvMat), so carry the
             // edges through uvMat's linear part (w = 0 drops the translation).
-            float4x4 uvMat = gSceneObjects[triangleHit.instanceID].uvMat;
+            float4x4 uvMat = BINDLESS_SCENE_OBJECTS(triangleHit.instanceID).uvMat;
             float2 E1 = mul(uvMat, float4(vtx.uv[1] - vtx.uv[0], 0.0f, 0.0f)).xy;
             float2 E2 = mul(uvMat, float4(vtx.uv[2] - vtx.uv[0], 0.0f, 0.0f)).xy;
             float det = E1.x * E2.y - E2.x * E1.y;

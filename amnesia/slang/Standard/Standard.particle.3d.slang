@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // Raster-only Standard billboard/beam/particle pass.  This intentionally
 // shares the particle material, blend, fog, and light-level contracts with
 // Particle/Particle.frag.slang, but has no water or ray-tracing binding.
@@ -62,7 +63,7 @@ StandardParticleVertex vsMain(uint vertexId : SV_VertexID,
                              uint baseInst : SV_StartInstanceLocation)
 {
     uint instanceId = drawInst + baseInst;
-    UniformObject object = gSceneObjects[instanceId];
+    UniformObject object = BINDLESS_SCENE_OBJECTS(instanceId);
     uint index = object.indexHandle != 0ull
         ? geometryLoad(object.indexHandle, vertexId * 4u) : vertexId;
     float3 position = object.posHandle != 0ull
@@ -87,7 +88,7 @@ StandardParticleVertex vsMain(uint vertexId : SV_VertexID,
 float4 psMain(StandardParticleVertex input) : SV_TARGET
 {
     TranslucentMaterial material =
-        loadTranslucentMaterial(gSceneObjects[input.objectId].materialID);
+        loadTranslucentMaterial(BINDLESS_SCENE_OBJECTS(input.objectId).materialID);
     uint diffuseTexture = material.tex[0];
     bool smoothHalo = gPushConstants.blendMode == kBlendModeAdd &&
         (material.materialConfig & kMaterialFlagSmoothHalo) != 0u;

@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 #include "Constants.h"
 import PerFrame.resource;
 import SceneTypes;
@@ -23,7 +24,14 @@ struct V { float3 viewPos:VIEWPOS; float2 uv:TEXCRD; float3 n:NORMAL; float3 t:T
 // reflectionOnly selects the legacy UseIlluminationTrans additive pass.
 // clipPlane is the half-space the planar water reflection keeps. A zero normal
 // disables it, which is what the main viewport passes.
+#if defined(METAL)
+// Metal lays out push constants with natural rules (float4 16-aligned), which
+// would move clipPlane from the C++ offset 20 to 32; a float[4] keeps it at 20.
+struct Push { uint blendMode; float sceneAlpha; uint refractive; float lightLevel; uint reflectionOnly; float clipPlaneData[4];
+    property float4 clipPlane { get { return float4(clipPlaneData[0], clipPlaneData[1], clipPlaneData[2], clipPlaneData[3]); } } };
+#else
 struct Push { uint blendMode; float sceneAlpha; uint refractive; float lightLevel; uint reflectionOnly; float4 clipPlane; };
+#endif
 [vk::push_constant] Push gPushConstants HPL_PUSH_CONSTANT_REGISTER;
 
 float3 safeN(float3 x, float3 fallback)
@@ -35,7 +43,7 @@ float3 safeN(float3 x, float3 fallback)
 [shader("vertex")]
 V vsMain(I x, uint drawInst:SV_InstanceID, uint baseInst:SV_StartInstanceLocation)
 {
-    uint id=drawInst+baseInst; UniformObject o=gSceneObjects[id];
+    uint id=drawInst+baseInst; UniformObject o=BINDLESS_SCENE_OBJECTS(id);
     float3 pW=mul(o.modelMat,float4(x.p,1)).xyz;
     float3x3 modelLinear=(float3x3)o.modelMat;
     float3x3 normalW=transpose((float3x3)o.invModelMat);
@@ -115,7 +123,7 @@ bool standardTranslucentEnvironment(V v,TranslucentMaterial m,uint cfg,float3 n,
     float3 nV=safeN(mul((float3x3)gPerFrame.viewMat,n),float3(0,0,1));float3 eye=safeN(v.viewPos,nV);
     fresnelTerm=fresnel(saturate(dot(-eye,nV)),m.frenselBias,m.frenselPow);
     float3 dirW=mul((float3x3)gPerFrame.invViewRotationMat,reflect(eye,nV));
-    float4 sampled=gTexturesCube[NonUniformResourceIndex(m.cubeMapTextureIndex)].Sample(gMaterialSampler,dirW);
+    float4 sampled=BINDLESS_TEXCUBE(NonUniformResourceIndex(m.cubeMapTextureIndex)).Sample(BINDLESS_MATERIAL_SAMPLER,dirW);
     env=sRGBToLinear(sampled.rgb);
     if((cfg&kMaterialFlagEnableCubeMapAlpha)!=0u&&m.tex[7]!=kInvalidTextureIndex)env*=sampleBindless2D(m.tex[7],v.uv).a;
     if(m.rimLightMul>0.0f)rimTerm=pow(max(1.0f-abs(dot(nV,float3(0,0,-1))),1.0e-6f),m.rimLightPow)*m.rimLightMul;
@@ -135,7 +143,7 @@ float3 standardTranslucentReflection(float3 env,float fresnelTerm,float rimTerm,
 [shader("pixel")]
 float4 psMain(V v):SV_TARGET0
 {
-    UniformObject o=gSceneObjects[v.objectId];TranslucentMaterial m=loadTranslucentMaterial(o.materialID);
+    UniformObject o=BINDLESS_SCENE_OBJECTS(v.objectId);TranslucentMaterial m=loadTranslucentMaterial(o.materialID);
     if(o.dissolveAmount<=0.0f)discard;
     float3 worldPos=mul(gPerFrame.invViewMat,float4(v.viewPos,1)).xyz;
     if(any(gPushConstants.clipPlane.xyz!=0.0f)&&dot(gPushConstants.clipPlane.xyz,worldPos)+gPushConstants.clipPlane.w<0.0f)discard;
@@ -148,7 +156,7 @@ float4 psMain(V v):SV_TARGET0
     bool dissolve=o.dissolveAmount<1.0f||(cfg&(kMaterialFlagEnableDissolveAlpha|kMaterialFlagUseDissolveFilter))!=0u;
     if(dissolve)
     {
-        float d=gDissolveMap.SampleLevel(gMaterialSampler,v.uv,0).r;
+        float d=BINDLESS_DISSOLVE_MAP.SampleLevel(BINDLESS_MATERIAL_SAMPLER,v.uv,0).r;
         if((cfg&kMaterialFlagEnableDissolveAlpha)!=0u)
         {
             d=d*0.25f+0.75f;

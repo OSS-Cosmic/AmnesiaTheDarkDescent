@@ -28,6 +28,9 @@
 
 #include "SDL2/SDL.h"
 #include "SDL2/SDL_syswm.h"
+#if defined(__APPLE__)
+#include "SDL2/SDL_metal.h"
+#endif
 
 namespace hpl {
 
@@ -42,6 +45,10 @@ namespace hpl {
 
 	cWindow::~cWindow()
 	{
+#if defined(__APPLE__)
+		if (mpMetalView)
+			SDL_Metal_DestroyView(mpMetalView);
+#endif
 		if (mpWindow)
 			SDL_DestroyWindow(mpWindow);
 	}
@@ -56,7 +63,14 @@ namespace hpl {
 		// window does not cache its size (query it live via GetSize).
 		cVector2l vRequestedSize = avSize;
 
+#if defined(__APPLE__)
+		// The RI Metal backend presents through a CAMetalLayer. No
+		// ALLOW_HIGHDPI: the swapchain is sized in window points, so keep the
+		// layer's drawable at that size too.
+		unsigned int mlFlags = SDL_WINDOW_METAL;
+#else
 		unsigned int mlFlags = SDL_WINDOW_VULKAN;
+#endif
 		if (avSize.x == 0 && avSize.y == 0) {
 			vRequestedSize = cVector2l(800, 600);
 			mlFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
@@ -82,6 +96,12 @@ namespace hpl {
 				cPlatform::CreateMessageBox(_W("Warning!"), _W("Could not set displaymode and 640x480 is used instead!\n"));
 		}
 
+#if defined(__APPLE__)
+		mpMetalView = SDL_Metal_CreateView(mpWindow);
+		if (!mpMetalView)
+			FatalError("Unable to create a Metal view for the window! %s\n", SDL_GetError());
+#endif
+
 		if (mbGrab)
 			SetGrab(true);
 
@@ -99,6 +119,13 @@ namespace hpl {
 		SDL_SysWMinfo wmi = {};
 		SDL_VERSION(&wmi.version);
 		handle.type = RI_WINDOW_UNKNOWN;
+#if defined(__APPLE__)
+		if (mpMetalView) {
+			handle.type = RI_WINDOW_METAL;
+			handle.metal.caMetalLayer = SDL_Metal_GetLayer(mpMetalView);
+			return handle;
+		}
+#endif
 		if (SDL_GetWindowWMInfo(mpWindow, &wmi)) {
 			switch (wmi.subsystem) {
 #if defined( SDL_VIDEO_DRIVER_X11 )

@@ -1,10 +1,19 @@
 #include "graphics/RID3D12.h"
+#if (DEVICE_IMPL_MTL)
+#include "graphics/RIMTL.h"
+#endif
 #include "graphics/RIRenderer.h" // VK_ConfigureBufferQueueFamilies, RI_QUEUE_LEN
 #include "graphics/RITypes.h"
 #include "graphics/RIVK.h" // ri_vk_RIBufferUsageToVK
 #include <cassert>
 
 void RIBuffer::setDebugObjectName(struct RIDevice *device, const char *name) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_SetBufferDebugName(*device, *this, name);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     if (vkSetDebugUtilsObjectNameEXT && vk.buffer) {
@@ -28,6 +37,10 @@ void RIBuffer::setDebugObjectName(struct RIDevice *device, const char *name) {
   assert(false && "unhandled backend");
 }
 void RIBuffer::dispose(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL))
+    RIMTL_DisposeBuffer(*device, *this);
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     if (vk.buffer)
@@ -50,6 +63,14 @@ struct RIBuffer RIBuffer::create(struct RIDevice *device,
                                  const struct RIBufferDesc &desc,
                                  std::optional<hash_t> hash) {
   RIBuffer buf = {};
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    buf.cookie = hash.value_or(hash_random());
+    if (RIMTL_CreateBuffer(*device, desc, buf) != RI_SUCCESS)
+      return RIBuffer{};
+    return buf;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     // Stamp the cookie before backend registration so the D3D12 registry can
@@ -110,6 +131,12 @@ struct RIBuffer RIBuffer::create(struct RIDevice *device,
 }
 
 uint64_t RIBuffer::GetDeviceHandle(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    (void)device;
+    return mtl.gpuAddress; // 0 below Metal 3, where BDA is unavailable
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     if (!vk.buffer)
@@ -129,6 +156,13 @@ uint64_t RIBuffer::GetDeviceHandle(struct RIDevice *device) {
 }
 
 uint64_t RIBuffer::GetShaderResourceHandle(struct RIDevice *device) const {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    // Metal shaders read geometry through raw device pointers, as Vulkan BDA.
+    (void)device;
+    return mtl.gpuAddress;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     // Preserve the existing Vulkan BDA geometry path exactly. The const
@@ -154,6 +188,12 @@ void RIBuffer::flushMappedRange(struct RIDevice *device, uint64_t offset,
                                 uint64_t size) {
   if (isEmpty() || mappedAddress == nullptr)
     return;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_FlushBufferRange(*device, *this, offset, size);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vmaFlushAllocation(device->vk.vmaAllocator, vk.allocation, offset,
@@ -171,6 +211,12 @@ void RIBuffer::invalidateMappedRange(struct RIDevice *device, uint64_t offset,
                                      uint64_t size) {
   if (isEmpty() || mappedAddress == nullptr)
     return;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_InvalidateBufferRange(*device, *this, offset, size);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vmaInvalidateAllocation(device->vk.vmaAllocator, vk.allocation, offset,

@@ -22,6 +22,22 @@ dofile "premake/product.lua"
 if _OPTIONS["with-d3d12"] == "yes" and os.target() ~= "windows" then
     premake.error("--with-d3d12=yes is only supported on Windows")
 end
+if _OPTIONS["with-metal"] == "yes" and os.target() ~= "macosx" then
+    premake.error("--with-metal=yes is only supported on macOS")
+end
+if os.target() == "macosx" then
+    -- macOS builds are native arm64 + Metal-only: no Vulkan loader, NRD, FSR,
+    -- XeSS or D3D12 (see BUILD.md "macOS").
+    if _OPTIONS["with-metal"] ~= "yes" then
+        premake.error("macOS builds are Metal-only; --with-metal=no is not supported")
+    end
+    if _OPTIONS["with-fsr"] == "yes" then
+        premake.error("--with-fsr=yes is not supported on macOS")
+    end
+end
+
+-- Minimum macOS version: Metal 3 / argument buffers tier 2 (Apple Silicon).
+MACOS_DEPLOYMENT_TARGET = "13.0"
 
 dofile "premake/helpers.lua"
 dofile "premake/memory.lua"
@@ -34,6 +50,14 @@ workspace "Amnesia"
     location (ROOT .. "/build-premake")
     configurations { "Debug", "Release" }
     architecture "x86_64"
+    filter "system:macosx"
+        -- Native Apple Silicon. The flags are spelled out (rather than relying on
+        -- architecture/systemversion) so every premake 5 release emits them, and so
+        -- a Rosetta shell still produces arm64 objects.
+        architecture "ARM64"
+        buildoptions { "-arch arm64", "-mmacosx-version-min=" .. MACOS_DEPLOYMENT_TARGET }
+        linkoptions { "-arch arm64", "-mmacosx-version-min=" .. MACOS_DEPLOYMENT_TARGET }
+    filter {}
     cppdialect "C++20"
     cdialect "gnu11"   -- HPL2 uses GNU extensions such as alloca
     startproject "Amnesia"
@@ -80,6 +104,14 @@ workspace "Amnesia"
             if AGILITY_INCLUDE_DIR then
                 includedirs { AGILITY_INCLUDE_DIR, AGILITY_INCLUDE_DIR .. "/d3dx12" }
             end
+        filter {}
+    end
+    -- macOS: the engine's runtime backend is Metal only (RIDefines.h then leaves
+    -- DEVICE_SUPPORT_VULKAN undefined). MathLib runs through sse2neon on arm64;
+    -- pin it to the SSE3 level the Linux/clang build uses (see mathlib_use()).
+    if os.target() == "macosx" and _OPTIONS["with-metal"] == "yes" then
+        filter "system:macosx"
+            defines { "DEVICE_SUPPORT_MTL", "ML_INTRINSIC_LEVEL=0" }
         filter {}
     end
     -- Cap compiler workers per project. An unrestricted /MP multiplied by an
@@ -130,8 +162,11 @@ dofile "premake/deps/freealut.lua"
 dofile "premake/deps/newton.lua"
 dofile "premake/deps/angelscript.lua"
 dofile "premake/deps/devil.lua"
-dofile "premake/deps/volk.lua"
+if os.target() ~= "macosx" then
+    dofile "premake/deps/volk.lua"   -- Vulkan loader; macOS builds are Metal-only
+end
 dofile "premake/deps/oalwrapper.lua"
+dofile "premake/deps/metal-c.lua"   -- macOS only (declares nothing elsewhere)
 -- MathLib is header-only (interface): no project, consumed via mathlib_use() in helpers.
 
 -- Engine, game and tools.

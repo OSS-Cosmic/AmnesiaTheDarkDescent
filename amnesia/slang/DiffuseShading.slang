@@ -1,4 +1,5 @@
 #pragma once
+#include "BindlessAccess.h"
 // Shared diffuse-shading helpers, used by both the composite / direct stack
 // (MainCompositePass.cs, DirectLightingPass.cs) and the path tracer
 // (PathTracePass.rt.slang):
@@ -118,8 +119,8 @@ public float3 rtCubeMapFold(uint materialID, float3 albedoLinear, float3 posW,
         return albedoLinear;
     float3 eye = toSurface * rsqrt(eyeLengthSq);
     float3 normal = normalW * rsqrt(normalLengthSq);
-    float4 reflection = gTexturesCube[NonUniformResourceIndex(m.cubeMapTextureIndex)]
-                            .SampleLevel(gMaterialSampler, reflect(eye, normal), 0.0f);
+    float4 reflection = BINDLESS_TEXCUBE(NonUniformResourceIndex(m.cubeMapTextureIndex))
+                            .SampleLevel(BINDLESS_MATERIAL_SAMPLER, reflect(eye, normal), 0.0f);
     float facing = 1.0f - max(dot(-eye, normal), 0.0f);
     float fresnel = max(m.frenselBias + (1.0f - m.frenselBias) *
                         pow(abs(facing), m.frenselPow), 0.0f);

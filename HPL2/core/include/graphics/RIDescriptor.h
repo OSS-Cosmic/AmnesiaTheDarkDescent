@@ -158,6 +158,11 @@ struct RISampler {
       uint32_t initialized;
     } d3d12;
 #endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      struct mtlc_sampler_state sampler; // owned; supportArgumentBuffers set
+    } mtl;
+#endif
   };
   // Backend-neutral sampler description retained alongside the native object.
   // Values use the engine's eTextureWrap/eTextureFilter numeric enums.
@@ -174,6 +179,12 @@ struct RIDescriptorBufferPayload {
   ID3D12Resource *nativeResource; // borrowed native handle; no COM ownership
   D3D12MA::Allocation *allocation; // borrowed allocation identity snapshot
   uint64_t size;
+#endif
+#if (DEVICE_IMPL_MTL)
+  // Snapshots taken when the descriptor is built: `resource` often points at a
+  // short-lived RIBuffer copy (scratch allocations), as on the other backends.
+  void *mtlBuffer;        // borrowed id<MTLBuffer>
+  uint64_t mtlGpuAddress; // -[MTLBuffer gpuAddress], 0 below Metal 3
 #endif
   uint64_t offset;
   uint64_t range;
@@ -197,6 +208,9 @@ struct RIDescriptorTexturePayload {
   uint32_t nativeFormat;
 #endif
   uint32_t state; // RIResourceState_e requested for image access
+#if (DEVICE_IMPL_MTL)
+  void *mtlTexture; // borrowed id<MTLTexture> of the view
+#endif
 };
 
 struct RIDescriptorSamplerPayload {
@@ -207,6 +221,9 @@ struct RIDescriptorSamplerPayload {
 #if (DEVICE_IMPL_D3D12)
   D3D12_SAMPLER_DESC d3d12Desc;
   uint32_t initialized;
+#endif
+#if (DEVICE_IMPL_MTL)
+  void *mtlSampler; // borrowed id<MTLSamplerState>
 #endif
 };
 
@@ -289,6 +306,8 @@ struct RIDescriptor {
   union {
 #if (DEVICE_IMPL_VULKAN)
     RIDescriptorVulkanPayload vk;
+#else
+    uint8_t backendPayloadUnused; // keeps the anonymous union non-empty
 #endif
   };
 };
@@ -321,6 +340,11 @@ struct RIAccelStructure {
       D3D12MA::Allocation *allocation; // owned; released after resource
       uint64_t deviceAddress;
     } d3d12;
+#endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      void *unused; // Metal backend has no ray tracing (Slang cannot emit it)
+    } mtl;
 #endif
   };
   hash_t cookie;

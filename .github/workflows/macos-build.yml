@@ -1,0 +1,126 @@
+name: macOS Build
+
+on:
+  workflow_call:
+    inputs:
+      config:
+        description: 'Build configuration: release or debug'
+        type: string
+        default: 'release'
+      premake_args:
+        description: 'Additional arguments forwarded to `premake5 gmake2`'
+        type: string
+        default: ''
+        required: false
+      name_suffix:
+        description: 'Optional suffix appended to the job and artifact names'
+        type: string
+        default: ''
+        required: false
+      build_version:
+        description: 'Version embedded in the game and displayed in the main menu'
+        type: string
+        default: 'V0000'
+        required: false
+
+jobs:
+  macos:
+    name: "macos-arm64-${{ inputs.config }}${{ inputs.name_suffix }}"
+    # Apple Silicon runner: macOS builds are native arm64 and Metal-only (no
+    # Vulkan, D3D12, NRD, FSR or XeSS; Standard renderer only).
+    runs-on: macos-15
+    env:
+      CONFIG_NAME: "macos-arm64-${{ inputs.config }}${{ inputs.name_suffix }}"
+      AMFP_CONFIG_NAME: "amfp-macos-arm64-${{ inputs.config }}${{ inputs.name_suffix }}"
+      # premake's cfg.buildcfg is capitalized; gmake2's `config=` is lowercase.
+      BUILD_FOLDER: "${{ inputs.config == 'release' && 'Release' || 'Debug' }}"
+      BUILD_VERSION: ${{ inputs.build_version }}
+      # Keep in sync with linux-build.yml.
+      PREMAKE_VERSION: "5.0.0-beta8"
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # cmake (for the SDL2 / openal-soft sub-builds) and the Xcode command line
+      # tools ship with the runner image.
+      - name: Install premake5
+        run: |
+          curl -fsSL -o /tmp/premake.tar.gz \
+            "https://github.com/premake/premake-core/releases/download/v${PREMAKE_VERSION}/premake-${PREMAKE_VERSION}-macosx.tar.gz"
+          sudo mkdir -p /usr/local/bin
+          sudo tar -xzf /tmp/premake.tar.gz -C /usr/local/bin premake5
+          sudo chmod +x /usr/local/bin/premake5
+          premake5 --version
+          cmake --version
+
+      # premake5 downloads the pinned prebuilt slangc at configure time.
+      - name: Cache slangc
+        uses: actions/cache@v4
+        with:
+          path: build-premake/_deps/slang-prebuilt
+          key: slang-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('premake/slang.lua') }}
+
+      # Compiling every generated .metal with `xcrun metal` turns MSL that Slang
+      # emits but Metal rejects into a build error instead of a runtime one.
+      # Skipped (with a warning) if the runner's Xcode lacks the Metal toolchain.
+      - name: Detect Metal toolchain
+        id: metal
+        run: |
+          if xcrun -sdk macosx metal --version; then
+            echo "check=--metal-shader-check" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::xcrun metal unavailable; skipping the MSL compile check"
+            echo "check=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate makefiles (TDD and AMFP)
+        run: premake5 gmake2 "--build-version=$BUILD_VERSION" ${{ steps.metal.outputs.check }} ${{ inputs.premake_args }}
+
+      - name: Build TDD and AMFP
+        run: make -C build-premake config=${{ inputs.config }} -j"$(sysctl -n hw.ncpu)"
+
+      # The Metal backend compiles MSL at runtime, so missing or empty shader
+      # artifacts only show up when the game starts.
+      - name: Assert runtime deployed
+        run: |
+          set -euo pipefail
+          for runtime in "build-premake/amnesia/${BUILD_FOLDER}:Amnesia" "build-premake/amfp/${BUILD_FOLDER}:AmnesiaAMFP"; do
+            dir="${runtime%%:*}"; exe="${runtime##*:}"
+            test -x "$dir/$exe" || { echo "executable was not deployed: $dir/$exe"; exit 1; }
+            lipo -archs "$dir/$exe" | grep -qw arm64 || { echo "$dir/$exe is not arm64: $(lipo -archs "$dir/$exe")"; exit 1; }
+            test -x "$dir/MshConverter" || { echo "MshConverter was not deployed: $dir/MshConverter"; exit 1; }
+            shaders="$dir/compiled_shaders/mtl"
+            test -d "$shaders" || { echo "Metal shader directory is missing: $shaders"; exit 1; }
+            for entry in Standard.light.3d Standard.visibility.3d Standard.aoCoarse.cs; do
+              for suffix in .metal .metal.reflection-v1.json .metal.meta; do
+                test -s "$shaders/$entry$suffix" || { echo "Metal shader artifact missing or empty: $shaders/$entry$suffix"; exit 1; }
+              done
+            done
+            echo "$dir: $(find "$shaders" -name '*.metal' | wc -l | tr -d ' ') Metal shaders"
+          done
+
+      - name: Package
+        run: |
+          tar --exclude='*.a' -zcf "${CONFIG_NAME}.tar.gz" \
+            -C "build-premake/amnesia/${BUILD_FOLDER}" .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.CONFIG_NAME }}
+          path: ${{ env.CONFIG_NAME }}.tar.gz
+          retention-days: 7
+
+      - name: Package AMFP
+        run: |
+          tar --exclude='*.a' -zcf "${AMFP_CONFIG_NAME}.tar.gz" \
+            -C "build-premake/amfp/${BUILD_FOLDER}" .
+
+      - name: Upload AMFP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.AMFP_CONFIG_NAME }}
+          path: ${{ env.AMFP_CONFIG_NAME }}.tar.gz
+          retention-days: 7

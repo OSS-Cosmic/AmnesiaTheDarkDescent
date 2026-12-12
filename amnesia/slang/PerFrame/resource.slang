@@ -33,9 +33,27 @@ import SceneTypes;
 // so it cannot collide. Vulkan is unaffected: vk::binding governs there, and
 // register() is HLSL-only. The guard keeps it off the SPIR-V path entirely,
 // since only the DXIL compile is given -DDXIL.
+//
+// Metal: Slang lays out ConstantBuffer / push-constant structs with Metal's
+// natural rules (float3 = 16 bytes, float4 16-aligned) and offers no scalar
+// option there, which would shift every SceneConstants field after the first
+// float3 relative to the C++ struct and the Vulkan scalar layout. Structured
+// buffers ARE emitted packed (packed_float3, scalar offsets), so under -DMETAL
+// the per-frame block is a one-element StructuredBuffer (`gPerFrameBuffer`,
+// a `device SceneConstants*` [[buffer(n)]]) and `gPerFrame` is a read-only
+// global property over element 0, keeping every `gPerFrame.x` site unchanged.
+// The getter must be [ForceInline]: as a called function it returns the whole
+// 880-byte block by value, which Metal does not inline, so every access
+// copied (and unpacked) all of it from device memory -- per pixel, per loop
+// iteration. Inlined, each `gPerFrame.x` becomes a load of just that field.
+#if defined(METAL)
+public StructuredBuffer<SceneConstants> gPerFrameBuffer;
+public property SceneConstants gPerFrame { [ForceInline] get { return gPerFrameBuffer[0]; } }
+#else
 [vk::binding(0, 1)]
 #ifdef DXIL
 public ConstantBuffer<SceneConstants> gPerFrame : register(b3);
 #else
 public ConstantBuffer<SceneConstants> gPerFrame;
+#endif
 #endif

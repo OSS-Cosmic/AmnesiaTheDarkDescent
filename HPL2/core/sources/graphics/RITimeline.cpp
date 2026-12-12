@@ -9,6 +9,14 @@ namespace hpl {
 
 void RITimeline::init(RIDevice *device) {
   signalValue = 0;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    mtl.event = mtlc_device_new_shared_event(device->mtl.device);
+    if (!mtlc_shared_event_is_nil(mtl.event))
+      mtlc_shared_event_set_signaled_value(mtl.event, 0);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     d3d12.fence = nullptr;
@@ -46,6 +54,15 @@ void RITimeline::init(RIDevice *device) {
 }
 
 void RITimeline::dispose(RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    (void)device;
+    if (!mtlc_shared_event_is_nil(mtl.event))
+      mtlc_shared_event_release(mtl.event);
+    mtl.event = mtlc_shared_event_from_id(nullptr);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     if (d3d12.fence) {
@@ -72,6 +89,14 @@ void RITimeline::dispose(RIDevice *device) {
 }
 
 uint64_t RITimeline::completed(RIDevice *device) const {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    (void)device;
+    return mtlc_shared_event_is_nil(mtl.event)
+               ? 0
+               : mtlc_shared_event_signaled_value(mtl.event);
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     uint64_t value = d3d12.fence ? d3d12.fence->GetCompletedValue() : 0;
@@ -94,6 +119,21 @@ uint64_t RITimeline::completed(RIDevice *device) const {
 }
 
 void RITimeline::wait(RIDevice *device, uint64_t value) const {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    (void)device;
+    if (mtlc_shared_event_is_nil(mtl.event))
+      return;
+    // Wait in bounded slices so a hung GPU shows up in the log instead of
+    // as a silent freeze.
+    uint32_t slices = 0;
+    while (!mtlc_shared_event_wait_until_signaled_value(mtl.event, value, 1000))
+      if (++slices % 5 == 0)
+        hpl::Warning("RI MTL: timeline wait for %llu still pending after %us\n",
+                     (unsigned long long)value, slices);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     if (!d3d12.fence || d3d12.fence->GetCompletedValue() >= value)
