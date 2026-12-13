@@ -61,7 +61,8 @@ iEditorWindow::~iEditorWindow()
 {
     if (mpBGFrame)
         mpSet->DestroyWidget(mpBGFrame, true);
-	STLDeleteAll(mlstInputs);
+	for (auto* p : mlstInputs) hplDelete(p);
+	mlstInputs.clear();
 }
 
 //--------------------------------------------------------
@@ -277,7 +278,7 @@ void iEditorWindow::DestroyInput(iEditorInput* apInput)
 {
 	if(apInput)
 	{
-		mlstInputs.remove(apInput);
+		std::erase(mlstInputs, apInput);
 		hplDelete(apInput);
 	}
 }

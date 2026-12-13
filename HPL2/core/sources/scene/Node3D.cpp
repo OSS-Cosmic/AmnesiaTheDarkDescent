@@ -89,7 +89,8 @@ namespace hpl {
 		
 		if(mbAutoDeleteChildren)
 		{
-			STLDeleteAll(mlstNode);
+			for (auto* p : mlstNode) hplDelete(p);
+			mlstNode.clear();
 		}
 	}
 
@@ -148,14 +149,14 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cNode3DIterator cNode3D::GetChildIterator()
+	std::span<cNode3D* const> cNode3D::GetChildren()
 	{
-		return cNode3DIterator(&mlstNode);
+		return mlstNode;
 	}
 
-	cEntity3DIterator cNode3D::GetEntityIterator()
+	std::span<iEntity3D* const> cNode3D::GetEntities()
 	{
-		return cEntity3DIterator(&mlstEntity);
+		return mlstEntity;
 	}	
 	
 

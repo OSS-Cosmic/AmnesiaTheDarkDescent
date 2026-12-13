@@ -255,7 +255,8 @@ void cLuxJournalStateData::OnDraw(float afFrameTime)
 
 cLuxDiaryContainer::~cLuxDiaryContainer()
 {
-	STLDeleteAll(mvDiaries);
+	for (auto* p : mvDiaries) hplDelete(p);
+	mvDiaries.clear();
 };
 
 //-----------------------------------------------------------------------
@@ -341,10 +342,14 @@ cLuxJournal::cLuxJournal() : iLuxUpdateable("LuxJournal")
 
 cLuxJournal::~cLuxJournal()
 {
-	STLDeleteAll(mvNotes);
-	STLDeleteAll(mvQuestNotes);
-	STLDeleteAll(mvDiaryContainers);
-	STLDeleteAll(mvStateData);
+	for (auto* p : mvNotes) hplDelete(p);
+	mvNotes.clear();
+	for (auto* p : mvQuestNotes) hplDelete(p);
+	mvQuestNotes.clear();
+	for (auto* p : mvDiaryContainers) hplDelete(p);
+	mvDiaryContainers.clear();
+	for (auto* p : mvStateData) hplDelete(p);
+	mvStateData.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -406,9 +411,12 @@ void cLuxJournal::Reset()
 		mlCurrentNoteListPage[i] =0;
 
 
-	STLDeleteAll(mvNotes);
-	STLDeleteAll(mvQuestNotes);
-	STLDeleteAll(mvDiaryContainers);
+	for (auto* p : mvNotes) hplDelete(p);
+	mvNotes.clear();
+	for (auto* p : mvQuestNotes) hplDelete(p);
+	mvQuestNotes.clear();
+	for (auto* p : mvDiaryContainers) hplDelete(p);
+	mvDiaryContainers.clear();
 
 	ResetSessionVars();
 }
@@ -1419,7 +1427,8 @@ void cLuxJournal::DestroyGui()
 		mvStateData[i]->DestroySessionWidgets();
 	}
     
-	STLDeleteAll(mlstSessionWidgetData);
+	for (auto* p : mlstSessionWidgetData) hplDelete(p);
+	mlstSessionWidgetData.clear();
 
 	SetStateBackgroundGfx("");
 }

@@ -78,10 +78,10 @@ class GlobalManagedSets;
 class cLightProbeQuery;
 class cGpuParticleSystem;
 
-typedef std::list<cPostEffectComposite *> tPostEffectCompositeList;
+typedef std::vector<cPostEffectComposite *> tPostEffectCompositeList;
 typedef tPostEffectCompositeList::iterator tPostEffectCompositeListIt;
 
-typedef std::list<iPostEffect *> tPostEffectList;
+typedef std::vector<iPostEffect *> tPostEffectList;
 typedef tPostEffectList::iterator tPostEffectListIt;
 
 typedef std::map<tString, iMaterialType *> tMaterialTypeMap;

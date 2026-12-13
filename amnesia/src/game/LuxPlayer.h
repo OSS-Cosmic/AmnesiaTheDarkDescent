@@ -383,7 +383,7 @@ private:
 	iLuxEntity *mpEntityInFocus;
 	iPhysicsBody* mpBodyInFocus;
 
-	tLuxEnemySet m_setTerrorEnemies;
+	std::set<iLuxEnemy*> m_setTerrorEnemies;
 
 	cSoundEntry *mpTerrorSound;
 	int mlTerrorSoundID;
@@ -419,7 +419,7 @@ private:
 
 	eLuxFocusIconStyle mFocusIconStyle;
 
-	std::list<float> mlstPrevSpeeds;
+	std::deque<float> mlstPrevSpeeds;
 	int mlMaxPrevSpeeds;
 	float mfAvgSpeed;
 

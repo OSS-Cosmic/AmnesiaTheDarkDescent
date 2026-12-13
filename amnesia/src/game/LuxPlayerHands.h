@@ -141,7 +141,7 @@ private:
 	float mfPosAddMul;
 
 	int mlMaxCamRotations;
-	tVector3fList mlstCamRotations;
+	std::deque<cVector3f> mlstCamRotations;
 
 	eLuxHandsState mHandState;
 	tString msCurrentAnim;

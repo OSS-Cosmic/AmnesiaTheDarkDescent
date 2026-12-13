@@ -212,7 +212,8 @@ cEditorEditModePrimitives::cEditorEditModePrimitives(iEditorBase* apEditor, iEdi
 
 cEditorEditModePrimitives::~cEditorEditModePrimitives()
 {
-	STLDeleteAll(mvMeshCreators);
+	for (auto* p : mvMeshCreators) hplDelete(p);
+	mvMeshCreators.clear();
 }
 
 //---------------------------------------------------------------------------

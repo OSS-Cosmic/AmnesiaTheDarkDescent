@@ -75,7 +75,8 @@ cLuxEffectHandler::cLuxEffectHandler() : iLuxUpdateable("LuxEffectHandler")
 
 cLuxEffectHandler::~cLuxEffectHandler()
 {
-	STLDeleteAll(mvEffects);
+	for (auto* p : mvEffects) hplDelete(p);
+	mvEffects.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -540,7 +541,7 @@ void cLuxEffect_ShakeScreen::Update(float afTimeStep)
 {
 	float fLargest = 0;
 
-	std::list<cLuxEffect_ShakeScreen_Shake>::iterator it = mlstShakes.begin();
+	std::vector<cLuxEffect_ShakeScreen_Shake>::iterator it = mlstShakes.begin();
 	for(; it != mlstShakes.end(); )
 	{
 		cLuxEffect_ShakeScreen_Shake &shake = *it;

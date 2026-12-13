@@ -21,7 +21,7 @@
 #define HPL_INPUT_H
 
 #include <map>
-#include <list>
+#include <vector>
 
 #include "system/SystemTypes.h"
 #include "engine/Updateable.h"
@@ -46,10 +46,10 @@ namespace hpl {
 	typedef std::multimap<int, cAction*> tActionIdMap;
 	typedef tActionIdMap::iterator tActionIdMapIt;
 
-	typedef std::list<iInputDevice*> tInputDeviceList;
+	typedef std::vector<iInputDevice*> tInputDeviceList;
 	typedef tInputDeviceList::iterator tInputDeviceListIt;
 
-	typedef std::list<iGamepad*> tGamepadList;
+	typedef std::vector<iGamepad*> tGamepadList;
 	typedef tGamepadList::iterator tGamepadListIt;
 
 	class cInput : public iUpdateable

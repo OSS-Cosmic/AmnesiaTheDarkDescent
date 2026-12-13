@@ -127,7 +127,8 @@ namespace hpl {
 
 	cGuiGfxElement::~cGuiGfxElement()
 	{
-		STLDeleteAll(mvAnimations);
+		for (auto* p : mvAnimations) hplDelete(p);
+		mvAnimations.clear();
 
 		////////////////////////////////
 		// Image handles (mvImages + mvImageBufferVec) auto-release. Only the

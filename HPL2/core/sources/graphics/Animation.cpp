@@ -40,7 +40,8 @@ namespace hpl {
 
 	cAnimation::~cAnimation()
 	{
-		STLDeleteAll(mvTracks);
+		for (auto* p : mvTracks) hplDelete(p);
+		mvTracks.clear();
 	}
 
 	//-----------------------------------------------------------------------

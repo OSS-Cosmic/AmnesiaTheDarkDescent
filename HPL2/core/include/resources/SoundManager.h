@@ -28,7 +28,7 @@ namespace hpl {
 	class cResources;
 	class iSoundData;
 
-	typedef std::list<iSoundData*> tSoundDataList;
+	typedef std::vector<iSoundData*> tSoundDataList;
 	typedef tSoundDataList::iterator tSoundDataListIt;
 
 	class cSoundManager : public iResourceManager

@@ -189,18 +189,15 @@ bool cStandardEnvironmentPass::PrepareFrame(
     frame.oneMinusFogAlpha = 1.0f - fog.a;
   }
   frame.fogAreaCount = 0;
+  const auto worldFogs = world->GetFogAreas();
   for (cFogArea *area : visibleFogAreas) {
     if (frame.fogAreaCount >= kFogAreaCapacity)
       break;
-    uint32_t n = 0;
-    auto it = world->GetFogAreaIterator();
-    while (it.HasNext()) {
-      if (it.Next() == area && n < world->GetFogAreaCount()) {
-        const uint32_t slot = frame.fogAreaCount++;
-        frame.fogAreaIndices[slot >> 2][slot & 3] = n;
-        break;
-      }
-      ++n;
+    auto it = std::ranges::find(worldFogs, area);
+    const auto n = static_cast<uint32_t>(it - worldFogs.begin());
+    if (it != worldFogs.end() && n < world->GetFogAreaCount()) {
+      const uint32_t slot = frame.fogAreaCount++;
+      frame.fogAreaIndices[slot >> 2][slot & 3] = n;
     }
   }
   *frameBinding =

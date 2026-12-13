@@ -220,7 +220,7 @@ void cLevelEditorWorld::RemoveStaticObjectCombo(int alID)
 
 	if(pCombo)
 	{
-		mlstStaticObjectCombos.remove(pCombo);
+		std::erase(mlstStaticObjectCombos, pCombo);
 		hplDelete(pCombo);
 	}
 }
@@ -229,7 +229,8 @@ void cLevelEditorWorld::RemoveStaticObjectCombo(int alID)
 
 void cLevelEditorWorld::ClearStaticObjectCombos()
 {
-	STLDeleteAll(mlstStaticObjectCombos);
+	for (auto* p : mlstStaticObjectCombos) hplDelete(p);
+	mlstStaticObjectCombos.clear();
 }
 
 //-------------------------------------------------------------------------

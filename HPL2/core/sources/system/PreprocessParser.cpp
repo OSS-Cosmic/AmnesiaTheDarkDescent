@@ -132,7 +132,8 @@ namespace hpl {
 
 	cPreprocessParser::~cPreprocessParser()
 	{
-		STLDeleteAll(mlstSymbols);
+		for (auto* p : mlstSymbols) hplDelete(p);
+		mlstSymbols.clear();
 	}
 
 	//-----------------------------------------------------------------------
@@ -161,7 +162,8 @@ namespace hpl {
 		mlCurrentRow =1;
 		mlRowCount =1;
 		
-		STLDeleteAll(mlstSymbols);
+		for (auto* p : mlstSymbols) hplDelete(p);
+		mlstSymbols.clear();
 		mlstSymbols.clear();
 
 		//////////////////////////////

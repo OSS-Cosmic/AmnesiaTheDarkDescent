@@ -33,8 +33,6 @@ public:
 	float mfCount;
 };
 
-typedef std::list<cLuxDebugMessage> tLuxDebugMessageList;
-typedef tLuxDebugMessageList::iterator tLuxDebugMessageListIt;
 
 //----------------------------------------------
 
@@ -201,12 +199,12 @@ private:
 
 	bool mbFirstUpdateOnMap;
 
-	tStringList m_lstBatchMaps;
+	std::deque<tString> m_lstBatchMaps;
 
 	tWStringVec mvPickedFiles;
 	tWString msCurrentFilePath;
 
-	tLuxDebugMessageList mlstMessages;
+	std::deque<cLuxDebugMessage> mlstMessages;
 	int mlTempCount;
 };
 

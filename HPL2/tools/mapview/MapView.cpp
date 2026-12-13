@@ -265,10 +265,8 @@ public:
 			///////////////////////////////////
 			// Iterate the static mesh any draw the
 			int lCount = 0;
-			cMeshEntityIterator meshIt = mpWorld->GetStaticMeshEntityIterator();
-			while(meshIt.HasNext())
+			for (cMeshEntity* pEntity : mpWorld->GetStaticMeshEntities())
 			{
-				cMeshEntity *pEntity = meshIt.Next();
 
 				for(int i=0; i<pEntity->GetSubMeshEntityNum(); ++i)
 				{
@@ -381,13 +379,10 @@ public:
 		{
 			iPhysicsWorld *pPhysicsWorld = mpWorld->GetPhysicsWorld();
 
-			cPhysicsBodyIterator bodyIt = pPhysicsWorld->GetBodyIterator();
-
 			cCamera *pCam = gpSimpleCamera->GetCamera();
-			
-			while(bodyIt.HasNext())
+
+			for (iPhysicsBody* pBody : pPhysicsWorld->GetBodies())
 			{
-				iPhysicsBody *pBody = bodyIt.Next();
 				if(pCam->GetFrustum()->CollideBoundingVolume(pBody->GetBoundingVolume())== eCollision_Outside) continue; //Frustum test for some extra speed!				
 
 				cColor col = pBody->GetCollide() ? cColor(1,1) : cColor(1,0,1,1);
@@ -724,10 +719,8 @@ public:
 		//Debug output
 		return;
 		Log("--- Static bodies -----\n");
-		cPhysicsBodyIterator bodyIt = mpPhysicsWorld->GetBodyIterator();
-		while(bodyIt.HasNext())
+		for (iPhysicsBody* pBody : mpPhysicsWorld->GetBodies())
 		{
-			iPhysicsBody *pBody = bodyIt.Next();
 			if(pBody->GetMass()!=0) continue;
 
 			Log(" '%s' Material: '%s'\n", pBody->GetName().c_str(), pBody->GetMaterial()->GetName().c_str());
@@ -1241,10 +1234,8 @@ public:
 	{
 		gbDrawParticles = aData.mlVal == 1;
 
-		cParticleSystemIterator it = mpWorld->GetParticleSystemIterator();
-		while(it.HasNext())
+		for (cParticleSystem* pPS : mpWorld->GetParticleSystems())
 		{
-			cParticleSystem *pPS = it.Next();
 
             pPS->SetActive(gbDrawParticles);
 			pPS->SetVisible(gbDrawParticles);
@@ -1258,10 +1249,8 @@ public:
 	{
 		gbDrawBillboards = aData.mlVal == 1;
 
-		cBillboardIterator it = mpWorld->GetBillboardIterator();
-		while(it.HasNext())
+		for (cBillboard* pBB : mpWorld->GetBillboards())
 		{
-			cBillboard *pBB = it.Next();
 
 			pBB->SetActive(gbDrawBillboards);
 			pBB->SetVisible(gbDrawBillboards);

@@ -67,7 +67,8 @@ cLuxPlayerHands::~cLuxPlayerHands()
 		gpBase->mpEngine->GetResources()->GetAnimationManager()->Destroy(mvHandAnimations[i]);
 	}
 	
-	STLDeleteAll(mvHandObjects);
+	for (auto* p : mvHandObjects) hplDelete(p);
+	mvHandObjects.clear();
 
 	//Resources delete hand object loader by itself!
 }
@@ -538,7 +539,7 @@ void cLuxPlayerHands::UpdatePlayerHandsPos(float afTimeStep)
 	float fWeightTotal =0;
 	float fCount = 1.0f;
 
-	tVector3fListIt it = mlstCamRotations.begin();
+	auto it = mlstCamRotations.begin();
 	for(; it != mlstCamRotations.end(); ++it)
 	{
 		float fWeight = fCount / ((float)mlstCamRotations.size());

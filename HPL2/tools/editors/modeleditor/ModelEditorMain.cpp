@@ -21,7 +21,6 @@
 using namespace hpl;
 
 #include "ModelEditor.h"
-#include "BuildID_ModelEditor.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -67,7 +66,7 @@ int hplMain(const tString& asCommandLine)
 			pEditor->SetReloadNotifyEndpoint(lPort, sToken);
 	}
 
-	pEditor->Init(NULL, "ModelEditor", GetBuildID_ModelEditor());
+	pEditor->Init(NULL, "ModelEditor", HPL_GIT_HASH);
 
 	pEditor->OpenStartupFile();
 

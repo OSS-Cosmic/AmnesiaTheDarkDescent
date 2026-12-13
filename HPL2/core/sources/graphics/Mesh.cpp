@@ -285,7 +285,8 @@ namespace hpl {
 
 	cNode3D* cMesh::GetNodeByName(const tString &asName)
 	{
-		cNode3D *pNode = (cNode3D*)STLFindByName(mvNodes,asName);
+		auto itFound = std::ranges::find_if(mvNodes, [&](auto* p) { return p->GetName() == asName; });
+		cNode3D *pNode = (itFound != mvNodes.end() ? *itFound : nullptr);
 		 
 		return pNode;
 	}

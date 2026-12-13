@@ -161,7 +161,7 @@ namespace hpl {
 	// GetManager(tString) when getting a manager?
 	// This way you would be able to add your own resource types
 	// easily.
-	typedef std::list<iResourceManager*> tResourceManagerList;
+	typedef std::vector<iResourceManager*> tResourceManagerList;
 	typedef tResourceManagerList::iterator tResourceManagerListIt;
 
 	//-------------------------------------------------------

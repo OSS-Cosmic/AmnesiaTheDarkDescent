@@ -231,7 +231,8 @@ iEditorBase::~iEditorBase()
 	for(tEditorWindowListIt it=mlstWindows.begin(); it!=mlstWindows.end(); ++it)
 		cEditorWindowFactory::DestroyEditorWindow(*it);
 
-	STLDeleteAll(mvEditModes);
+	for (auto* p : mvEditModes) hplDelete(p);
+	mvEditModes.clear();
 
 	/////////////////////////////////////
 	//Destroy all helper classes
@@ -380,24 +381,10 @@ void iEditorBase::AddRecentFile(const tWString& asFilename)
 {
 	tWString sFilenameLowerCase = cString::ToLowerCaseW(asFilename);
 
-	//////////////////////////////////////////////////////////////////////////////////////
-	// Look for the entry in the recent file list and store positions for all appearances
-	tWStringListIt it = mlstRecentFiles.begin();
-	std::list<tWStringListIt> lstEntriesToErase;
-
-	for(;it!=mlstRecentFiles.end();++it)
-	{
-		tWString sRecentFilenameLowerCase = cString::ToLowerCaseW(*it);
-
-		if(sFilenameLowerCase==sRecentFilenameLowerCase)
-			lstEntriesToErase.push_back(it);
-	}
-	
-	////////////////////////////////////////////////////////////////////////////////////////
-	// Remove all appearances found
-	std::list<tWStringListIt>::iterator itEntriesToErase;
-	for(itEntriesToErase=lstEntriesToErase.begin(); itEntriesToErase!=lstEntriesToErase.end(); ++itEntriesToErase)
-		mlstRecentFiles.erase(*itEntriesToErase);
+	// Remove all appearances of the entry from the recent file list
+	std::erase_if(mlstRecentFiles, [&](const tWString& asRecent) {
+		return cString::ToLowerCaseW(asRecent) == sFilenameLowerCase;
+	});
 	
 	// Add to back
 	mlstRecentFiles.push_back(asFilename);
@@ -735,7 +722,7 @@ bool iEditorBase::OnChangeFlags(int alFlags)
 
 //-----------------------------------------------------------------------
 
-void iEditorBase::Init(cEngine* apEngine, const char* asName, const char* asBuildDate)
+void iEditorBase::Init(cEngine* apEngine, const char* asName, const char* asCommit)
 {
 	LoadConfig();
 
@@ -787,8 +774,8 @@ void iEditorBase::Init(cEngine* apEngine, const char* asName, const char* asBuil
 #endif
 	}
 
-	Log("-----------------------------------------------------\n%s Build ID: %s\n-----------------------------------------------------\n", 
-		asName, asBuildDate);
+	Log("-----------------------------------------------------\n%s commit: %s\n-----------------------------------------------------\n", 
+		asName, asCommit);
 	
 	/////////////////////////
 	//Set up engine
@@ -885,7 +872,7 @@ void iEditorBase::AddWindow(iEditorWindow* apWindow)
 void iEditorBase::RemoveWindow(iEditorWindow* apWindow)
 {
 	if(apWindow && mbDestroyingEditor==false)
-		mlstWindows.remove(apWindow);
+		std::erase(mlstWindows, apWindow);
 }
 
 //-----------------------------------------------------------------------

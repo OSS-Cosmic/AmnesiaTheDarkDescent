@@ -56,12 +56,14 @@ namespace hpl {
 
 	cWidgetNodeTree::~cWidgetNodeTree()
 	{
-		STLDeleteAll(mvNodes);
+		for (auto* p : mvNodes) hplDelete(p);
+		mvNodes.clear();
 	}
 
 	cWidgetTreeNode::~cWidgetTreeNode()
 	{
-		STLDeleteAll(mvChildNodes);
+		for (auto* p : mvChildNodes) hplDelete(p);
+		mvChildNodes.clear();
 		mpNodeTree = NULL;
 	}
 
@@ -212,14 +214,16 @@ namespace hpl {
 		mpSelectedNode = NULL;
 		mpFocusedNode = NULL;
 
-		STLDeleteAll(mvNodes);
+		for (auto* p : mvNodes) hplDelete(p);
+		mvNodes.clear();
 
 		UpdateTreeHeight();
 	}
 
 	void cWidgetTreeNode::ClearTreeNodes()
 	{
-		STLDeleteAll(mvChildNodes);
+		for (auto* p : mvChildNodes) hplDelete(p);
+		mvChildNodes.clear();
 
 		UpdateNodeHeight();
 		mpNodeTree->UpdateTreeHeight();

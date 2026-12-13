@@ -1365,18 +1365,14 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // Keep indices per viewport: sorting the shared world buffer would make
   // one editor viewport change another viewport's fog.
   perFrame.fogAreaCount = 0;
+  const auto worldFogs = apWorld->GetFogAreas();
   for (cFogArea *fog : m_rendererList.GetFogAreas()) {
     if (perFrame.fogAreaCount == kFogAreaCapacity)
       break;
-    auto worldFog = apWorld->GetFogAreaIterator();
-    uint32_t index = 0;
-    while (worldFog.HasNext()) {
-      if (worldFog.Next() == fog) {
-        const uint32_t slot = perFrame.fogAreaCount++;
-        perFrame.fogAreaIndices[slot >> 2][slot & 3] = index;
-        break;
-      }
-      ++index;
+    if (auto it = std::ranges::find(worldFogs, fog); it != worldFogs.end()) {
+      const uint32_t slot = perFrame.fogAreaCount++;
+      perFrame.fogAreaIndices[slot >> 2][slot & 3] =
+          static_cast<uint32_t>(it - worldFogs.begin());
     }
   }
   perFrame.decalCount = apWorld->GetDecalCount();

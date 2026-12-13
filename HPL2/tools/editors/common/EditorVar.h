@@ -85,7 +85,7 @@ protected:
 
 typedef std::vector<iEditorVar*> tEditorVarVec;
 
-typedef std::list<iEditorVar*> tEditorVarList;
+typedef std::vector<iEditorVar*> tEditorVarList;
 
 
 
@@ -126,7 +126,7 @@ protected:
 
 typedef std::vector<iEditorVarInput*> tVarInputVec;
 
-typedef std::list<iEditorVarInput*> tVarInputList;
+typedef std::vector<iEditorVarInput*> tVarInputList;
 typedef tVarInputList::iterator tVarInputListIt;
 
 //--------------------------------------------------------------------------------

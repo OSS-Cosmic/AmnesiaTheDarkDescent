@@ -432,7 +432,7 @@ public:
 	 * Init the editor
 	 * \param apEngine If this is null, then the editor will will init engine by itself and use settings from the setting file. Else current settings are used.
 	 */
-	void Init(cEngine* apEngine, const char* asName, const char* asBuildDate);
+	void Init(cEngine* apEngine, const char* asName, const char* asCommit);
 
 
 	///////////////////////////////////
@@ -638,7 +638,7 @@ protected:
 	tWString msSaveFilename;
 	tWStringVec mvLoadFilenames;
 
-	tWStringList mlstRecentFiles;
+	std::deque<tWString> mlstRecentFiles;
 
 	tWString msLastLoadPath;
 	tWString msLastSavePath;

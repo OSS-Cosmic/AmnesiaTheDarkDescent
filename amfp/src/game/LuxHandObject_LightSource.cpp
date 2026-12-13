@@ -373,10 +373,8 @@ float cLuxHandObject_LightSource::UpdateFlickering(float afTimeStep)
 	// See if an enemy is in the spotlight.
 	bool bEnemyInSpotLight = false;
 	cLuxMap* pMap = gpBase->mpMapHandler->GetCurrentMap();
-	cLuxEnemyIterator it = pMap->GetEnemyIterator();
-	while(it.HasNext())
+	for (iLuxEnemy* pEnemy : pMap->GetEnemies())
 	{
-		iLuxEnemy* pEnemy = it.Next();
 		if(pEnemy->IsActive()==false) continue;
 		if(pEnemy->GetInLanternLightCount()>0)
 		{

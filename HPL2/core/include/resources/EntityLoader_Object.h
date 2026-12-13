@@ -80,7 +80,7 @@ namespace hpl {
 		void AttachBoneChild(cBoneState *apBoneState, const cMatrixf& a_mtxInvParent, iEntity3D *apChild);
 		void AttachBoneToBody(iPhysicsBody *apParentBody, const cMatrixf& a_mtxInvParent, cBoneState *apBoneState);
 		void LoadAndAttachChildren(tinyxml2::XMLElement *apMainElem, iEntity3D *apEntityParent, cBoneState *apBoneStateParent,
-            						std::list<iEntity3D*>& a_lstChildList, tNodeStateMap &a_mapBoneStates,
+            						std::vector<iEntity3D*>& a_lstChildList, tNodeStateMap &a_mapBoneStates,
 									bool abRemoveAttachedChild, bool abIsBody);
 
 		void SetBodyProperties(iPhysicsBody *apBody, tinyxml2::XMLElement *apPhysicsElem);

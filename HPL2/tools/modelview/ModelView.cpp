@@ -168,10 +168,9 @@ public:
 		}*/
 
 
-		cNode3DIterator it = apBoneState->GetChildIterator();
-		while(it.HasNext())
+		for (auto* pItem : apBoneState->GetChildren())
 		{
-			cNode3D *pChild = static_cast<cNode3D*>(it.Next());
+			cNode3D *pChild = static_cast<cNode3D*>(pItem);
 			apDebugDraw->DebugDrawLine(apBoneState->GetWorldPosition(), pChild->GetWorldPosition(), cColor(1,1), aOptions);
 			DrawSkeletonRec(apDebugDraw, aOptions, pChild);
 		}
@@ -271,10 +270,9 @@ public:
 		{
 			if(gpEntity->GetMesh()->GetSkeleton())
 			{
-				cNode3DIterator it = gpEntity->GetBoneStateRoot()->GetChildIterator();
-				while(it.HasNext())
+				for (auto* pItem : gpEntity->GetBoneStateRoot()->GetChildren())
 				{
-					cNode3D *pChild = static_cast<cNode3D*>(it.Next());
+					cNode3D *pChild = static_cast<cNode3D*>(pItem);
 					DrawSkeletonRec(pDebugDraw, overlayOptions, pChild);
 				}
 			}

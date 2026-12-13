@@ -21,7 +21,6 @@
 using namespace hpl;
 
 #include "LevelEditor.h"
-#include "BuildID_LevelEditor.h"
 
 #ifdef WITH_BINRELOC
 #include "binreloc.h"
@@ -44,7 +43,7 @@ int hplMain(const tString& asCommandLine)
 	cLevelEditor* pEditor = hplNew(cLevelEditor, ());
 
 
-	pEditor->Init(NULL, "LevelEditor", GetBuildID_LevelEditor());
+	pEditor->Init(NULL, "LevelEditor", HPL_GIT_HASH);
 
 	pEditor->Run();
 

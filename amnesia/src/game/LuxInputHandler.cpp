@@ -657,7 +657,7 @@ cVector2f cLuxInputHandler::GetSmoothMousePos(const cVector2f& avRelPosMouse)
 	float fWeight = 1.0f;
 	float fWeightSum =0;
 	cVector2f vPosSum=0;
-	for(tVector2fListIt it = mlstSmoothMousePos.begin(); it != mlstSmoothMousePos.end(); ++it)
+	for(auto it = mlstSmoothMousePos.begin(); it != mlstSmoothMousePos.end(); ++it)
 	{
 		vPosSum += *it * fWeight;
 		fWeightSum += fWeight;

@@ -173,9 +173,9 @@ protected:
 		UpdateEntities();
 	}
 
-	void Apply(const std::list<T>& alstX)
+	void Apply(const std::vector<T>& alstX)
 	{
-		typename std::list<T>::const_iterator itValues = mlstOldValues.begin();
+		typename std::vector<T>::const_iterator itValues = mlstOldValues.begin();
 		tIntListIt itIDs = mlstEntityIDs.begin();
 		for(;itIDs!=mlstEntityIDs.end();++itIDs, ++itValues)
 		{
@@ -203,7 +203,7 @@ protected:
 	int mlPropID;
 	bool mbValidProperty;
 
-	std::list<T> mlstOldValues;
+	std::vector<T> mlstOldValues;
 	T mNewValue;
 };
 

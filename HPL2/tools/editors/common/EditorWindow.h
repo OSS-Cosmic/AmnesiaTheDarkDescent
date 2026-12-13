@@ -136,7 +136,7 @@ protected:
 	bool mbEnabled;
 	bool mbVisible;
 
-	std::list<iEditorInput*> mlstInputs;
+	std::vector<iEditorInput*> mlstInputs;
 };
 
 //------------------------------------------------------

@@ -71,7 +71,7 @@ namespace hpl {
 	{
 		mlstKeysPressed.clear();
 		mlstKeysReleased.clear();
-		std::list<SDL_Event>::iterator it = mpLowLevelInputSDL->mlstEvents.begin();
+		std::vector<SDL_Event>::iterator it = mpLowLevelInputSDL->mlstEvents.begin();
         for(; it != mpLowLevelInputSDL->mlstEvents.end(); ++it)
 		{
 			SDL_Event *pEvent = &(*it);
@@ -459,7 +459,7 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void cKeyboardSDL::AddKeyToList(int alSDLMod, eKey aKey, int alUnicode, std::list<cKeyPress>& alstKeys)
+	void cKeyboardSDL::AddKeyToList(int alSDLMod, eKey aKey, int alUnicode, std::deque<cKeyPress>& alstKeys)
 	{
 		int mod =0;
 

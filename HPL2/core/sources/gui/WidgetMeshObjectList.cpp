@@ -45,7 +45,8 @@ namespace hpl {
 
 	cWidgetMeshObjectList::~cWidgetMeshObjectList()
 	{
-		STLDeleteAll(mvItems);
+		for (auto* p : mvItems) hplDelete(p);
+		mvItems.clear();
 	}
 
 	//-----------------------------------------------------------------------
@@ -90,7 +91,8 @@ namespace hpl {
 
 	void cWidgetMeshObjectList::ClearItems()
 	{
-		STLDeleteAll(mvItems);
+		for (auto* p : mvItems) hplDelete(p);
+		mvItems.clear();
 		mvVisualItems.clear();
 
 		mlSelectedItem = -1;

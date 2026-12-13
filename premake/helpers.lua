@@ -251,15 +251,10 @@ function d3d12ma_includes()
     end
 end
 
--- BuildID source/header. These files are checked into the tree and are used
--- as-is; add the committed per-platform source + header to the file list.
-function buildid(idname, dir)
-    local suffix = os.target() == "windows" and "Win32" or "Linux"
-    files {
-        dir .. "/BuildID_" .. idname .. "_" .. suffix .. ".cpp",
-        dir .. "/BuildID_" .. idname .. ".h",
-    }
-end
+-- Short git hash of HEAD, captured when the build files are generated. Used for
+-- AMNESIA_TDD_TAG (game) and HPL_GIT_HASH (editors).
+GIT_HASH = (os.outputof('git -C "' .. ROOT .. '" log -1 --format=%h') or ""):gsub("%s+", "")
+if GIT_HASH == "" then GIT_HASH = "unknown" end
 
 CMAKE = _OPTIONS["cmake"] or "cmake"
 

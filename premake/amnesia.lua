@@ -1,10 +1,6 @@
 -- Amnesia game executable project. Asset staging lives in deploy.sh.
 local AMN = ROOT .. "/amnesia"
 
--- Short git hash used for AMNESIA_TDD_TAG.
-local git_tag = os.outputof('git -C "' .. ROOT .. '" log -1 --format=%h') or "unknown"
-git_tag = git_tag:gsub("%s+", "")
-if git_tag == "" then git_tag = "unknown" end
 local build_version = _OPTIONS["build-version"] or "V0000"
 
 project "Amnesia"
@@ -34,7 +30,7 @@ project "Amnesia"
         "USERDIR_RESOURCES",
         "USE_GAMEPAD",
         'AMNESIA_TDD_VERSION="' .. build_version .. '"',
-        'AMNESIA_TDD_TAG="' .. git_tag .. '"',
+        'AMNESIA_TDD_TAG="' .. GIT_HASH .. '"',
     }
 
     link_engine()      -- HPL2 + full dependency set (no transitive propagation in premake)

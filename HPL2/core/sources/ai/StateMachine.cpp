@@ -74,7 +74,8 @@ namespace hpl {
 
 	cStateMachine::~cStateMachine()
 	{
-		STLMapDeleteAll(m_mapStates);
+		for (auto* p : m_mapStates | std::views::values) hplDelete(p);
+		m_mapStates.clear();
 	}
 
 	//-----------------------------------------------------------------------

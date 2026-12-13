@@ -545,7 +545,7 @@ namespace hpl {
 	
 	//--------------------------------
 	
-	typedef std::list<iWidget*> tWidgetList;
+	typedef std::vector<iWidget*> tWidgetList;
 	typedef tWidgetList::iterator tWidgetListIt;
 
 	//--------------------------------
@@ -558,7 +558,7 @@ namespace hpl {
 	class cGuiGfxElement;
 	class cGuiSet;
 	
-	typedef std::list<cGuiGfxElement*> tGuiGfxElementList;
+	typedef std::vector<cGuiGfxElement*> tGuiGfxElementList;
 	typedef tGuiGfxElementList::iterator tGuiGfxElementListIt;
 
 	typedef std::multimap<tString, cGuiSet*> tGuiSetMap;

@@ -22,7 +22,7 @@
 #ifndef HPL_SCENE_H
 #define HPL_SCENE_H
 
-#include <list>
+#include <vector>
 
 #include "engine/EngineTypes.h"
 #include "system/Event.h"
@@ -53,13 +53,13 @@ class cViewport;
 
 //--------------------------------------------------------------------
 
-typedef std::list<cViewport *> tViewportList;
+typedef std::vector<cViewport *> tViewportList;
 typedef tViewportList::iterator tViewportListIt;
 
-typedef std::list<cCamera *> tCameraList;
+typedef std::vector<cCamera *> tCameraList;
 typedef tCameraList::iterator tCameraListIt;
 
-typedef std::list<cWorld *> tWorldList;
+typedef std::vector<cWorld *> tWorldList;
 typedef tWorldList::iterator tWorldListIt;
 
 //--------------------------------------------------------------------

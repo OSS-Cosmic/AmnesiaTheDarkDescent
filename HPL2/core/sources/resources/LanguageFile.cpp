@@ -44,7 +44,8 @@ namespace hpl {
 
 	cLanguageFile::~cLanguageFile()
 	{
-		STLMapDeleteAll(m_mapCategories);
+		for (auto* p : m_mapCategories | std::views::values) hplDelete(p);
+		m_mapCategories.clear();
 	}
 
 	//-----------------------------------------------------------------------

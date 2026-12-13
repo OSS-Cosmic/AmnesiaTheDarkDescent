@@ -44,7 +44,7 @@ namespace hpl {
 		: iVerletParticleContainer(asName, apWorld)
 	{
 		//Add start and end particles.
-		mlstParticles.push_front(	hplNew( cVerletParticle, (this,avStartPos, 0) ) );
+		mlstParticles.insert(mlstParticles.begin(), 	hplNew( cVerletParticle, (this,avStartPos, 0) ) );
 		mlstParticles.push_back(	hplNew( cVerletParticle, (this,avEndPos, 1) ) );
 
 		for(int i=0; i< 2;++i)
@@ -102,7 +102,8 @@ namespace hpl {
 			}
 		}
 
-		STLDeleteAll(mlstParticles);
+		for (auto* p : mlstParticles) hplDelete(p);
+		mlstParticles.clear();
 		hplDelete(mpRayParticleCallback);
 	}
 

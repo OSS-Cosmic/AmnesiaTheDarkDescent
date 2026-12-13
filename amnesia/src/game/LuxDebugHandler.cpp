@@ -394,9 +394,8 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 	if(mbShowDebugMessages || mbShowErrorMessages)
 	{
 		float fY= Interface<cWindow>::Get()->GetSizeF().y - 40;
-		for(tLuxDebugMessageListIt it = mlstMessages.begin(); it != mlstMessages.end();++it)
+		for(cLuxDebugMessage& debugMessage : mlstMessages)
 		{
-			cLuxDebugMessage& debugMessage = *it;
 			
 			gpBase->mpGameDebugSet->DrawFont(debugMessage.msText,gpBase->mpDefaultFont.Get(),cVector3f(5,fY,10),14,cColor(1,1));
 			fY -= 17;
@@ -527,10 +526,8 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 	if(mbShowEntityInfo)
 	{
 		cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
-		cLuxEntityIterator entIt = pMap->GetEntityIterator();
-		while(entIt.HasNext())
+		for (iLuxEntity* pEntity : pMap->GetEntities())
 		{
-			iLuxEntity *pEntity = entIt.Next();
 
 			if(pEntity->IsActive())
 				fY = pEntity->DrawDebug(gpBase->mpGameDebugSet,gpBase->mpDefaultFont.Get(), fY);
@@ -680,9 +677,8 @@ void cLuxDebugHandler::AddErrorOrWarningMessage(const tWString& asText)
 
 	/////////////////////////////
 	// Check if message exists
-	for(tLuxDebugMessageListIt it = mlstMessages.begin(); it != mlstMessages.end();++it)
+	for(cLuxDebugMessage& debugMessage : mlstMessages)
 	{
-		cLuxDebugMessage& debugMessage = *it;
 		if(debugMessage.msText == asText) return;
 	}
 	
@@ -706,9 +702,8 @@ void cLuxDebugHandler::AddMessage(const tWString& asText, bool abCheckForDuplica
 	// Check if message exists
 	if(abCheckForDuplicates)
 	{
-		for(tLuxDebugMessageListIt it = mlstMessages.begin(); it != mlstMessages.end();++it)
+		for(cLuxDebugMessage& debugMessage : mlstMessages)
 		{
-			cLuxDebugMessage& debugMessage = *it;
 			if(debugMessage.msText == asText) return;
 		}
 	}
@@ -825,7 +820,7 @@ void cLuxDebugHandler::UpdateInspectionMeshEntity(float afTimeStep)
 
 void cLuxDebugHandler::UpdateMessages(float afTimeStep)
 {
-	for(tLuxDebugMessageListIt it = mlstMessages.begin(); it != mlstMessages.end();)
+	for(auto it = mlstMessages.begin(); it != mlstMessages.end();)
 	{
 		cLuxDebugMessage& debugMessage = *it;
 		debugMessage.mfCount-=afTimeStep;

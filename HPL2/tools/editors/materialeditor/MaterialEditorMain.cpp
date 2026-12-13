@@ -18,7 +18,6 @@
  */
 
 #include "MaterialEditor.h"
-#include "BuildID_MaterialEditor.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -47,7 +46,7 @@ int hplMain(const tString& asCommandLine)
 	#endif
 	cMaterialEditor* pEditor = hplNew(cMaterialEditor,(cString::ReplaceCharTo(asCommandLine,"\"","")));
 
-	pEditor->Init(NULL, "MaterialEditor", GetBuildID_MaterialEditor());
+	pEditor->Init(NULL, "MaterialEditor", HPL_GIT_HASH);
 	pEditor->Run();
 
 	hplDelete(pEditor);

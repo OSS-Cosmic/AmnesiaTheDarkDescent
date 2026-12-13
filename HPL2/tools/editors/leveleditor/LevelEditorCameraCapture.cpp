@@ -263,7 +263,7 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 	//////////////////////////////////////////
 	// 2) Completed -> hand the result to the MCP server + free (deferred). Any
 	//    number may finish in one frame; these record no GPU work.
-	for(std::list<cCaptureJob>::iterator it = mlstJobs.begin(); it != mlstJobs.end(); )
+	for(std::vector<cCaptureJob>::iterator it = mlstJobs.begin(); it != mlstJobs.end(); )
 	{
 		if(it->mState == eCaptureState_Completed)
 		{
@@ -310,7 +310,7 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 			err.mbIsError = true;
 			err.msContentJson = "[{\"type\":\"text\",\"text\":\"capture failed: camera capture is only supported on the Vulkan backend\"}]";
 			mlstCompleted.push_back(std::make_pair(pJob->mlId, err));
-			for(std::list<cCaptureJob>::iterator it = mlstJobs.begin(); it != mlstJobs.end(); ++it)
+			for(std::vector<cCaptureJob>::iterator it = mlstJobs.begin(); it != mlstJobs.end(); ++it)
 				if(&(*it) == pJob) { mlstJobs.erase(it); break; }
 			return;
 		}
@@ -338,7 +338,7 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 			err.msContentJson = "[{\"type\":\"text\",\"text\":\"capture failed: could not allocate render target\"}]";
 			mlstCompleted.push_back(std::make_pair(pJob->mlId, err));
 			FreeJobResources(*pJob);
-			for(std::list<cCaptureJob>::iterator it = mlstJobs.begin(); it != mlstJobs.end(); ++it)
+			for(std::vector<cCaptureJob>::iterator it = mlstJobs.begin(); it != mlstJobs.end(); ++it)
 				if(&(*it) == pJob) { mlstJobs.erase(it); break; }
 			return;
 		}
@@ -357,7 +357,7 @@ void cLevelEditorCameraCapture::Pump(float afFrameTime)
 			err.msContentJson = "[{\"type\":\"text\",\"text\":\"capture failed: could not allocate readback buffer\"}]";
 			mlstCompleted.push_back(std::make_pair(pJob->mlId, err));
 			FreeJobResources(*pJob);
-			for(std::list<cCaptureJob>::iterator it = mlstJobs.begin(); it != mlstJobs.end(); ++it)
+			for(std::vector<cCaptureJob>::iterator it = mlstJobs.begin(); it != mlstJobs.end(); ++it)
 				if(&(*it) == pJob) { mlstJobs.erase(it); break; }
 			return;
 		}

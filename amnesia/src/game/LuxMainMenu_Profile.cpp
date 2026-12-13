@@ -49,7 +49,8 @@ cLuxMainMenu_Profile::cLuxMainMenu_Profile(cGuiSet *apGuiSet, cGuiSkin *apGuiSki
 
 cLuxMainMenu_Profile::~cLuxMainMenu_Profile()
 {
-	STLDeleteAll(mvProfiles);
+	for (auto* p : mvProfiles) hplDelete(p);
+	mvProfiles.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -281,7 +282,8 @@ static bool ProfileSort(cLuxGameProfile* apProfileA,const cLuxGameProfile* apPro
 void cLuxMainMenu_Profile::AddProfilesInListBox()
 {
 	mpListProfiles->ClearItems();
-	STLDeleteAll(mvProfiles);
+	for (auto* p : mvProfiles) hplDelete(p);
+	mvProfiles.clear();
 
 	tWStringList lstFolders;
 

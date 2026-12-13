@@ -911,7 +911,7 @@ cLuxMainMenu_KeyConfig::cLuxMainMenu_KeyConfig(cGuiSet *apGuiSet, cGuiSkin *apGu
 cLuxMainMenu_KeyConfig::~cLuxMainMenu_KeyConfig()
 {
 	for(size_t i=0; i<mvInputs.size(); ++i)
-		STLDeleteAll(mvInputs[i]);
+		{ for (auto* p : mvInputs[i]) hplDelete(p); mvInputs[i].clear(); }
 	mvInputs.clear();
 }
 
@@ -977,7 +977,7 @@ void cLuxMainMenu_KeyConfig::CreateGui()
 	//Key groups
 	mvDKeyGroups.resize(eLuxActionCategory_LastEnum);
 	for(size_t i=0; i<mvInputs.size(); ++i)
-		STLDeleteAll(mvInputs[i]);
+		{ for (auto* p : mvInputs[i]) hplDelete(p); mvInputs[i].clear(); }
 	mvInputs.clear();
 
 	//For each category

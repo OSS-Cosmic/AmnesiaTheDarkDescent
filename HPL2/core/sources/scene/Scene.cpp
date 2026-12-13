@@ -97,9 +97,12 @@ namespace hpl {
 		Log("Exiting Scene Module\n");
 		Log("--------------------------------------------------------\n");
 
-		STLDeleteAll(mlstViewports);
-		STLDeleteAll(mlstWorlds);
-		STLDeleteAll(mlstCameras);
+		for (auto* p : mlstViewports) hplDelete(p);
+		mlstViewports.clear();
+		for (auto* p : mlstWorlds) hplDelete(p);
+		mlstWorlds.clear();
+		for (auto* p : mlstCameras) hplDelete(p);
+		mlstCameras.clear();
 
 		Log("--------------------------------------------------------\n\n");
 	}
@@ -137,7 +140,7 @@ namespace hpl {
 		pViewport->SetRenderer(mpGraphics->GetRenderer(eRenderer_Main));
 
 		if (abPushFront) {
-			mlstViewports.push_front(pViewport);
+			mlstViewports.insert(mlstViewports.begin(), pViewport);
 		} else {
 			mlstViewports.push_back(pViewport);
 		}
@@ -149,7 +152,8 @@ namespace hpl {
 
 	void cScene::DestroyViewport(cViewport* apViewPort)
 	{
-		STLFindAndDelete(mlstViewports, apViewPort);
+		if (auto it = std::ranges::find(mlstViewports, apViewPort); it != mlstViewports.end()) { mlstViewports.erase(it); }
+		hplDelete(apViewPort);
 	}
 
 	//-----------------------------------------------------------------------
@@ -228,7 +232,8 @@ namespace hpl {
 
 	void cScene::DestroyCamera(cCamera* apCam)
 	{
-		STLFindAndDelete(mlstCameras, apCam);
+		if (auto it = std::ranges::find(mlstCameras, apCam); it != mlstCameras.end()) { mlstCameras.erase(it); }
+		hplDelete(apCam);
 	}
 
 	//-----------------------------------------------------------------------
@@ -421,7 +426,8 @@ namespace hpl {
 		for(cViewport *pViewPort : mlstViewports)
 			if(pViewPort->GetWorld() == apWorld) pViewPort->SetWorld(NULL);
 
-		STLFindAndDelete(mlstWorlds,apWorld);
+		if (auto it = std::ranges::find(mlstWorlds, apWorld); it != mlstWorlds.end()) { mlstWorlds.erase(it); }
+		hplDelete(apWorld);
 	}
 
 	//-----------------------------------------------------------------------

@@ -28,14 +28,14 @@ namespace hpl {
 
 	class cBoxTreeTempNode;
 
-	typedef std::list<cBoxTreeTempNode*> tBoxTreeTempNodeList;
-	typedef std::list<cBoxTreeTempNode*>::iterator tBoxTreeTempNodeListIt;
+	typedef std::vector<cBoxTreeTempNode*> tBoxTreeTempNodeList;
+	typedef std::vector<cBoxTreeTempNode*>::iterator tBoxTreeTempNodeListIt;
 
 	class cBoxTreeTempNode
 	{
 	public:
 		cBoxTreeTempNode(cBoxTreeTempNode *apParent) : mpParent(apParent), mlSplitAxisCount(0) {}
-		~cBoxTreeTempNode(){ STLDeleteAll(mlstChildren); };
+		~cBoxTreeTempNode(){ for (auto* p : mlstChildren) hplDelete(p); mlstChildren.clear(); };
 
 		cBoxTreeTempNode *mpParent;
 		int mlSplitAxisCount;

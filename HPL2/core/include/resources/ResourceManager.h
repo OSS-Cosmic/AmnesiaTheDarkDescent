@@ -33,10 +33,9 @@ namespace hpl {
 	typedef std::multimap<unsigned int, iResourceBase*> tResourceBaseMap;
 	typedef tResourceBaseMap::iterator tResourceBaseMapIt;
 
-	typedef std::list<iResourceBase*> tResourceBaseList;
+	typedef std::vector<iResourceBase*> tResourceBaseList;
 	typedef tResourceBaseList::iterator tResourceBaseListIt;
 
-	typedef cSTLMapIterator<iResourceBase*, tResourceBaseMap, tResourceBaseMapIt> cResourceBaseIterator;
 	
 	//------------------------------------------
 
@@ -53,7 +52,7 @@ namespace hpl {
 		iResourceBase* GetResource(const tWString& asFullPath);
 		iResourceBase* GetResource(const tWString& asFullPath, bool abResolutionDependent);
 
-		cResourceBaseIterator GetResourceBaseIterator();
+		const tResourceBaseMap& GetResourceBases();
 
 		void DestroyUnused(int alMaxToKeep);
 

@@ -31,10 +31,9 @@ namespace hpl {
 	class cSkeleton;
 	class cBone;
 
-	typedef std::list<cBone*> tBoneList;
+	typedef std::vector<cBone*> tBoneList;
 	typedef tBoneList::iterator tBoneListIt;
 
-	typedef cSTLIterator<cBone*,tBoneList,tBoneListIt> cBoneIterator;
     
 	class cBone
 	{
@@ -60,7 +59,7 @@ namespace hpl {
 		const tString& GetName(){ return msName;}
 		const tString& GetSid(){ return msSid;}
 
-		cBoneIterator GetChildIterator();
+		std::span<cBone* const> GetChildren();
 		tBoneList* GetChildList(){ return &mlstChildren; }
 
 		void Detach();

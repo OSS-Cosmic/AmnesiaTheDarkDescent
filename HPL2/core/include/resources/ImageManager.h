@@ -34,7 +34,7 @@ namespace hpl {
 	class cBitmapLoaderHandler;
 	class Image;
 
-	typedef std::list<cFrameBitmap*> tFrameBitmapList;
+	typedef std::vector<cFrameBitmap*> tFrameBitmapList;
 	typedef tFrameBitmapList::iterator tFrameBitmapListIt;
 	
 	typedef std::map<int,cFrameTexture*> tFrameTextureMap;

@@ -67,10 +67,10 @@ namespace hpl {
 	//-------------------------------------------------------
 	class cBinaryBuffer;
 
-	typedef std::list<tinyxml2::XMLDocument*> tXmlDocumentList;
+	typedef std::vector<tinyxml2::XMLDocument*> tXmlDocumentList;
 	typedef tXmlDocumentList::iterator tXmlDocumentListIt;
 
-	typedef std::list<cBinaryBuffer*> tBinaryBufferList;
+	typedef std::vector<cBinaryBuffer*> tBinaryBufferList;
 	typedef tBinaryBufferList::iterator tBinaryBufferListIt;
 
 	//-------------------------------------------------------
@@ -84,7 +84,7 @@ namespace hpl {
 		tString msLightName;
 	};
 
-	typedef std::list<cEFL_LightBillboardConnection> tEFL_LightBillboardConnectionList;
+	typedef std::vector<cEFL_LightBillboardConnection> tEFL_LightBillboardConnectionList;
 	typedef tEFL_LightBillboardConnectionList::iterator tEFL_LightBillboardConnectionListIt;
 	
 	//-------------------------------------------------------

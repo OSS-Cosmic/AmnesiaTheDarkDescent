@@ -76,7 +76,7 @@ bool cLevelEditorStaticObjectCombo::RemoveObject(iEntityWrapper* apObj)
 	if(IsValidObject(apObj)==false || HasObject(apObj)==false)
 		return false;
 
-	mlstEntities.remove(apObj);
+	std::erase(mlstEntities, apObj);
 
 	cLevelEditorEntityExtData* pData = (cLevelEditorEntityExtData*)apObj->GetEntityExtData();
 	pData->mlComboID = -1;

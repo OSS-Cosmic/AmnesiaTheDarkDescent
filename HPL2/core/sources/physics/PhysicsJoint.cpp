@@ -218,9 +218,9 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cPhysicsControllerIterator iPhysicsJoint::GetControllerIterator()
+	const tPhysicsControllerMap& iPhysicsJoint::GetControllers()
 	{
-		return cPhysicsControllerIterator(&m_mapControllers);
+		return m_mapControllers;
 	}
 	
 	//-----------------------------------------------------------------------

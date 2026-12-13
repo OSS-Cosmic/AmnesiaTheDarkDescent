@@ -156,11 +156,9 @@ namespace hpl {
 
 	void cPhysicsMaterialNewton::UpdateMaterials()
 	{
-		cPhysicsMaterialIterator MatIt = mpWorld->GetMaterialIterator();
-
-		while(MatIt.HasNext())
+		for (auto* pItem : mpWorld->GetMaterials() | std::views::values)
 		{
-			cPhysicsMaterialNewton* pMat = static_cast<cPhysicsMaterialNewton*>(MatIt.Next());
+			cPhysicsMaterialNewton* pMat = static_cast<cPhysicsMaterialNewton*>(pItem);
 
 			ePhysicsMaterialCombMode frictionMode =   (ePhysicsMaterialCombMode) std::max(mFrictionMode,
 				pMat->mFrictionMode);

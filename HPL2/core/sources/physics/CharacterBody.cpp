@@ -2089,7 +2089,7 @@ namespace hpl {
 				mlstEntityYPositions.pop_front();
 			
 			//Iterate values and get average
-			for(tFloatListIt it = mlstEntityYPositions.begin(); it != mlstEntityYPositions.end(); ++it)
+			for(auto it = mlstEntityYPositions.begin(); it != mlstEntityYPositions.end(); ++it)
 			{
 				fSmoothY += *it;
 			}

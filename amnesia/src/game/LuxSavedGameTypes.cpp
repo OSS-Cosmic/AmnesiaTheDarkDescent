@@ -525,19 +525,15 @@ void cLuxMusicHandler_SaveData::FromMusicHandler(cLuxMusicHandler *apMusic)
 	// Enemies
 
 	//Attackers
-	tLuxEnemySetIt it = apMusic->m_setEnemies[eLuxEnemyMusic_Attack].begin();
-	for(; it != apMusic->m_setEnemies[eLuxEnemyMusic_Attack].end(); ++it)
+	for(iLuxEnemy *pEnemy : apMusic->m_setEnemies[eLuxEnemyMusic_Attack])
 	{
-		iLuxEnemy *pEnemy = *it;
 		mvAttackerIDs.Add(pEnemy->GetID());
 	}
 
 	//Searchers
-	it = apMusic->m_setEnemies[eLuxEnemyMusic_Search].begin();
-	for(; it != apMusic->m_setEnemies[eLuxEnemyMusic_Search].end(); ++it)
+	for(iLuxEnemy *pEnemy : apMusic->m_setEnemies[eLuxEnemyMusic_Search])
 	{
-		iLuxEnemy *pEnemy = *it;
-		mvAttackerIDs.Add(pEnemy->GetID());
+		mvSearcherIDs.Add(pEnemy->GetID());
 	}
 }
 
@@ -612,7 +608,7 @@ void cLuxMusicHandler_SaveData::ToMusicHandler(cLuxMap *apMap, cLuxMusicHandler 
 		}
 		else
 		{
-			Warning("Could not find entity with id %d\n", mvAttackerIDs[i]);
+			Warning("Could not find entity with id %d\n", mvSearcherIDs[i]);
 		}
 	}
 }
@@ -1170,10 +1166,8 @@ void cLuxPlayer_SaveData::FromPlayer(cLuxPlayer *apPlayer)
 
 	///////////////////
 	// Terror Enemies
-	tLuxEnemySetIt it = apPlayer->m_setTerrorEnemies.begin();
-	for(; it != apPlayer->m_setTerrorEnemies.end(); ++it)
+	for(iLuxEnemy *pEnemy : apPlayer->m_setTerrorEnemies)
 	{
-		iLuxEnemy *pEnemy = *it;
 		mvTerrorEnemyIDs.Add(pEnemy->GetID());
 	}
 

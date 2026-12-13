@@ -48,9 +48,9 @@ public:
 	void Destroy();
 
 private:
-	std::list<cMesh*> mlstMeshCache;
-	std::list<cAnimation*> mlstAnimationCache;
-	std::list<iResourceBase*> mlstTextureCache;
+	std::vector<cMesh*> mlstMeshCache;
+	std::vector<cAnimation*> mlstAnimationCache;
+	std::vector<iResourceBase*> mlstTextureCache;
 };
 
 //-------------------------------------

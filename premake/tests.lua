@@ -185,7 +185,6 @@ project "StandardWaterReflectionTests"
     }
     includedirs {
         ROOT .. "/HPL2/core/include",
-        ROOT .. "/HPL2/include",
         ROOT .. "/premake/config/common",
     }
     defines { "USE_SDL2" }
@@ -236,7 +235,7 @@ project "BindlessPoolTests"
 project "FileSearcherTests"
     kind "ConsoleApp"
     language "C++"
-    cppdialect "C++17"
+    cppdialect "C++20"
     objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
     targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
     files {
@@ -259,7 +258,7 @@ project "FileSearcherTests"
 project "ResourceCacheTests"
     kind "ConsoleApp"
     language "C++"
-    cppdialect "C++17"
+    cppdialect "C++20"
     objdir (BUILD_OUT .. "/obj/%{prj.name}/%{cfg.buildcfg}")
     targetdir (BUILD_OUT .. "/tests/%{cfg.buildcfg}")
     files {

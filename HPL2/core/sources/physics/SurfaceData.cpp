@@ -76,8 +76,10 @@ namespace hpl {
 
 	cSurfaceData::~cSurfaceData()
 	{
-		STLDeleteAll(mvImpactData);
-		STLDeleteAll(mvHitData);
+		for (auto* p : mvImpactData) hplDelete(p);
+		mvImpactData.clear();
+		for (auto* p : mvHitData) hplDelete(p);
+		mvHitData.clear();
 	}
 
 	//-----------------------------------------------------------------------

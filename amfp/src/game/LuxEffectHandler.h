@@ -260,8 +260,8 @@ private:
     bool
         mbIsCrossFading;
 
-	tStringList msEnvironmentLUTs;
-    tFloatList msEnvironmentLUTFadeTimes;
+	std::deque<tString> msEnvironmentLUTs;
+    std::deque<float> msEnvironmentLUTFadeTimes;
 
 	tString msGameplayLUT;
     float mfGameplayFadeTime;
@@ -301,7 +301,7 @@ public:
 
 private:
 
-	std::list<cLuxEffect_ShakeScreen_Shake> mlstShakes;
+	std::vector<cLuxEffect_ShakeScreen_Shake> mlstShakes;
 };
 
 //----------------------------------------------
@@ -419,7 +419,7 @@ private:
 
 //----------------------------------------------
 
-typedef std::list<cLuxVoiceData> tLuxVoiceDataList;
+typedef std::deque<cLuxVoiceData> tLuxVoiceDataList;
 typedef tLuxVoiceDataList::iterator tLuxVoiceDataListIt;
 
 class cLuxEffect_PlayVoice : public iLuxEffect

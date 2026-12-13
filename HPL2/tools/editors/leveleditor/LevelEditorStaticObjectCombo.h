@@ -76,7 +76,7 @@ private:
 
 //------------------------------------------------------
 
-typedef std::list<cLevelEditorStaticObjectCombo*> tStaticObjectComboList;
+typedef std::vector<cLevelEditorStaticObjectCombo*> tStaticObjectComboList;
 typedef tStaticObjectComboList::iterator tStaticObjectComboListIt;
 
 //------------------------------------------------------

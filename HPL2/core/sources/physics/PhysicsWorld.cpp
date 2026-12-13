@@ -181,7 +181,8 @@ namespace hpl {
 		apShape->DropReference();
 		if(apShape->HasReferences()==false)
 		{
-			STLFindAndDelete(mlstShapes, apShape);
+			if (auto it = std::ranges::find(mlstShapes, apShape); it != mlstShapes.end()) { mlstShapes.erase(it); }
+			hplDelete(apShape);
 		}
 	}
 
@@ -207,12 +208,13 @@ namespace hpl {
 
 	iPhysicsBody *iPhysicsWorld::GetBody(const tString &asName)
 	{
-		return (iPhysicsBody*)STLFindByName(mlstBodies, asName);
+		auto itFound = std::ranges::find_if(mlstBodies, [&](auto* p) { return p->GetName() == asName; });
+		return (itFound != mlstBodies.end() ? *itFound : nullptr);
 	}
 
-	cPhysicsBodyIterator iPhysicsWorld::GetBodyIterator()
+	std::span<iPhysicsBody* const> iPhysicsWorld::GetBodies()
 	{
-		return cPhysicsBodyIterator(&mlstBodies);
+		return mlstBodies;
 	}
 
 	//-----------------------------------------------------------------------
@@ -257,12 +259,14 @@ namespace hpl {
 
 	void iPhysicsWorld::DestroyJoint(iPhysicsJoint* apJoint)
 	{
-		STLFindAndDelete(mlstJoints, apJoint);
+		if (auto it = std::ranges::find(mlstJoints, apJoint); it != mlstJoints.end()) { mlstJoints.erase(it); }
+		hplDelete(apJoint);
 	}
 
 	iPhysicsJoint *iPhysicsWorld::GetJoint(const tString &asName)
 	{
-		return (iPhysicsJoint*)STLFindByName(mlstJoints, asName);
+		auto itFound = std::ranges::find_if(mlstJoints, [&](auto* p) { return p->GetName() == asName; });
+		return (itFound != mlstJoints.end() ? *itFound : nullptr);
 	}
 
 	bool iPhysicsWorld::JointExists(iPhysicsJoint* apJoint)
@@ -275,21 +279,23 @@ namespace hpl {
 		return false;
 	}
 
-	cPhysicsJointIterator iPhysicsWorld::GetJointIterator()
+	std::span<iPhysicsJoint* const> iPhysicsWorld::GetJoints()
 	{
-		return cPhysicsJointIterator(&mlstJoints);
+		return mlstJoints;
 	}
 
 	//-----------------------------------------------------------------------
 
 	void iPhysicsWorld::DestroyCharacterBody(iCharacterBody* apBody)
 	{
-		STLFindAndDelete(mlstCharBodies, apBody);		
+		if (auto it = std::ranges::find(mlstCharBodies, apBody); it != mlstCharBodies.end()) { mlstCharBodies.erase(it); }
+		hplDelete(apBody);		
 	}
 		
 	iPhysicsBody *iPhysicsWorld::GetCharacterBody(const tString &asName)
 	{
-		return (iPhysicsBody*)STLFindByName(mlstCharBodies, asName);
+		auto itFound = std::ranges::find_if(mlstCharBodies, [&](auto* p) { return p->GetName() == asName; });
+		return (itFound != mlstCharBodies.end() ? reinterpret_cast<iPhysicsBody*>(*itFound) : nullptr);
 	}
 
 	//-----------------------------------------------------------------------
@@ -314,16 +320,17 @@ namespace hpl {
 	
 	//-----------------------------------------------------------------------
 
-	cPhysicsMaterialIterator iPhysicsWorld::GetMaterialIterator()
+	const tPhysicsMaterialMap& iPhysicsWorld::GetMaterials()
 	{
-		return cPhysicsMaterialIterator(&m_mapMaterials);
+		return m_mapMaterials;
 	}
 
 	//-----------------------------------------------------------------------
 
 	iPhysicsRope* iPhysicsWorld::GetRope(const tString &asName)
 	{
-		return (iPhysicsRope*) STLFindByName(mlstRopes, asName);
+		auto itFound = std::ranges::find_if(mlstRopes, [&](auto* p) { return p->GetName() == asName; });
+		return (itFound != mlstRopes.end() ? *itFound : nullptr);
 	}
 
 	iPhysicsRope* iPhysicsWorld::GetRopeFromUniqueID(int alID)
@@ -339,14 +346,16 @@ namespace hpl {
 
 	void iPhysicsWorld::DestroyRope(iPhysicsRope* apRope)
 	{
-		STLFindAndDelete(mlstRopes, apRope);
+		if (auto it = std::ranges::find(mlstRopes, apRope); it != mlstRopes.end()) { mlstRopes.erase(it); }
+		hplDelete(apRope);
 	}
 
 	//-----------------------------------------------------------------------
 	
 	void iPhysicsWorld::DestroyAll()
 	{
-		STLDeleteAll(mlstCharBodies);
+		for (auto* p : mlstCharBodies) hplDelete(p);
+		mlstCharBodies.clear();
 		
 		//Bodies
 		tPhysicsBodyListIt it = mlstBodies.begin();
@@ -360,12 +369,24 @@ namespace hpl {
 		mlstBodies.clear();
 		m_setUpdateBodies.clear();
 
-		STLDeleteAll(mlstRopes);
+		for (auto* p : mlstRopes) hplDelete(p);
+		mlstRopes.clear();
 
-		STLDeleteAll(mlstShapes);
-		STLDeleteAll(mlstJoints);
-		STLDeleteAll(mlstControllers);
-		STLMapDeleteAll(m_mapMaterials);
+		//A compound shape's destructor releases its sub-shapes through DestroyShape, which
+		//erases them from mlstShapes. Sub-shapes are always created before the compound that
+		//uses them, so destroy newest first and let DestroyShape remove the sub-shapes.
+		while(!mlstShapes.empty())
+		{
+			iCollideShape* pShape = mlstShapes.back();
+			mlstShapes.pop_back();
+			hplDelete(pShape);
+		}
+		for (auto* p : mlstJoints) hplDelete(p);
+		mlstJoints.clear();
+		for (auto* p : mlstControllers) hplDelete(p);
+		mlstControllers.clear();
+		for (auto* p : m_mapMaterials | std::views::values) hplDelete(p);
+		m_mapMaterials.clear();
 	}
 
 	//-----------------------------------------------------------------------
@@ -373,7 +394,8 @@ namespace hpl {
 	
 	void iPhysicsWorld::DestroyController(iPhysicsController *apController)
 	{
-		STLFindAndDelete(mlstControllers, apController);
+		if (auto it = std::ranges::find(mlstControllers, apController); it != mlstControllers.end()) { mlstControllers.erase(it); }
+		hplDelete(apController);
 	}
 
 	//-----------------------------------------------------------------------

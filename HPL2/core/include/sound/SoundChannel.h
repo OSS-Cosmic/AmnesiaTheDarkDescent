@@ -20,7 +20,7 @@
 #ifndef HPL_SOUND_CHANNEL_H
 #define HPL_SOUND_CHANNEL_H
 
-#include <list>
+#include <vector>
 #include "math/MathTypes.h"
 
 
@@ -134,7 +134,7 @@ namespace hpl {
 		bool mbStopUsed;
 	};
 
-	typedef std::list<iSoundChannel*> tSoundChannelList;
+	typedef std::vector<iSoundChannel*> tSoundChannelList;
 	typedef tSoundChannelList::iterator tSoundChannelListIt;
 };
 #endif // HPL_SOUND_CHANNEL_H

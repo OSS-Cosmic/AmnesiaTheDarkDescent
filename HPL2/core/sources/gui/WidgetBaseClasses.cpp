@@ -82,7 +82,8 @@ namespace hpl {
 
 	cWidgetItem::~cWidgetItem()
 	{
-		STLDeleteAll(mvProperties);
+		for (auto* p : mvProperties) hplDelete(p);
+		mvProperties.clear();
 	}
 
 	//------------------------------------------------------------------------
@@ -150,7 +151,8 @@ namespace hpl {
 
 	iWidgetItemContainer::~iWidgetItemContainer()
 	{
-		STLDeleteAll(mvItems);
+		for (auto* p : mvItems) hplDelete(p);
+		mvItems.clear();
 	}
 
 	//-----------------------------------------------------------------------
@@ -224,7 +226,8 @@ namespace hpl {
 
 	void iWidgetItemContainer::ClearItems()
 	{
-		STLDeleteAll(mvItems);
+		for (auto* p : mvItems) hplDelete(p);
+		mvItems.clear();
 
 		UpdateProperties();
 	}
@@ -325,7 +328,8 @@ namespace hpl {
 
 	iFileBrowser::~iFileBrowser()
 	{
-		STLDeleteAll(mvCategories);
+		for (auto* p : mvCategories) hplDelete(p);
+		mvCategories.clear();
 	}
 
 	//-----------------------------------------------------------------------
@@ -401,7 +405,7 @@ namespace hpl {
 		{
 			cPlatform::FindFilesInDir(lstFiles, sCurrentFullPath , pCat->mvFilters[i], mbAddHiddenFiles);
 		}
-		lstFiles.sort();
+		std::ranges::stable_sort(lstFiles);
 
 		alstDestination.insert(alstDestination.end(),lstFolders.begin(), lstFolders.end());
 		alstDestination.insert(alstDestination.end(),lstFiles.begin(), lstFiles.end());

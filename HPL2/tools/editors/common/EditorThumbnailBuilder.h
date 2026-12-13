@@ -26,7 +26,7 @@
 #include "system/SHA1.h"
 
 #include <functional>
-#include <list>
+#include <vector>
 #include <memory>
 
 using namespace hpl;
@@ -120,7 +120,7 @@ protected:
 		cMeshEntity* mpEntity;
 		tThumbnailReadyCallback mOnReady;
 	};
-	std::list<cThumbnailJob> mlstJobs;
+	std::deque<cThumbnailJob> mlstJobs;
 
 	// Destination for the copy recorded by RecordCacheCopy — armed by Pump
 	// around Evaluate.

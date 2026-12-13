@@ -97,7 +97,7 @@ private:
 	
 	int mlCurrentMaxPrio;
 
-	tLuxEnemySet m_setEnemies[eLuxEnemyMusic_LastEnum];
+	std::set<iLuxEnemy*> m_setEnemies[eLuxEnemyMusic_LastEnum];
 	
 	bool mbEnemyPlaying[eLuxEnemyMusic_LastEnum];
 	float mfEnemyPlayCount[eLuxEnemyMusic_LastEnum];

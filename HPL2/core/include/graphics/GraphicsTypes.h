@@ -22,7 +22,7 @@
 
 #pragma warning( disable : 4996 ) //disable unsafe warning!
 
-#include <list>
+#include <vector>
 #include <vector>
 #include "graphics/Color.h"
 #include "math/MathTypes.h"
@@ -753,7 +753,7 @@ namespace hpl {
         cColor col;
 	};
 
-	typedef std::list<cVertex> tVertexList;
+	typedef std::vector<cVertex> tVertexList;
 	typedef tVertexList::iterator tVertexListIt;
 
 	typedef std::vector<cVertex> tVertexVec;
@@ -778,7 +778,7 @@ namespace hpl {
 	typedef std::vector<cBoneState*> tNodeStateVec;
 	typedef tNodeStateVec::iterator tNodeStateVecIt;
 
-	typedef std::list<cBoneState*> tNodeStateList;
+	typedef std::vector<cBoneState*> tNodeStateList;
 	typedef tNodeStateList::iterator tNodeStateListIt;
 
 	typedef std::map<int, cBoneState*> tNodeStateMap;

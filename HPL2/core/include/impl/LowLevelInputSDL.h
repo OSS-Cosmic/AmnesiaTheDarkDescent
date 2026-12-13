@@ -20,7 +20,7 @@
 #ifndef HPL_LOWLEVELINPUT_SDL_H
 #define HPL_LOWLEVELINPUT_SDL_H
 
-#include <list>
+#include <vector>
 #include "input/LowLevelInput.h"
 #include "system/Event.h"
 
@@ -56,7 +56,7 @@ namespace hpl {
 		bool isQuitMessagePosted();
 		void resetQuitMessagePosted();
 	public:
-		std::list<SDL_Event> mlstEvents;
+		std::vector<SDL_Event> mlstEvents;
 
 	private:
 		// Bus handler: classifies each SDL event pumped by cEngine into device

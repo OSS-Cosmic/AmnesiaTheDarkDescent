@@ -543,10 +543,8 @@ float cLuxMapHelper::GetLightLevelAtPos(const cVector3f& avPos, std::vector<iLig
 	////////////////////////////
 	//Get lights from world (the renderable tree this used to walk was only an
 	//acceleration structure - iterate the world light list directly instead)
-	cLightListIterator lightIt = pWorld->GetLightIterator();
-	while(lightIt.HasNext())
+	for (iLight* pLight : pWorld->GetLights())
 	{
-		iLight *pLight = lightIt.Next();
 		if(pLight->IsVisible()==false) continue;
 		// Gameplay reach: the legacy radius, or the ray-traced intensity (the value
 		// retail maps authored as Radius), whichever the light animates.

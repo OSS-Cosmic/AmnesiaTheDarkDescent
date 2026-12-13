@@ -1563,8 +1563,8 @@ namespace hpl {
 
 	void cGuiPopUpColorPicker::AddRecentColor(const cColor& aX)
 	{
-		mlstRecentColors.remove(aX);
-		mlstRecentColors.push_front(aX);
+		std::erase(mlstRecentColors, aX);
+		mlstRecentColors.insert(mlstRecentColors.begin(), aX);
 
 		while(mlstRecentColors.size()>mlRecentColorNum)
 			mlstRecentColors.pop_back();

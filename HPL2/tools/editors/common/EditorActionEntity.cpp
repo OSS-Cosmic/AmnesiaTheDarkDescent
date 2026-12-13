@@ -183,7 +183,7 @@ cEditorActionEntityDelete::cEditorActionEntityDelete(iEditorWorld* apEditorWorld
 cEditorActionEntityDelete::~cEditorActionEntityDelete()
 {
 	if(mvEntityData.empty()==false)
-		STLDeleteAll(mvEntityData);
+		{ for (auto* p : mvEntityData) hplDelete(p); mvEntityData.clear(); }
 }
 
 //---------------------------------------------------------------------------------------

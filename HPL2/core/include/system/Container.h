@@ -21,7 +21,7 @@
 #define HPL_CONTAINER_H
 
 #include <vector>
-#include <list>
+#include <vector>
 #include <map>
 
 #include "system/MemoryManager.h"
@@ -194,7 +194,7 @@ namespace hpl {
 		}
 
 	public:
-		cContainerListIterator(std::list<T> *apVec)
+		cContainerListIterator(std::vector<T> *apVec)
 		{
 			mpVec = apVec;
 			mIt = apVec->begin();
@@ -224,8 +224,8 @@ namespace hpl {
 		}
 
 	private:
-		std::list<T> *mpVec;
-		typename std::list<T>::iterator mIt;
+		std::vector<T> *mpVec;
+		typename std::vector<T>::iterator mIt;
 	};
 
 	////////////////////////////
@@ -276,7 +276,7 @@ namespace hpl {
 
 		//////////////////////
 
-		std::list<T> mvVector;
+		std::vector<T> mvVector;
 	};
 
 	//---------------------------------

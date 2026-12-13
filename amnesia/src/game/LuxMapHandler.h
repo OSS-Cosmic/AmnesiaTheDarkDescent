@@ -42,7 +42,7 @@ enum eLuxMenuBackdrop
 	eLuxMenuBackdrop_Desaturate,  // inventory / journal
 };
 
-typedef std::list<cLuxMap*> tLuxMapList;
+typedef std::vector<cLuxMap*> tLuxMapList;
 typedef tLuxMapList::iterator tLuxMapListIt;
 
 //----------------------------------------------

@@ -67,7 +67,7 @@ protected:
 	eSelectToolMode mToolMode;
 
 	cWidgetGroup* mpObjectTypeGroup;
-	std::list<cWidgetButton*> mlstBFilters;
+	std::vector<cWidgetButton*> mlstBFilters;
 
 	cWidgetCheckBox* mpCBSelectAll;
 	cWidgetCheckBox* mpCBSelectMultipleTypes;

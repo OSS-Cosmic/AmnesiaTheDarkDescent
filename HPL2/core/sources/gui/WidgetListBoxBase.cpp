@@ -281,7 +281,7 @@ namespace hpl {
 	void iWidgetListBoxBase::RemoveItemFromSelection(cWidgetItem* apItem)
 	{
 		if(mbClearingSelection==false)
-			mlstSelectedItems.remove(apItem->GetIndex());
+			std::erase(mlstSelectedItems, apItem->GetIndex());
 	}
 
 	//-----------------------------------------------------------------------

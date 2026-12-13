@@ -99,15 +99,11 @@ project(name)
         links { "CoreServices.framework" }   -- FSEvents (cFileWatcherFSEvents)
     filter {}
 
-    -- BuildID_HPL2_0.h is committed under core/include and only referenced from
-    -- a commented-out line, so no generated source is needed here.
-
     -- Include directories. premake does not propagate dependency includes, so
     -- everything HPL2's sources #include must be listed explicitly.
     includedirs {
         amfp_script and ANGELSCRIPT_AMFP_INCLUDE or ANGELSCRIPT_INCLUDE,
         CORE .. "/include",
-        ROOT .. "/HPL2/include",            -- BuildID_HPL2_0.h
         ROOT .. "/amnesia/glsl",
         ROOT .. "/amnesia/slang",
         DEPS_EXTERN .. "/tinyxml2",

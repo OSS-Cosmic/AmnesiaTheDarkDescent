@@ -288,12 +288,16 @@ namespace hpl {
 		
 		mpMeshManager->Destroy(mpMesh);
 		
-		STLDeleteAll(mvNodeStates);
-		STLDeleteAll(mvBoneStates);
+		for (auto* p : mvNodeStates) hplDelete(p);
+		mvNodeStates.clear();
+		for (auto* p : mvBoneStates) hplDelete(p);
+		mvBoneStates.clear();
 		
-		STLDeleteAll(mvTempBoneStates);
+		for (auto* p : mvTempBoneStates) hplDelete(p);
+		mvTempBoneStates.clear();
 
-		STLDeleteAll(mvAnimationStates);
+		for (auto* p : mvAnimationStates) hplDelete(p);
+		mvAnimationStates.clear();
 	}
 
 	//////////////////////////////////////////////////////////////////////////
@@ -318,10 +322,9 @@ namespace hpl {
 
 			apBoneState->SetMatrix(cMath::MatrixMul(mtxParentInv,mtxBoneWorld),false);
 
-			cNode3DIterator BoneIt = apBoneState->GetChildIterator();
-			while(BoneIt.HasNext())
+			for (auto* pItem : apBoneState->GetChildren())
 			{
-				cBoneState *pBoneState = static_cast<cBoneState*>(BoneIt.Next());
+				cBoneState *pBoneState = static_cast<cBoneState*>(pItem);
 				SetBoneMatrixFromBodyRec(mtxBoneWorld, pBoneState);
 			}
 		}
@@ -330,10 +333,9 @@ namespace hpl {
 			apBoneState->UpdateWorldTransform();
 			const cMatrixf &mtxBoneWorld = apBoneState->GetWorldMatrix();
 			
-			cNode3DIterator BoneIt = apBoneState->GetChildIterator();
-			while(BoneIt.HasNext())
+			for (auto* pItem : apBoneState->GetChildren())
 			{
-				cBoneState *pBoneState = static_cast<cBoneState*>(BoneIt.Next());
+				cBoneState *pBoneState = static_cast<cBoneState*>(pItem);
 
 				SetBoneMatrixFromBodyRec(mtxBoneWorld, pBoneState);
 			}
@@ -361,10 +363,9 @@ namespace hpl {
 		//apNode->UpdateWorldTransform();
 		//const cMatrixf& mtxWorld = apNode->GetWorldMatrix();
 
-		cNode3DIterator NodeIt = apNode->GetChildIterator();
-		while(NodeIt.HasNext())
+		for (auto* pItem : apNode->GetChildren())
 		{
-			cNode3D *pChildNode = static_cast<cNode3D*>(NodeIt.Next());
+			cNode3D *pChildNode = static_cast<cNode3D*>(pItem);
 
 			UpdateNodeMatrixRec(pChildNode);
 		}
@@ -478,10 +479,9 @@ namespace hpl {
 				if(	mbSkeletonPhysics && (!mbSkeletonPhysicsSleeping || mbUpdatedBones==false))
 				{
 					mbUpdatedBones = true;
-					cNode3DIterator BoneIt = mpBoneStateRoot->GetChildIterator();
-					while(BoneIt.HasNext())
+					for (auto* pItem : mpBoneStateRoot->GetChildren())
 					{
-						cBoneState *pBoneState = static_cast<cBoneState*>(BoneIt.Next());
+						cBoneState *pBoneState = static_cast<cBoneState*>(pItem);
 	                    
 						SetBoneMatrixFromBodyRec(mpBoneStateRoot->GetWorldMatrix(),pBoneState);
 					}
@@ -570,10 +570,9 @@ namespace hpl {
 				//Go through all states and update the matrices (and thereby adding the animations together).
 				if(bAnimationActive)
 				{
-					cNode3DIterator NodeIt = mpBoneStateRoot->GetChildIterator();
-					while(NodeIt.HasNext())
+					for (auto* pItem : mpBoneStateRoot->GetChildren())
 					{
-						cNode3D *pBoneState = static_cast<cNode3D*>(NodeIt.Next());
+						cNode3D *pBoneState = static_cast<cNode3D*>(pItem);
 						UpdateNodeMatrixRec(pBoneState);
 					}
 
@@ -791,7 +790,8 @@ namespace hpl {
 
 	void cMeshEntity::ClearAnimations()
 	{
-		STLDeleteAll(mvAnimationStates);
+		for (auto* p : mvAnimationStates) hplDelete(p);
+		mvAnimationStates.clear();
 	}
 
 	//-----------------------------------------------------------------------
@@ -1162,12 +1162,12 @@ namespace hpl {
 	cMatrixf cMeshEntity::CalculateTransformFromSkeleton(cVector3f *apPostion,cVector3f *apAngles)
 	{
 		//Root bone
-		cNode3DIterator StateIt = mpBoneStateRoot->GetChildIterator();
-		cBoneState *pBoneState = static_cast<cBoneState*>(StateIt.Next());
+		auto stateChildren = mpBoneStateRoot->GetChildren();
+		cBoneState *pBoneState = stateChildren.empty() ? nullptr : static_cast<cBoneState*>(stateChildren.front());
 
 		//Get the root bone (should only be one)
-		cBoneIterator BoneIt = GetMesh()->GetSkeleton()->GetRootBone()->GetChildIterator();
-		cBone* pBone = BoneIt.Next();
+		auto boneChildren = GetMesh()->GetSkeleton()->GetRootBone()->GetChildren();
+		cBone* pBone = boneChildren.empty() ? nullptr : boneChildren.front();
 
 		//Rotation and position
 		cMatrixf mtxInvBind = pBone->GetInvWorldTransform();
@@ -1567,10 +1567,9 @@ namespace hpl {
 			}
 
 			//Add children if there are any.
-			cNode3DIterator it = pMeshNode->GetChildIterator();
-			while(it.HasNext())
+			for (auto* pItem : pMeshNode->GetChildren())
 			{
-				cNode3D* pChildNode = static_cast<cNode3D*>(it.Next());
+				cNode3D* pChildNode = static_cast<cNode3D*>(pItem);
 				pStateNode->AddChild(GetNodeStateFromName(pChildNode->GetName()));
 			}
 		}
@@ -1600,11 +1599,10 @@ namespace hpl {
 					//Node animated meshes have no skeleton, so no bone state root.
 					if(mpBoneStateRoot)
 					{
-						cNode3DIterator nodeIt = mpBoneStateRoot->GetChildIterator();
-						if(nodeIt.HasNext())
+						auto children = mpBoneStateRoot->GetChildren();
+						if(!children.empty())
 						{
-							cNode3D *pNode = nodeIt.Next();
-							pNode->AddEntity(pSound);
+							children.front()->AddEntity(pSound);
 						}
 						else
 						{

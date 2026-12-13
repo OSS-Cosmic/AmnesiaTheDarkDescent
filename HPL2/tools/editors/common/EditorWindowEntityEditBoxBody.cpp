@@ -110,10 +110,9 @@ void cEditorWindowEntityEditBoxBody::AddPropertySetBody(cWidgetTab* apParentTab)
 
 	vPos.y += fAddNear;
 	mpComboBoxMaterial = mpSet->CreateWidgetComboBox(vPos, vSize, _W(""), apParentTab);
-	cSurfaceDataIterator it = mpEditor->GetEngine()->GetPhysics()->GetSurfaceDataIterator();
-	while(it.HasNext())
+	for (auto* pItem : mpEditor->GetEngine()->GetPhysics()->GetSurfaceData() | std::views::values)
 	{
-        cSurfaceData* pSData = (cSurfaceData*)it.Next();
+        cSurfaceData* pSData = (cSurfaceData*)pItem;
 		tString sMaterialName = pSData->GetName();
 		mpComboBoxMaterial->AddItem(sMaterialName);
 	}

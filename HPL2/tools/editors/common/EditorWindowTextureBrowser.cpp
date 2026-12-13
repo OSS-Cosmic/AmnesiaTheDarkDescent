@@ -488,8 +488,10 @@ cEditorWindowTextureBrowser::cEditorWindowTextureBrowser(iEditorBase* apEditor,
 
 cEditorWindowTextureBrowser::~cEditorWindowTextureBrowser()
 {
-	STLDeleteAll(mvIcons);
-	STLMapDeleteAll(mmapTextureIndices);
+	for (auto* p : mvIcons) hplDelete(p);
+	mvIcons.clear();
+	for (auto* p : mmapTextureIndices | std::views::values) hplDelete(p);
+	mmapTextureIndices.clear();
 }
 
 //----------------------------------------------------------------------------------------
@@ -641,7 +643,8 @@ void cEditorWindowTextureBrowser::PopulateTextureList()
 
 	//////////////////////////////////////////
 	// Clear current icons and selection
-	STLDeleteAll(mvIcons);
+	for (auto* p : mvIcons) hplDelete(p);
+	mvIcons.clear();
 	mpSelectedIcon = NULL;
     
 	//////////////////////////////

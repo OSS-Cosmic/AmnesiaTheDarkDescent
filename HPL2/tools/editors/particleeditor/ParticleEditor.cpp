@@ -473,7 +473,7 @@ void cParticleEditor::OnPostUpdateLayout()
 	// Update Recent Files
 	mpMainMenuRecent->ClearMenuItems();
 	mpMainMenuRecent->SetEnabled(mlstRecentFiles.empty()==false);
-	for(tWStringListIt it=mlstRecentFiles.begin(); it!=mlstRecentFiles.end();++it)
+	for(auto it =mlstRecentFiles.begin(); it!=mlstRecentFiles.end();++it)
 	{
 		tWString sRecent = *it;
 
@@ -544,7 +544,7 @@ void cParticleEditor::OnLoadConfig()
 
 		if(cPlatform::FileExists(sRecent))
 		{
-			tWStringListIt itFoundString = find(mlstRecentFiles.begin(),mlstRecentFiles.end(), sRecent);
+			auto itFoundString = find(mlstRecentFiles.begin(),mlstRecentFiles.end(), sRecent);
 			if(itFoundString==mlstRecentFiles.end())
 				mlstRecentFiles.push_back(sRecent);
 		}
@@ -582,7 +582,7 @@ void cParticleEditor::OnSaveConfig()
 
 	// Save recent file names
 	int i=0;
-	for(tWStringListIt it=mlstRecentFiles.begin(); it!=mlstRecentFiles.end();++it)
+	for(auto it =mlstRecentFiles.begin(); it!=mlstRecentFiles.end();++it)
 	{
 		tWString sRecent = *it;
 

@@ -90,7 +90,8 @@ namespace hpl {
 
 	cLowLevelHapticHaptX::~cLowLevelHapticHaptX()
 	{
-		STLDeleteAll(mvShapeModels);
+		for (auto* p : mvShapeModels) hplDelete(p);
+		mvShapeModels.clear();
 
 		DestroyAll();
 

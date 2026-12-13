@@ -236,7 +236,8 @@ cLuxMainMenu_Options::cLuxMainMenu_Options(cGuiSet *apGuiSet, cGuiSkin *apGuiSki
 
 cLuxMainMenu_Options::~cLuxMainMenu_Options()
 {
-	STLDeleteAll(mvOptionData);
+	for (auto* p : mvOptionData) hplDelete(p);
+	mvOptionData.clear();
 }
 
 //-----------------------------------------------------------------------

@@ -69,19 +69,22 @@ namespace hpl {
 		Log("--------------------------------------------------------\n");
 		
 		Log(" Deleting all sets\n");
-		STLMapDeleteAll(m_mapSets);
+		for (auto* p : m_mapSets | std::views::values) hplDelete(p);
+		m_mapSets.clear();
 		Log(" Deleting all skins\n");
-		STLMapDeleteAll(m_mapSkins);
+		for (auto* p : m_mapSkins | std::views::values) hplDelete(p);
+		m_mapSkins.clear();
 		
 		Log(" Deleting all gfx elements\n");
-		//STLDeleteAll(mlstGfxElements);
+		//for (auto* p : mlstGfxElements) hplDelete(p); mlstGfxElements.clear();
 		for(tGuiGfxElementListIt it = mlstGfxElements.begin(); it != mlstGfxElements.end(); ++it)
 		{
 			cGuiGfxElement *pGfx = *it;
 			//Log("Removing %d image: %d\n", pGfx, pGfx->GetImage(0));
 			hplDelete(pGfx);
 		}
-		STLDeleteAll(mlstToBeDestroyedGfxElements);
+		for (auto* p : mlstToBeDestroyedGfxElements) hplDelete(p);
+		mlstToBeDestroyedGfxElements.clear();
 
 		Log(" Deleting all materials\n");
 		for(int i=0; i< eGuiMaterial_LastEnum; ++i)
@@ -183,7 +186,8 @@ namespace hpl {
 		}
 
 		//Delete all gfx elements to be deleted (this way, all pointers in set stay valid!)
-		STLDeleteAll(mlstToBeDestroyedGfxElements);
+		for (auto* p : mlstToBeDestroyedGfxElements) hplDelete(p);
+		mlstToBeDestroyedGfxElements.clear();
 	}
 	
 	//-----------------------------------------------------------------------
@@ -509,7 +513,6 @@ namespace hpl {
 
 	void cGui::DestroyGfx(cGuiGfxElement* apGfx)
 	{
-		//STLFindAndDelete(mlstGfxElements,apGfx);
 
 		tGuiGfxElementListIt it = mlstGfxElements.begin();
 		for(; it != mlstGfxElements.end(); ++it)

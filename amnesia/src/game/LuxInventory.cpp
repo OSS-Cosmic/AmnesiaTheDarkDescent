@@ -171,11 +171,15 @@ cLuxInventory::cLuxInventory() : iLuxUpdateable("LuxInventory")
 
 cLuxInventory::~cLuxInventory()
 {
-	STLDeleteAll(mlstCombineCallbacks);
+	for (auto* p : mlstCombineCallbacks) hplDelete(p);
+	mlstCombineCallbacks.clear();
 
-	STLDeleteAll(mvSlots);
-	STLDeleteAll(mvItems);
-	STLDeleteAll(mvItemTypes);
+	for (auto* p : mvSlots) hplDelete(p);
+	mvSlots.clear();
+	for (auto* p : mvItems) hplDelete(p);
+	mvItems.clear();
+	for (auto* p : mvItemTypes) hplDelete(p);
+	mvItemTypes.clear();
 
 	// mpScript handle auto-releases.
 }
@@ -634,8 +638,10 @@ void cLuxInventory::Reset()
 	//Reset data
 	mpScript = {};
 
-	STLDeleteAll(mvItems);
-	STLDeleteAll(mlstCombineCallbacks);
+	for (auto* p : mvItems) hplDelete(p);
+	mvItems.clear();
+	for (auto* p : mlstCombineCallbacks) hplDelete(p);
+	mlstCombineCallbacks.clear();
 }
 
 //-----------------------------------------------------------------------

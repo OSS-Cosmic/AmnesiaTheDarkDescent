@@ -65,7 +65,7 @@ protected:
 
 	cLuxInteractData_Wheel *mpWheelData;
 
-	std::list<cVector2f> mlstMoveAdds;
+	std::deque<cVector2f> mlstMoveAdds;
 };
 
 //----------------------------------------------

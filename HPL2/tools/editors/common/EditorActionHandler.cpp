@@ -37,8 +37,10 @@ cEditorActionHandler::cEditorActionHandler(iEditorBase* apEditor)
 
 cEditorActionHandler::~cEditorActionHandler()
 {
-	STLDeleteAll(mlstDoneActions);
-	STLDeleteAll(mlstUndoneActions);
+	for (auto* p : mlstDoneActions) hplDelete(p);
+	mlstDoneActions.clear();
+	for (auto* p : mlstUndoneActions) hplDelete(p);
+	mlstUndoneActions.clear();
 }
 
 //---------------------------------------------------------------
@@ -51,8 +53,10 @@ cEditorActionHandler::~cEditorActionHandler()
 
 void cEditorActionHandler::Reset()
 {
-	STLDeleteAll(mlstUndoneActions);
-	STLDeleteAll(mlstDoneActions);
+	for (auto* p : mlstUndoneActions) hplDelete(p);
+	mlstUndoneActions.clear();
+	for (auto* p : mlstDoneActions) hplDelete(p);
+	mlstDoneActions.clear();
 }
 
 //---------------------------------------------------------------
@@ -73,7 +77,8 @@ void cEditorActionHandler::Do(iEditorAction* apAction)
 		hplDelete(pAction);
 	}
 
-	STLDeleteAll(mlstUndoneActions);
+	for (auto* p : mlstUndoneActions) hplDelete(p);
+	mlstUndoneActions.clear();
 
 	mpEditor->SetLayoutNeedsUpdate(true);
 }

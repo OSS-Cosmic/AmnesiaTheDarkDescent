@@ -108,7 +108,7 @@ local function editor_target(name, subdir, basenames, product)
         includedirs { EDITORS .. "/" .. subdir }
         editor_includes(product)
         tool_resources_postbuild(product)
-        buildid(name, EDITORS .. "/" .. subdir)
+        defines { 'HPL_GIT_HASH="' .. GIT_HASH .. '"' }
 end
 
 local leveleditor = {

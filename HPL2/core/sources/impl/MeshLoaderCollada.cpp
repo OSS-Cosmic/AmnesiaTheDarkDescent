@@ -294,11 +294,10 @@ namespace hpl {
 			////////////////////////////////////////////////
 			//Do another pass and calculate the local matrix
 			//Need to do this because the matrices stored in Controllers are in world space!
-			cBoneIterator BoneIt = pSkeleton->GetRootBone()->GetChildIterator();
-			while(BoneIt.HasNext())
+			for (auto* pItem : pSkeleton->GetRootBone()->GetChildren())
 			{
 				cMatrixf mtxRoot = cMatrixf::Identity;
-				CalcLocalMatrixAfterControllerBindMatrixRec(BoneIt.Next(), mtxRoot,0);
+				CalcLocalMatrixAfterControllerBindMatrixRec(pItem, mtxRoot,0);
 			}
 		}
 
@@ -729,10 +728,8 @@ namespace hpl {
 
 			if(mbZToY) mtxScale = cMath::MatrixMul(mtxScale, m_mtxZToY);
 			
-			cBoneIterator BoneIt = pSkeleton->GetRootBone()->GetChildIterator();
-			while(BoneIt.HasNext())
+			for (cBone* pRoot : pSkeleton->GetRootBone()->GetChildren())
 			{
-				cBone *pRoot = BoneIt.Next();
 				pRoot->SetTransform(cMath::MatrixMul(mtxScale, pRoot->GetLocalTransform()));
 
 				if(pMesh)
@@ -895,11 +892,10 @@ namespace hpl {
 
 			////////////////////////////////////////////////
 			//Do another pass and calculate the local matrix
-			cBoneIterator BoneIt = pSkeleton->GetRootBone()->GetChildIterator();
-			while(BoneIt.HasNext())
+			for (auto* pItem : pSkeleton->GetRootBone()->GetChildren())
 			{
 				cMatrixf mtxRoot = cMatrixf::Identity;
-				CalcLocalMatrixAfterControllerBindMatrixRec(BoneIt.Next(), mtxRoot,0);
+				CalcLocalMatrixAfterControllerBindMatrixRec(pItem, mtxRoot,0);
 			}
 		}
 
@@ -954,10 +950,8 @@ namespace hpl {
 
 			if(mbZToY) mtxScale = cMath::MatrixMul(mtxScale, m_mtxZToY);
 			
-			cBoneIterator BoneIt = pSkeleton->GetRootBone()->GetChildIterator();
-			while(BoneIt.HasNext())
+			for (cBone* pRoot : pSkeleton->GetRootBone()->GetChildren())
 			{
-				cBone *pRoot = BoneIt.Next();
 				pRoot->SetTransform(cMath::MatrixMul(mtxScale, pRoot->GetLocalTransform()));
 
 				if(pAnimation)

@@ -458,7 +458,7 @@ public:
 	// Billboard connection
 	void AddConnectedBillboard(cEntityWrapperBillboard* apBB);
 	void RemoveConnectedBillboard(cEntityWrapperBillboard* apBB);
-	std::list<cEntityWrapperBillboard*>& GetConnectedBillboards() { return mlstConnectedBBs; }
+	std::vector<cEntityWrapperBillboard*>& GetConnectedBillboards() { return mlstConnectedBBs; }
 
 
 	void Draw(cEditorWindowViewport* apViewport, DebugDraw* apFunctions, iEditorEditMode* apEditMode, bool abIsSelected, const cColor& aHighlightCol, const cColor& aDisabledCol);
@@ -537,7 +537,7 @@ protected:
 	float mfFlickerOffFadeMinLength;
 	float mfFlickerOffFadeMaxLength;
 
-	std::list<cEntityWrapperBillboard*> mlstConnectedBBs;
+	std::vector<cEntityWrapperBillboard*> mlstConnectedBBs;
 };
 
 //---------------------------------------------------------------------

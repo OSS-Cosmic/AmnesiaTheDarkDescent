@@ -158,7 +158,7 @@ void iEditorObjectIndex::AddFilesInDir(tWStringList& asFileList, const tWString&
 		tWString sFilter = mvFileFilters[i];
 		cPlatform::FindFilesInDir(lstFiles, asFolder, mvFileFilters[i]); 
 	}
-	lstFiles.sort();
+	std::ranges::stable_sort(lstFiles);
 
 	/////////////////////////////////////////////////////////////
 	// Add to file list
@@ -217,8 +217,10 @@ iEditorObjectIndexDir::~iEditorObjectIndexDir()
 
 void iEditorObjectIndexDir::Clear()
 {
-	STLMapDeleteAll(mmapEntries);
-	STLMapDeleteAll(mmapSubDirs);
+	for (auto* p : mmapEntries | std::views::values) hplDelete(p);
+	mmapEntries.clear();
+	for (auto* p : mmapSubDirs | std::views::values) hplDelete(p);
+	mmapSubDirs.clear();
 }
 
 bool iEditorObjectIndexDir::CreateFromDir(iEditorObjectIndexDir* apParentDir, const tWString& asRelPath, bool abCreateSubDirs)

@@ -104,7 +104,7 @@ void cEditorSelection::RemoveEntity(iEntityWrapper* apEntity)
 	if(HasEntity(apEntity, &it))
 	{
         mlstEntities.erase(it);
-		mlstEntityIDs.remove(apEntity->GetID());
+		std::erase(mlstEntityIDs, apEntity->GetID());
 
 		UpdateCenter();
 

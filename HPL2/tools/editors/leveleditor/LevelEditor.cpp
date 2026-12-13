@@ -1268,7 +1268,7 @@ void cLevelEditor::OnPostUpdateLayout() {
   // Update Recent Files
   mpMainMenuRecent->ClearMenuItems();
   mpMainMenuRecent->SetEnabled(mlstRecentFiles.empty() == false);
-  for (tWStringListIt it = mlstRecentFiles.begin(); it != mlstRecentFiles.end();
+  for (auto it = mlstRecentFiles.begin(); it != mlstRecentFiles.end();
        ++it) {
     tWString sRecent = *it;
 
@@ -1361,8 +1361,7 @@ void cLevelEditor::OnLoadConfig() {
       break;
 
     if (cPlatform::FileExists(sRecent)) {
-      tWStringListIt itFoundString =
-          find(mlstRecentFiles.begin(), mlstRecentFiles.end(), sRecent);
+      auto itFoundString = std::ranges::find(mlstRecentFiles, sRecent);
       if (itFoundString != mlstRecentFiles.end())
         mlstRecentFiles.erase(itFoundString);
 
@@ -1454,7 +1453,7 @@ void cLevelEditor::OnSaveConfig() {
 
   // Save recent file names
   int i = 0;
-  for (tWStringListIt it = mlstRecentFiles.begin(); it != mlstRecentFiles.end();
+  for (auto it = mlstRecentFiles.begin(); it != mlstRecentFiles.end();
        ++it) {
     tWString sRecent = *it;
 

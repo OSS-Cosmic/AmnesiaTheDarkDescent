@@ -36,10 +36,9 @@ namespace hpl {
 
 	//------------------------------------------
 
-	typedef std::list<cVerletParticle*> tVerletParticleList;
+	typedef std::vector<cVerletParticle*> tVerletParticleList;
 	typedef tVerletParticleList::iterator tVerletParticleListIt;
 
-	typedef cSTLIterator<cVerletParticle*, tVerletParticleList, tVerletParticleListIt> cVerletParticleIterator;
 
 	//------------------------------------------
 
@@ -133,7 +132,7 @@ namespace hpl {
 
 		inline int GetUpdateCount() const { return mlUpdateCount; }
 
-		cVerletParticleIterator GetParticleIterator(){ return cVerletParticleIterator(&mlstParticles); }
+		std::span<cVerletParticle* const> GetParticles(){ return mlstParticles; }
 		
 	protected:
 		virtual bool CheckParticleBodyCollision(iPhysicsBody *apBody)=0;

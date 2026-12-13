@@ -102,9 +102,9 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cResourceBaseIterator iResourceManager::GetResourceBaseIterator()
+	const tResourceBaseMap& iResourceManager::GetResourceBases()
 	{
-		return cResourceBaseIterator(&m_mapResources);
+		return m_mapResources;
 	}
 	
 	//-----------------------------------------------------------------------

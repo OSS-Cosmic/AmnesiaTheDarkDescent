@@ -23,7 +23,7 @@
 #if !USE_SDL2
 
 #include <vector>
-#include <list>
+#include <vector>
 #include "system/SystemTypes.h"
 #include "input/Gamepad.h"
 //#include "input/InputTypes.h"
@@ -82,7 +82,7 @@ namespace hpl {
         //void ClearKeyList();
 		//eKey AsciiToKey(int alChar);
 
-		//void AddKeyToList(int alSDLMod, eKey aKey, int alUnicode, std::list<cKeyPress>& alstKeys);
+		//void AddKeyToList(int alSDLMod, eKey aKey, int alUnicode, std::vector<cKeyPress>& alstKeys);
 
 		tString msGamepadName;
 
@@ -93,14 +93,14 @@ namespace hpl {
 		std::vector<cVector2l>			mvBallAbsPosArray;
 		std::vector<cVector2l>			mvBallRelPosArray;
 
-		std::list<cGamepadInputData> mlstInputUpdates;
+		std::deque<cGamepadInputData> mlstInputUpdates;
 
-		std::list<cGamepadInputData> mlstButtonsPressed;
-		std::list<cGamepadInputData> mlstButtonsReleased;
+		std::deque<cGamepadInputData> mlstButtonsPressed;
+		std::deque<cGamepadInputData> mlstButtonsReleased;
 
-		std::list<cGamepadInputData> mlstAxisChanges;
+		std::deque<cGamepadInputData> mlstAxisChanges;
 
-		std::list<cGamepadInputData> mlstHatStateChanges;
+		std::deque<cGamepadInputData> mlstHatStateChanges;
 
 		SDL_Joystick		*mpHandle;
 		cLowLevelInputSDL	*mpLowLevelInputSDL;

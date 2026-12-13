@@ -361,10 +361,9 @@ namespace hpl {
 			binBuff.AddInt32((int)pRootBone->GetChildList()->size());
 
 			//Iterate bones
-			cBoneIterator boneIt = pRootBone->GetChildIterator();
-			while(boneIt.HasNext())
+			for (auto* pItem : pRootBone->GetChildren())
 			{
-				AddBoneToBuffer(boneIt.Next(), &binBuff, 0);
+				AddBoneToBuffer(pItem, &binBuff, 0);
 			}
         }
 
@@ -377,10 +376,9 @@ namespace hpl {
 			if(gbLogMSHLoad) Log("Nodes num: %d\n", pRootNode->GetChildList()->size());
 
 			//Iterate child nodes
-			cNode3DIterator nodeIt = pRootNode->GetChildIterator();
-			while(nodeIt.HasNext())
+			for (auto* pItem : pRootNode->GetChildren())
 			{
-				AddNodeToBuffer(nodeIt.Next(), &binBuff, 0);
+				AddNodeToBuffer(pItem, &binBuff, 0);
 			}
 		}
 
@@ -699,10 +697,9 @@ namespace hpl {
 		if(gbLogMSHLoad) Log("%s Node '%s' %d %d (%s)\n",	GetLevelSpaces(alLevel), apNode->GetName().c_str(),apNode->GetCustomFlags(), 
 															apNode->GetChildList()->size(), apNode->GetLocalMatrix().ToString().c_str());
 
-		cNode3DIterator nodeIt = apNode->GetChildIterator();
-		while(nodeIt.HasNext())
+		for (auto* pItem : apNode->GetChildren())
 		{
-			AddNodeToBuffer(nodeIt.Next(), apBuffer, alLevel+1);
+			AddNodeToBuffer(pItem, apBuffer, alLevel+1);
 		}
 	}
 
@@ -749,10 +746,9 @@ namespace hpl {
 		if(gbLogMSHLoad) Log("%s Bone '%s' '%s' %d (%s)\n",	GetLevelSpaces(alLevel), apBone->GetName().c_str(), apBone->GetSid().c_str(), 
 															apBone->GetChildList()->size(), apBone->GetLocalTransform().ToString().c_str());
 
-		cBoneIterator boneIt = apBone->GetChildIterator();
-		while(boneIt.HasNext())
+		for (auto* pItem : apBone->GetChildren())
 		{
-			AddBoneToBuffer(boneIt.Next(), apBuffer, alLevel+1);
+			AddBoneToBuffer(pItem, apBuffer, alLevel+1);
 		}
 	}
 	

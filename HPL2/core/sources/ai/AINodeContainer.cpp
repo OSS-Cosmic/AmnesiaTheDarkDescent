@@ -267,7 +267,8 @@ namespace hpl {
 	{
 		hplDelete(mpRayCallback);
 
-		STLDeleteAll(mvNodes);
+		for (auto* p : mvNodes) hplDelete(p);
+		mvNodes.clear();
 	}	
 
 	//-----------------------------------------------------------------------
