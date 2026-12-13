@@ -33,8 +33,6 @@ public:
 	float mfCount;
 };
 
-typedef std::deque<cLuxDebugMessage> tLuxDebugMessageList;
-typedef tLuxDebugMessageList::iterator tLuxDebugMessageListIt;
 
 //----------------------------------------------
 
@@ -206,7 +204,7 @@ private:
 	tWStringVec mvPickedFiles;
 	tWString msCurrentFilePath;
 
-	tLuxDebugMessageList mlstMessages;
+	std::deque<cLuxDebugMessage> mlstMessages;
 	int mlTempCount;
 };
 
