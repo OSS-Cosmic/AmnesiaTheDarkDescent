@@ -43,6 +43,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 namespace hpl {
@@ -761,6 +762,12 @@ void cViewport::HybridViewportState::Update(cGraphics::FrameContext *cntx,
       RI_VIEWTYPE_SHADER_RESOURCE_2D, &directLightingTexture,
       &directLightingView, "HybridViewportState.directLighting");
   CreateViewportAttachmentTexture(
+      &pGraphics->device, renderW, renderH, cGraphics::PogoColorFormat,
+      RI_USAGE_SHADER_RESOURCE_STORAGE | RI_USAGE_SHADER_RESOURCE |
+          RI_USAGE_TRANSFER_DST,
+      RI_VIEWTYPE_SHADER_RESOURCE_2D, &directSpecularTexture,
+      &directSpecularView, "HybridViewportState.directSpecular");
+  CreateViewportAttachmentTexture(
       &pGraphics->device, renderW, renderH, RI_FORMAT_R8_UNORM,
       RI_USAGE_SHADER_RESOURCE_STORAGE | RI_USAGE_SHADER_RESOURCE,
       RI_VIEWTYPE_SHADER_RESOURCE_2D, &lightConfidenceTexture,
@@ -851,7 +858,7 @@ void cViewport::HybridViewportState::Update(cGraphics::FrameContext *cntx,
     nrd->OnResize(renderW, renderH);
     if (!directNrd)
       directNrd = std::make_shared<NrdIntegration>(
-          pGraphics, NrdDenoiserMode::DirectDiffuse);
+          pGraphics, NrdDenoiserMode::DirectDiffuseSpecular);
     directNrd->OnResize(renderW, renderH);
   }
   // Resource recreation invalidates every temporal history.
@@ -928,6 +935,7 @@ cViewport::HybridViewportState::~HybridViewportState() {
 
   // Single-slot, intra-frame resources.
   pGraphics->graphicsDefer.push(directLightingTexture);
+  pGraphics->graphicsDefer.push(directSpecularTexture);
   pGraphics->graphicsDefer.push(lightConfidenceTexture);
   pGraphics->graphicsDefer.push(indirectRadianceTexture);
   pGraphics->graphicsDefer.push(indirectSpecularTexture);
@@ -940,6 +948,7 @@ cViewport::HybridViewportState::~HybridViewportState() {
   pGraphics->graphicsDefer.push(nrdMotionVectorsTexture);
 
   pGraphics->graphicsDefer.push(directLightingView);
+  pGraphics->graphicsDefer.push(directSpecularView);
   pGraphics->graphicsDefer.push(lightConfidenceView);
   pGraphics->graphicsDefer.push(indirectRadianceView);
   pGraphics->graphicsDefer.push(indirectSpecularView);
@@ -1233,7 +1242,20 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   perFrame.afT = GetTimeCount();
   perFrame.totalFrames = mpGraphics->frameIndex;
   perFrame.cameraFov = apFrustum->GetFOV();
-  perFrame.fireflyClampThreshold = 10.0f;
+  // Per-sample cap on demodulated indirect luminance (lobe boost excluded, see
+  // PathTracePass). 10 discarded ordinary bounce light near Amnesia's candles
+  // and left the indirect evenly darker than Standard's RC; 64 only cuts
+  // genuine fireflies. HPL_PT_FIREFLY_CLAMP overrides it (0 disables).
+  static const float kFireflyClamp = [] {
+    const char *env = std::getenv("HPL_PT_FIREFLY_CLAMP");
+    if (env && *env) {
+      char *end = nullptr;
+      float value = std::strtof(env, &end);
+      if (end != env && std::isfinite(value)) return std::max(value, 0.0f);
+    }
+    return 64.0f;
+  }();
+  perFrame.fireflyClampThreshold = kFireflyClamp;
   perFrame.zNear = apFrustum->GetNearPlane();
   perFrame.zFar = apFrustum->GetFarPlane();
   perFrame.allLightsCastShadows = mpGraphics->allLightsCastShadows ? 1u : 0u;
@@ -2069,6 +2091,7 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // GI filter and is added to its indirect output in the composite.
   // --------------------------------------------------------------------
   RITextureView *directResultView = nullptr;
+  RITextureView *directSpecularResultView = nullptr;
   {
     const uint32_t dlCur = state.directLightingIndex;
     const uint32_t dlPrev = dlCur ^ 1u;
@@ -2126,6 +2149,16 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           {state.reservoirTexture[dlCur].Get(), RI_RESOURCE_STATE_CLEAR_STORAGE,
            RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_NONE, RI_STAGE_COMPUTE}};
       mpGraphics->primary.cmds[0].vk_d3d12_textureBarriers<6>(6, toRole);
+      // Direct specular: cleared, then written by the spatial pass like
+      // directLighting.
+      mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
+          {state.directSpecularTexture.Get(), RI_RESOURCE_STATE_UNDEFINED,
+           RI_RESOURCE_STATE_CLEAR_STORAGE});
+      mpGraphics->primary.cmds[0].clearStorageImage(
+          &mpGraphics->device, state.directSpecularTexture.Get(), clr);
+      mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
+          {state.directSpecularTexture.Get(), RI_RESOURCE_STATE_CLEAR_STORAGE,
+           RI_RESOURCE_STATE_STORAGE_WRITE, RI_STAGE_NONE, RI_STAGE_COMPUTE});
       // The temporal pass writes every texel, so no clear.
       mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
           {state.lightConfidenceTexture.Get(), RI_RESOURCE_STATE_UNDEFINED,
@@ -2135,6 +2168,10 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       // Last frame's RELAX input becomes this frame's resolve output.
       mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
           {state.directLightingTexture.Get(), RI_RESOURCE_STATE_SHADER_RESOURCE,
+           RI_RESOURCE_STATE_STORAGE_WRITE, RI_STAGE_COMPUTE,
+           RI_STAGE_COMPUTE});
+      mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
+          {state.directSpecularTexture.Get(), RI_RESOURCE_STATE_SHADER_RESOURCE,
            RI_RESOURCE_STATE_STORAGE_WRITE, RI_STAGE_COMPUTE,
            RI_STAGE_COMPUTE});
       // Flip the ping-pong textures into this frame's roles. The indices swap
@@ -2326,6 +2363,9 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       sb.emplace_back("gDirectLighting",
                       RIDescriptor::storageImage(
                           &mpGraphics->device, state.directLightingView.Get()));
+      sb.emplace_back("gDirectSpecular",
+                      RIDescriptor::storageImage(
+                          &mpGraphics->device, state.directSpecularView.Get()));
 
       appendWorldLightFog(sb, apWorld);
       m_directSpatialReuse.bindDescriptors(
@@ -2349,6 +2389,10 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     // so it does not consume the unused alpha as a hit distance.
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
         {state.directLightingTexture.Get(), RI_RESOURCE_STATE_STORAGE_WRITE,
+         RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_COMPUTE,
+         RI_STAGE_COMPUTE});
+    mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
+        {state.directSpecularTexture.Get(), RI_RESOURCE_STATE_STORAGE_WRITE,
          RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_COMPUTE,
          RI_STAGE_COMPUTE});
   }
@@ -2732,19 +2776,23 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
             state.velocityView[mpGraphics->swapchainIndex].Get();
         directInputs.diffuseRadianceHitDistance =
             state.directLightingView.Get();
+        directInputs.specularRadianceHitDistance =
+            state.directSpecularView.Get();
         directInputs.diffuseConfidence = state.lightConfidenceView.Get();
+        directInputs.specularConfidence = state.lightConfidenceView.Get();
         {
           RIGpuScope scope(&mpGraphics->profiler, &mpGraphics->primary.cmds[0],
                            "NRD.DirectDenoise");
-          directResultView = state.directNrd
-                                 ->Denoise(&mpGraphics->primary.cmds[0],
-                                           nrdFrame, directInputs)
-                                 .diffuseRadianceHitDistance;
+          NrdDenoiseOutputs directOutputs = state.directNrd->Denoise(
+              &mpGraphics->primary.cmds[0], nrdFrame, directInputs);
+          directResultView = directOutputs.diffuseRadianceHitDistance;
+          directSpecularResultView = directOutputs.specularRadianceHitDistance;
         }
       } else {
-        // RELAX takes and returns linear irradiance, so the undenoised
+        // RELAX takes and returns linear radiance, so the undenoised
         // ReSTIR resolve is a drop-in substitute here.
         directResultView = state.directLightingView.Get();
+        directSpecularResultView = state.directSpecularView.Get();
       }
     }
   }
@@ -3039,6 +3087,10 @@ void cHybridRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     bnd.emplace_back("gDirectLighting",
                      RIDescriptor::sampledImage(&mpGraphics->device,
                                                 directResultView,
+                                                lightingResultState));
+    bnd.emplace_back("gDirectSpecular",
+                     RIDescriptor::sampledImage(&mpGraphics->device,
+                                                directSpecularResultView,
                                                 lightingResultState));
     bnd.emplace_back("gIndirectLighting",
                      RIDescriptor::sampledImage(&mpGraphics->device,

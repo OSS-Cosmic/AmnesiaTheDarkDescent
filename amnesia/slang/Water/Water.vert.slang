@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 /// Copyright 2023 Michael Pollind
 /// SPDX-License-Identifier: GPL-3.0
 //
@@ -39,7 +40,7 @@ WaterVSOut vsMain(WaterVSIn vin,
 {
     uint instanceId = drawInst;
     instanceId += baseInst;
-    UniformObject obj = gSceneObjects[instanceId];
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(instanceId);
 
     float4x4 modelView    = mul(gPerFrame.viewMat, obj.modelMat);
     float4x4 modelViewPrj = mul(gPerFrame.projMat, modelView);

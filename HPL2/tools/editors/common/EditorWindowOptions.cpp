@@ -126,8 +126,6 @@ void cEditorWindowOptions::OnInitLayout()
 	mpInpShowSkybox = CreateInputBool(vPos, _W("Show Skybox"), "", pTab);
 	vPos.y += mpInpShowSkybox->GetSize().y + 10;
 	mpInpShowFog = CreateInputBool(vPos, _W("Show Fog"), "", pTab);
-	vPos.y += mpInpShowFog->GetSize().y + 10;
-	mpInpShowOtherRenderer = CreateInputBool(vPos, _W("Show Other Renderer Objects"), "", pTab);
 
 	vPos.x = mpInpLightsActive->GetPosition().x + mpInpLightsActive->GetSize().x + 100;
 	vPos.y = 15;
@@ -266,7 +264,6 @@ void cEditorWindowOptions::OnUpdate(float afTimeStep)
 		mpInpWorldReflection->SetValue(mpEditor->GetWorldReflectionActive(), false);
 		mpInpShowSkybox->SetValue(pWorld->GetShowSkybox(), false);
 		mpInpShowFog->SetValue(pWorld->GetShowFog(), false);
-		mpInpShowOtherRenderer->SetValue(pWorld->GetShowOtherRendererObjects(), false);
 
 		mpInpTextureQuality->SetValue(cString::ToInt(mpEditor->GetSetting("TexQuality").c_str(), 0), false);
 	}
@@ -334,9 +331,6 @@ bool cEditorWindowOptions::WindowSpecificInputCallback(iEditorInput* apInput)
 
 	else if(apInput==mpInpShowFog)
 		pWorld->SetShowFog(mpInpShowFog->GetValue());
-
-	else if(apInput==mpInpShowOtherRenderer)
-		pWorld->SetShowOtherRendererObjects(mpInpShowOtherRenderer->GetValue());
 
 	else if(apInput==mpInpShowSkybox)
 		pWorld->SetShowSkybox(mpInpShowSkybox->GetValue());

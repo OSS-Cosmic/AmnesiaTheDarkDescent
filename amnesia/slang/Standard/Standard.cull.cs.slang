@@ -1,24 +1,6 @@
-// GPU culling for the Standard renderer's shadow atlas tiles.
-//
-// Replaces the per-tile CPU walk the renderer used to do: StandardRenderer
-// called rendering::WalkAndPrepareRenderList twice per tile, so a dozen shadow
-// lights meant roughly a hundred full linear scans of both renderable sets
-// every frame. Now the host gathers one candidate set per frame and this kernel
-// does the per-tile frustum test.
-//
-// The predicates live in StandardCull.h and are shared verbatim with
-// HPL2/core/sources/graphics/StandardShadowCull.cpp, which is covered by
-// headless tests (tests/graphics/standard_shadow_cull.cpp). The frustum test
-// there is checked against MathLib's MvpToPlanes / cFrustum::CheckAabb, so this
-// kernel runs the same test the CPU used to run rather than a lookalike.
-//
-// Resources (set 2; names resolved by host reflection):
-//   gShadowCullCandidates  in   one record per (light, caster) pair
-//   gShadowCullTiles       in   one record per atlas tile: frustum + ranges
-//   gShadowCullGroups      in   one record per 64-candidate chunk of a tile
-//   gShadowIndirect        out  VkDrawIndirectCommand, written as uint4
-//   gShadowDrawCounts      out  one survivor count per tile
-
+// Shared GPU culling for opaque and translucent camera draws. The
+// historical gShadow names are part of the shared Hybrid/Standard ABI.
+// StandardShadowCull.cpp supplies the headless reference implementation.
 #include "../StandardCull.h"
 
 [vk::binding(0, 2)] StructuredBuffer<StandardCullCandidate> gShadowCullCandidates;

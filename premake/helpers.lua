@@ -172,11 +172,20 @@ end
 -- Do NOT use -msse4.2: it bumps ML_INTRINSIC_LEVEL to SSE4 and diverged the renderer's
 -- vector/matrix math (culling, decal projection) -> missing meshes/decals.
 -- MSVC defines ML_INTRINSIC_LEVEL=1 via premake5.lua.
+--
+-- macOS/arm64: -mssse3 is an x86 flag and must not be passed. ml.h maps the SSE
+-- intrinsics onto NEON through sse2neon.h (vendored in HPL2/extern/sse2neon;
+-- MathLib's own CMake fetches it). premake5.lua pins ML_INTRINSIC_LEVEL=0 (SSE3)
+-- there so the emulated math matches the Linux/x86_64 clang/gcc build above.
 function mathlib_use()
     includedirs { DEPS_EXTERN .. "/MathLib" }
-    filter "toolset:gcc or clang"
-        buildoptions { "-mssse3" }
-    filter {}
+    if os.target() == "macosx" then
+        includedirs { DEPS_EXTERN .. "/sse2neon" }
+    else
+        filter "toolset:gcc or clang"
+            buildoptions { "-mssse3" }
+        filter {}
+    end
 end
 
 -- fmt is built as a static lib (premake/deps/fmt.lua); consumers call fmt_use() for its
@@ -200,7 +209,18 @@ end
 -- engine's surface-creation code (RISwapchain.cpp) is #ifdef-gated on
 -- VK_USE_PLATFORM_*_KHR -- without the define here the surface is never created
 -- and the first vkGetPhysicalDeviceSurfaceSupportKHR call dereferences garbage.
+--
+-- macOS (Metal-only): backend-neutral engine code still uses Vk* enums/structs as
+-- plain data (RIPreamble.h includes <vulkan/vulkan_core.h> types-only there), so
+-- keep the Vulkan-Headers include dir but drop volk, VMA and the surface defines.
+-- Engine headers (RIPreamble.h) include metal-c there, so every engine consumer
+-- also gets its include dir from here.
 function vulkan_includes()
+    if os.target() == "macosx" then
+        includedirs { DEPS_EXTERN .. "/Vulkan-Headers/include" }
+        metal_c_use()
+        return
+    end
     includedirs {
         DEPS_EXTERN .. "/Vulkan-Headers/include",
         DEPS_EXTERN .. "/VulkanMemoryAllocator/include",
@@ -270,10 +290,12 @@ function link_engine(target_layout, product)
         engine_lib, angelscript_lib = "HPL2_AMFP", "AngelScript_AMFP"
         defines { "AMFP" }
     end
+    -- macOS is Metal-only: metal-c takes the Vulkan loader's (volk) slot.
+    local gpu_loader = (os.target() == "macosx") and "metal-c" or "volk"
     links {
         engine_lib, "OALWrapper", angelscript_lib, "Newton", "tinyxml2", "fmt",
         "vorbisfile", "vorbis", "ogg", "freealut",
-        "zlib", "volk", "IL", "png", "jpeg",
+        "zlib", gpu_loader, "IL", "png", "jpeg",
     }
     if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         links { "D3D12MA" }
@@ -290,6 +312,28 @@ function link_engine(target_layout, product)
     memory_rebuild_consumer()
     filter "system:linux"
         links { "pthread", "dl" }
+    filter "system:macosx"
+        -- Metal backend (metal-c) plus everything the static SDL2 and openal-soft
+        -- archives need: their CMake target link lists do not travel with a .a.
+        links {
+            "Metal.framework",
+            "QuartzCore.framework",
+            "Foundation.framework",
+            "CoreServices.framework",
+            "Cocoa.framework",
+            "IOKit.framework",
+            "CoreFoundation.framework",
+            "CoreVideo.framework",
+            "CoreAudio.framework",
+            "AudioToolbox.framework",
+            "CoreHaptics.framework",
+            "GameController.framework",
+            "ForceFeedback.framework",
+            "Carbon.framework",
+            "AVFoundation.framework",
+            "objc",
+            "iconv",
+        }
     filter "system:windows"
         -- Static SDL2/openal-soft do not bring their CMake target dependency
         -- lists with them, so final Windows executables link the Win32 libs here.
@@ -319,5 +363,9 @@ function link_engine(target_layout, product)
         end
     filter "toolset:gcc or clang"
         linkgroups "On"
+    filter "system:macosx"
+        -- Apple's ld has no --start-group/--end-group; it already rescans
+        -- static archives to resolve circular references.
+        linkgroups "Off"
     filter {}
 end

@@ -29,18 +29,12 @@
     <Modify Category="Entities" ID="2477" Name="PointLight_63">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="2.5" Re_Radius="3.46518" Re_SourceRadius="0.3465" />
     </Modify>
-    <Modify Category="Entities" ID="2489" Name="PointLight_54">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="2489" Name="PointLight_54" />
     <Modify Category="Entities" ID="2582" Name="PointLight_71">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="5.5" Re_Radius="5.44821" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="2993" Name="PointLight_66">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="3617" Name="PointLight_77">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="2993" Name="PointLight_66" />
+    <Remove Category="Entities" ID="3617" Name="PointLight_77" />
     <Modify Category="Entities" ID="3618" Name="PointLight_78">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="9" Re_Radius="15.4568" Re_SourceRadius="0.35" />
     </Modify>
@@ -86,30 +80,18 @@
     <Modify Category="Entities" ID="4829" Name="candle_floor_no_light_9">
         <SetAttr Filename="entities/lamp/candle_floor/candle_floor.ent" />
     </Modify>
-    <Modify Category="Entities" ID="4830" Name="PointLight_64">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="4840" Name="PointLight_69">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="4841" Name="PointLight_73">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="4844" Name="PointLight_85">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="4845" Name="PointLight_86">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="4830" Name="PointLight_64" />
+    <Remove Category="Entities" ID="4840" Name="PointLight_69" />
+    <Remove Category="Entities" ID="4841" Name="PointLight_73" />
+    <Remove Category="Entities" ID="4844" Name="PointLight_85" />
+    <Remove Category="Entities" ID="4845" Name="PointLight_86" />
     <Modify Category="Entities" ID="5225" Name="candle_floor_no_light_11">
         <SetAttr Filename="entities/lamp/candle_floor/candle_floor.ent" />
     </Modify>
     <Modify Category="Entities" ID="5597" Name="PointLight_14">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="5" Re_Radius="8.54336" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="5738" Name="PointLight_72">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="5738" Name="PointLight_72" />
     <Modify Category="Entities" ID="5779" Name="PointLight_76">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="2.5" Re_Radius="3.09085" Re_SourceRadius="0.3091" />
     </Modify>
@@ -119,24 +101,14 @@
     <Modify Category="Entities" ID="5920" Name="PointLight_99">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="5.5" Re_Radius="5.44821" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="5981" Name="SpotLight_1">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="5997" Name="PointLight_3">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6093" Name="PointLight_4">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6094" Name="PointLight_6">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="5981" Name="SpotLight_1" />
+    <Remove Category="Entities" ID="5997" Name="PointLight_3" />
+    <Remove Category="Entities" ID="6093" Name="PointLight_4" />
+    <Remove Category="Entities" ID="6094" Name="PointLight_6" />
     <Modify Category="Entities" ID="6202" Name="PointLight_7">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="2" Re_Radius="5.3894" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="6206" Name="PointLight_9">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="6206" Name="PointLight_9" />
     <Modify Category="Entities" ID="6507" Name="PointLight_37">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="1" Re_Radius="10.978" Re_SourceRadius="0.35" />
     </Modify>
@@ -155,15 +127,9 @@
     <Modify Category="Entities" ID="7143" Name="candle_floor_candle_floor_no_light_4">
         <SetAttr Filename="entities/lamp/candle_floor/candle_floor.ent" />
     </Modify>
-    <Modify Category="Entities" ID="7145" Name="PointLight_13">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7146" Name="PointLight_16">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7147" Name="PointLight_17">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7145" Name="PointLight_13" />
+    <Remove Category="Entities" ID="7146" Name="PointLight_16" />
+    <Remove Category="Entities" ID="7147" Name="PointLight_17" />
     <Modify Category="Entities" ID="7333" Name="PointLight_41">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="1" Re_Radius="10.978" Re_SourceRadius="0.35" />
     </Modify>
@@ -173,24 +139,16 @@
     <Modify Category="Entities" ID="7357" Name="candle_floor_candle_floor_no_light_5">
         <SetAttr Filename="entities/lamp/candle_floor/candle_floor.ent" />
     </Modify>
-    <Modify Category="Entities" ID="7359" Name="PointLight_18">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7364" Name="PointLight_19">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7359" Name="PointLight_18" />
+    <Remove Category="Entities" ID="7364" Name="PointLight_19" />
     <Modify Category="Entities" ID="7387" Name="SpotLight_2">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="50" Re_Radius="29.9287" Re_SourceRadius="0.12" />
     </Modify>
-    <Modify Category="Entities" ID="7389" Name="PointLight_43">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7389" Name="PointLight_43" />
     <Modify Category="Entities" ID="7390" Name="SpotLight_3">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="8" Re_Radius="24.8645" Re_SourceRadius="0.12" />
     </Modify>
-    <Modify Category="Entities" ID="7392" Name="PointLight_2">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7392" Name="PointLight_2" />
     <Modify Category="Entities" ID="7431" Name="PointLight_79">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="2.5" Re_Radius="12.9816" Re_SourceRadius="0.35" />
     </Modify>
@@ -209,34 +167,24 @@
     <Modify Category="Entities" ID="7535" Name="PointLight_20">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="2" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="7536" Name="PointLight_21">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7537" Name="PointLight_22">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7536" Name="PointLight_21" />
+    <Remove Category="Entities" ID="7537" Name="PointLight_22" />
     <Modify Category="Entities" ID="7541" Name="PointLight_23">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="1" Re_SourceRadius="0" />
     </Modify>
     <Modify Category="Entities" ID="7544" Name="PointLight_24">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="1" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="7554" Name="PointLight_25">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7554" Name="PointLight_25" />
     <Modify Category="Entities" ID="7570" Name="PointLight_26">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="1" Re_Radius="10.348" Re_SourceRadius="0.35" />
     </Modify>
     <Modify Category="Entities" ID="7571" Name="PointLight_27">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="1" Re_Radius="10.348" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="7573" Name="PointLight_28">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7574" Name="PointLight_29">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7573" Name="PointLight_28" />
+    <Remove Category="Entities" ID="7574" Name="PointLight_29" />
     <Add Category="Entities">
-        <AreaLight Name="AreaLight_ceilingdefault_broken_3" WorldPos="-1.5 6.06145 61.25" Rotation="0 0 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="50" Radius="22" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.5 0.65 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="2.5" SourceHeight="2.5" BarnDoorAngle="0.785398" BarnDoorLength="1" SourceTexture="" RendererMask="2" />
+        <AreaLight Name="AreaLight_ceilingdefault_broken_3" WorldPos="-1.5 6.06145 61.25" Rotation="0 0 -1.5708" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="50" Radius="22" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.5 0.65 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="2.5" SourceHeight="2.5" BarnDoorAngle="0.785398" BarnDoorLength="1" SourceTexture="" />
     </Add>
 </MapDelta>

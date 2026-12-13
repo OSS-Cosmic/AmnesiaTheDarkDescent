@@ -30,7 +30,11 @@ Texture2D<float4> sourceInput;
 struct InvPostPC
 {
     float strength;
+#if defined(METAL)
+    float _pad[3];  // Metal's natural float3 is 16 bytes; keep the 16-byte C++ block
+#else
     float3 _pad;
+#endif
 };
 
 [vk::push_constant]

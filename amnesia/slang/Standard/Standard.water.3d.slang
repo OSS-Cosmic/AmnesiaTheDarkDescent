@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 #include "Constants.h"
 import PerFrame.resource;
 import SceneTypes;
@@ -66,7 +67,7 @@ public float3 waterCompose(float3 sampledScene, float3 tint, float3 reflected,
 [shader("vertex")]
 V vsMain(I x,uint di:SV_InstanceID,uint bi:SV_StartInstanceLocation)
 {
-    uint id=di+bi; UniformObject o=gSceneObjects[id]; float3 p=mul(o.modelMat,float4(x.p,1)).xyz;
+    uint id=di+bi; UniformObject o=BINDLESS_SCENE_OBJECTS(id); float3 p=mul(o.modelMat,float4(x.p,1)).xyz;
     float3 n=waterSafeNormalize(mul(transpose((float3x3)o.invModelMat),x.n),float3(0,1,0));
     float3 t0=mul((float3x3)o.modelMat,x.t.xyz); float3 b0=mul((float3x3)o.modelMat,cross(x.t.xyz,x.n)*x.t.w);
     V v; v.p=p; v.uv=mul(o.uvMat,float4(x.uv,0,1)).xy; v.id=id; v.c=x.c; v.n=n;
@@ -79,7 +80,7 @@ V vsMain(I x,uint di:SV_InstanceID,uint bi:SV_StartInstanceLocation)
 [shader("fragment")]
 float4 psMain(V v):SV_TARGET0
 {
-    UniformObject o=gSceneObjects[v.id]; WaterMaterial w=loadWaterMaterial(o.materialID);
+    UniformObject o=BINDLESS_SCENE_OBJECTS(v.id); WaterMaterial w=loadWaterMaterial(o.materialID);
     if(o.dissolveAmount<=0.0f) discard;
     float2 uv=v.h.xy*gPerFrame.viewTexel; float2 distorted=uv;
     float3 eye=waterSafeNormalize(gPerFrame.posW-v.p,float3(0,1,0));
@@ -111,7 +112,7 @@ float4 psMain(V v):SV_TARGET0
     if (gPushConstants.reflectionEnabled!=0u && reflectionAuthored) {
         float f=waterFresnelFinite(dot(eye,n),w.frenselBias,w.frenselPow)*waterReflectionFadeFinite(-mul(gPerFrame.viewMat,float4(v.p,1)).z,w.reflectionFadeStart,w.reflectionFadeEnd);
         if (gPushConstants.cubeMapTextureIndex!=kInvalidTextureIndex)
-            reflected=gTexturesCube[NonUniformResourceIndex(gPushConstants.cubeMapTextureIndex)].SampleLevel(gMaterialSampler,reflect(-eye,n),0.0f).rgb;
+            reflected=BINDLESS_TEXCUBE(NonUniformResourceIndex(gPushConstants.cubeMapTextureIndex)).SampleLevel(BINDLESS_MATERIAL_SAMPLER,reflect(-eye,n),0.0f).rgb;
         else {
             // Reflection captures use the same viewport framing at reduced
             // resolution. Normalized distorted UVs preserve retail sampling.

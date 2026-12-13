@@ -97,6 +97,19 @@ struct RISwapchain {
       uint64_t frameFenceValues[RI_MAX_SWAPCHAIN_IMAGES];
     } d3d12;
 #endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      // CAMetalLayer from the window (SDL_Metal_GetLayer); borrowed.
+      struct ca_metal_layer layer;
+      // Drawable acquired by RISwapchainAcquireNextTexture and presented by
+      // RISwapchainPresent; retained in between. CAMetalLayer hands out
+      // drawables, not a fixed image ring, so textures[0]/views[0] are
+      // re-pointed at the acquired drawable's texture every frame.
+      struct ca_metal_drawable drawable;
+      uint32_t textureIndex;
+      uint8_t vsync;
+    } mtl;
+#endif
   };
 };
 

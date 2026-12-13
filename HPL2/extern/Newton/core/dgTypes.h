@@ -32,7 +32,10 @@
 #include <new>
 
 
-#if !(defined (__ppc__) || defined (__USE_DOUBLE_PRECISION__) || defined (_SCALAR_ARITHMETIC_ONLY))
+// The SIMD paths are SSE-only: build them on x86/x86_64 only (arm64 -- e.g.
+// Apple Silicon -- uses the scalar code, like ppc).
+#if !(defined (__ppc__) || defined (__USE_DOUBLE_PRECISION__) || defined (_SCALAR_ARITHMETIC_ONLY)) && \
+	(defined (__i386__) || defined (__x86_64__) || defined (_M_IX86) || defined (_M_X64))
 	#define DG_BUILD_SIMD_CODE
 #endif
 
@@ -654,13 +657,10 @@ inline dgInt32 dgAtomicAdd (dgInt32* const addend, dgInt32 amount)
 		return InterlockedExchangeAdd((long*) addend, long (amount));
 	#endif
 
-	#if (defined (_LINUX_VER))
+	// macOS uses the GCC/Clang builtins too: OSAtomic* is deprecated, and the
+	// old OSAtomicAdd32 variant re-read *addend after the add (racy).
+	#if (defined (_LINUX_VER) || defined (_MAC_VER))
 		return __sync_fetch_and_add ((int32_t*)addend, amount );
-	#endif
-
-	#if (defined (_MAC_VER))
-		dgInt32 count = OSAtomicAdd32 (amount, (int32_t*)addend);
-		return count - (*addend);
 	#endif
 }
 

@@ -136,9 +136,6 @@ cEditorActionLightSetStringProperty::cEditorActionLightSetStringProperty(iEditor
 	case eLightStringProperty_FlickerOffPS:
 		msOldValue = pLight->GetFlickerOffPS();
 		break;
-	case eLightStringProperty_ShadowResolution:
-		msOldValue = pLight->GetShadowResolution();
-		break;
 	default:
 		break;
 	}
@@ -178,9 +175,6 @@ void cEditorActionLightSetStringProperty::DoModify()
 		case eLightStringProperty_FlickerOffPS:
 			pLight->SetFlickerOffPS(msNewValue);
 			break;
-		case eLightStringProperty_ShadowResolution:
-			pLight->SetShadowResolution(msNewValue);
-			break;
 		default:
 			break;
 		}
@@ -216,9 +210,6 @@ void cEditorActionLightSetStringProperty::UndoModify()
 			break;
 		case eLightStringProperty_FlickerOffPS:
 			pLight->SetFlickerOffPS(msOldValue);
-			break;
-		case eLightStringProperty_ShadowResolution:
-			pLight->SetShadowResolution(msOldValue);
 			break;
 		default:
 			break;

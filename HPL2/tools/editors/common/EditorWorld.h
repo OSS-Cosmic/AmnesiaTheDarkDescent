@@ -154,7 +154,7 @@ public:
 	///////////////////////////////////////////////////////
 	// Object Naming
     // Objects that load for disjoint renderers may share a name.
-    bool IsNameAvailable(const tString& asName, int alRendererMask=static_cast<int>(hpl::kRendererMaskAll));
+    bool IsNameAvailable(const tString& asName);
 
 	tString GenerateName(const tString& asBaseName);
 
@@ -275,9 +275,6 @@ public:
 
 	bool GetShowFog() { return mbShowFog; }
 
-	// Show objects the editor renderer would skip in the game.
-	void SetShowOtherRendererObjects(bool abX);
-	bool GetShowOtherRendererObjects() { return mbShowOtherRendererObjects; }
 	bool GetFogActive() { return mbFogActive; }
 	bool GetFogCulling();
 	float GetFogStart();
@@ -360,7 +357,6 @@ protected:
 	////////////////////////////////
 	// Fog
 	bool mbShowFog;
-	bool mbShowOtherRendererObjects;
 	bool mbFogActive;
 
 	////////////////////////////////

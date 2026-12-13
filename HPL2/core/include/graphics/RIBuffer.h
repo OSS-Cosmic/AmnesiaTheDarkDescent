@@ -116,6 +116,15 @@ struct RIBuffer {
       bool shaderResourceArenaOwned;
     } d3d12;
 #endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      struct mtlc_buffer buffer; // owned
+      uint64_t gpuAddress;       // -[MTLBuffer gpuAddress], cached at create
+      uint8_t storageMode;       // mtlc_storage_mode
+      uint8_t location;          // RIMemoryLocation_e snapshot
+      uint8_t resident;          // registered in RIDevice::mtl.residency
+    } mtl;
+#endif
   };
   void *mappedAddress;
   // Stable identity / descriptor-set cache key, stamped at creation from the

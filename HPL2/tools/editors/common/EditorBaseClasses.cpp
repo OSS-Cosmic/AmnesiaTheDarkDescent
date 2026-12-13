@@ -1114,8 +1114,7 @@ void iEditorBase::ApplyLitRendererBackendRequest()
 		pViewport->UpdateMenu();
 	}
 
-	// Icon tints and other-renderer object visibility key off the world's
-	// renderer mask bit.
+	// Icon tints key off the world's backend.
 	if(mpEditorWorld)
 	{
 		mpEditorWorld->SetVisibilityUpdated();

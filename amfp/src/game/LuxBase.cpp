@@ -1193,7 +1193,7 @@ bool cLuxBase::InitEngine()
 #endif
 	
 	//renderer variables
-	iRenderer::SetShadowMapQuality((eShadowMapQuality)mpConfigHandler->mlShadowQuality);
+	iRenderer::SetIndirectLightingQuality(mpConfigHandler->mlIndirectLighting);
 	iRenderer::SetRefractionEnabled(mpConfigHandler->mbRefraction);
 
 	//Other vars
@@ -1203,9 +1203,6 @@ bool cLuxBase::InitEngine()
 	// .map_delta / .ent_delta overlays: on for the game, off for the editors and
 	// the offline tools (they must see unpatched files to author deltas against).
 	cResources::SetDeltasEnabled(true);
-	// Deltas keep each original object for Standard and add its Redux
-	// replacement for the ray-traced backend; load only the running backend's half.
-	cResources::SetRendererMaskFilterEnabled(true);
     
 	/////////////////////////
 	// Create the engine

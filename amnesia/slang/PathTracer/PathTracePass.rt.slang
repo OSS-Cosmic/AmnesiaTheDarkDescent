@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // Reference per-pixel path tracer — two-channel output (diffuse + specular).
 //
 // This pass outputs INDIRECT diffuse only (albedo-demodulated). The ReSTIR DI
@@ -112,9 +113,9 @@ void ptAnyHit(inout ScatterPayload scatterPayload, BuiltInTriangleIntersectionAt
     hit.primitiveIndex = PrimitiveIndex();
     hit.barycentrics   = attribs.barycentrics;
     VertexData v = getVertexData(hit);
-    uint materialID = gSceneObjects[hit.instanceID].materialID;
+    uint materialID = BINDLESS_SCENE_OBJECTS(hit.instanceID).materialID;
     if (materialAlphaTest(v, materialID,
-                          gSceneObjects[hit.instanceID].dissolveAmount))
+                          BINDLESS_SCENE_OBJECTS(hit.instanceID).dissolveAmount))
         IgnoreHit();
 }
 
@@ -161,7 +162,7 @@ void rayGen()
     TriangleHit th = hitInfo.getTriangleHit();
     float triLod;
     VertexData v = getVertexDataAndLodConstant(th, triLod);
-    UniformObject obj = gSceneObjects[th.instanceID];
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(th.instanceID);
     // The primary cone uses the geometric interpolated normal. It must be
     // captured before prepareDiffuseShading applies the normal map, because
     // cone-to-surface projection is a geometry term.
@@ -243,8 +244,14 @@ void rayGen()
         // by scaling the whole float3, so hue survives where a per-channel clamp would
         // shift it. Note what is capped is DEMODULATED irradiance (diffuse has the
         // primary albedo divided out above), not final radiance. Threshold <= 0 disables.
+        // The threshold is compared against the sample with the lobe-selection
+        // boost (1/pLobe, up to 4x) taken back out: that boost is an unbiased
+        // estimator weight every sample of the lobe carries, not a firefly.
+        // Clamping it cut ordinary bounce light near every candle and lamp and
+        // left the whole frame's indirect evenly darker than Standard's RC.
         float3 sampleRadiance = payload.radiance;
-        float  sampleLum      = brdfLuminance(sampleRadiance);
+        float  pLobe          = sampledSpecular ? pSpecPrimary : 1.0f - pSpecPrimary;
+        float  sampleLum      = brdfLuminance(sampleRadiance) * max(pLobe, 1e-4f);
         if (gPerFrame.fireflyClampThreshold > 0.f && sampleLum > gPerFrame.fireflyClampThreshold)
             sampleRadiance *= gPerFrame.fireflyClampThreshold / sampleLum;
 

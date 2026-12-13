@@ -39,9 +39,10 @@ newoption {
 newoption {
     trigger = "with-fsr",
     value = "yes/no",
-    description = "Build and link the FidelityFX Super Resolution SDK (default yes).",
+    description = "Build and link the FidelityFX Super Resolution SDK (default yes; "
+        .. "unsupported on macOS, where it defaults to no).",
     allowed = { { "yes", "Build FSR" }, { "no", "Skip FSR" } },
-    default = "yes",
+    default = (os.target() == "macosx") and "no" or "yes",
 }
 
 newoption {
@@ -164,6 +165,15 @@ newoption {
     description = "(Linux) Enable the Wayland Vulkan surface backend (default on).",
     allowed = { { "on", "" }, { "off", "" } },
     default = "on",
+}
+
+newoption {
+    trigger = "with-metal",
+    value = "yes/no",
+    description = "(macOS) Build the native Metal runtime backend (default yes on macOS; "
+        .. "macOS builds are Metal-only, so this is an error elsewhere).",
+    allowed = { { "yes", "Build the Metal backend" }, { "no", "Skip the Metal backend" } },
+    default = (os.target() == "macosx") and "yes" or "no",
 }
 
 newoption {

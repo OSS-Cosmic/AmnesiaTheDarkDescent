@@ -46,6 +46,7 @@ SLANG_PUBLIC struct PointLight {
     SLANG_PUBLIC uint  shadowEnabled;                // 0 or 1 — gate the NEE shadow ray (GetCastShadows)
     SLANG_PUBLIC float prevPower;                    // last frame's power (LightChange.h); 0 ⇒ was dark / hole
     SLANG_PUBLIC float prevRadius;                   // last frame's grid reach; 0 ⇒ was skipped
+    SLANG_PUBLIC float specularScale;                // legacy diffuse-colour alpha: highlight amount, 0 = no specular
 };
 
 // Scalar-layout spot light. `intensity` = luminous power (same convention as
@@ -68,6 +69,7 @@ SLANG_PUBLIC struct SpotLight {
     SLANG_PUBLIC float sourceRadius;                 // physical source radius (world units); 0 ⇒ hard shadow. Penumbra.
     SLANG_PUBLIC float prevPower;                    // last frame's power (LightChange.h); 0 ⇒ was dark / hole
     SLANG_PUBLIC float prevRadius;                   // last frame's grid reach; 0 ⇒ was skipped
+    SLANG_PUBLIC float specularScale;                // legacy diffuse-colour alpha: highlight amount, 0 = no specular
 };
 
 // Scalar-layout rectangular area light, modeled on Unreal's Rect Light. The
@@ -103,6 +105,7 @@ SLANG_PUBLIC struct RectLight {
     SLANG_PUBLIC uint  shadowEnabled;                // 0 or 1 — gate the NEE shadow ray (GetCastShadows)
     SLANG_PUBLIC float prevPower;                    // last frame's power (LightChange.h); 0 ⇒ was dark / hole
     SLANG_PUBLIC float prevRadius;                   // last frame's grid reach; 0 ⇒ was skipped
+    SLANG_PUBLIC float specularScale;                // legacy diffuse-colour alpha: highlight amount, 0 = no specular
 };
 
 // Scalar-layout directional (sun / moon) light. Ray-traced backend only. It has
@@ -123,6 +126,7 @@ SLANG_PUBLIC struct DirectionalLight {
     SLANG_PUBLIC uint  shadowEnabled;                // 0 or 1 — gate the NEE shadow ray (GetCastShadows)
     SLANG_PUBLIC float prevPower;                    // last frame's power (LightChange.h); 0 ⇒ was dark / hole
     SLANG_PUBLIC float prevRadius;                   // last frame's reach; 0 ⇒ was skipped
+    SLANG_PUBLIC float specularScale;                // legacy diffuse-colour alpha: highlight amount, 0 = no specular
 };
 
 // Per-fog-area params for the screen-space fog iteration. One entry per

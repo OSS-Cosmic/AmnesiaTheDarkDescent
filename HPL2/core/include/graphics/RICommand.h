@@ -33,6 +33,17 @@ void RID3D12_ResourceBarrier(struct RICmd &cmd, uint32_t memoryBarrierNum,
                              uint32_t textureBarrierNum,
                              const struct RITextureBarrier *textureBarriers);
 #endif
+#if (DEVICE_IMPL_MTL)
+void RIMTL_BindVertexBuffers(struct RICmd &cmd, uint32_t firstBinding,
+                             uint32_t count, struct RIBuffer *const *buffers,
+                             const uint64_t *offsets);
+void RIMTL_ResourceBarrier(struct RICmd &cmd, uint32_t memoryBarrierNum,
+                           const struct RIMemoryBarrier *memoryBarriers,
+                           uint32_t bufferBarrierNum,
+                           const struct RIBufferBarrier *bufferBarriers,
+                           uint32_t textureBarrierNum,
+                           const struct RITextureBarrier *textureBarriers);
+#endif
 static inline bool RIIsTargetSelected(uint8_t targetApi);
 struct RIBuildBlasDesc;
 struct RIBuildTlasDesc;
@@ -155,6 +166,61 @@ struct RID3D12ActiveAttachment {
 };
 #endif
 
+#if (DEVICE_IMPL_MTL)
+// Vertex streams live at buffer slots [BASE, BASE+COUNT) of the vertex stage;
+// the slots below BASE are left to shader resources, matching the reflection
+// contract of the Metal shader build (premake/slang.lua).
+static constexpr uint32_t RI_MTL_VERTEX_BUFFER_BASE = 16u;
+static constexpr uint32_t RI_MTL_MAX_VERTEX_BUFFERS = 15u;
+static constexpr uint32_t RI_MTL_MAX_COLOR_ATTACHMENTS = 8u;
+struct RIMTLBindingState; // RIProgram-owned shadow binding state (RIMTL.h)
+
+// Per-command-buffer recording state. Metal binds resources to encoders, not
+// to the command buffer, and RI lets callers bind pipelines and descriptor
+// sets outside a rendering scope, so everything bound is shadowed here and
+// applied to whichever encoder is live when a draw/dispatch is recorded.
+struct RIMTLCmdState {
+  struct mtlc_command_queue queue;       // borrowed from RIPool
+  struct mtlc_command_buffer cmdBuffer;  // retained from begin() to submit
+  // At most one encoder is open at a time. Render encoders live exactly for
+  // the vk_d3d12_beginRendering scope; compute and blit encoders open lazily
+  // and close when another kind is needed or the command buffer ends.
+  struct mtlc_render_command_encoder render;
+  struct mtlc_compute_command_encoder compute;
+  struct mtlc_blit_command_encoder blit;
+  uint32_t encoderEpoch; // bumped per encoder; residency/rebind bookkeeping
+
+  // Active rendering scope.
+  uint32_t renderWidth;
+  uint32_t renderHeight;
+  uint32_t colorFormats[RI_MTL_MAX_COLOR_ATTACHMENTS]; // mtlc_pixel_format
+  uint32_t depthFormat;   // mtlc_pixel_format, 0 = none
+  uint32_t stencilFormat; // mtlc_pixel_format, 0 = none
+  uint8_t colorCount;
+  uint8_t sampleCount;
+
+  // Draw state that Metal takes per draw call rather than as bound state.
+  uint8_t primitiveType; // mtlc_primitive_type of the bound pipeline
+  uint8_t indexType;     // mtlc_index_type
+  struct mtlc_buffer indexBuffer;
+  uint64_t indexOffset;
+  struct mtlc_buffer vertexBuffers[RI_MTL_MAX_VERTEX_BUFFERS];
+  uint64_t vertexOffsets[RI_MTL_MAX_VERTEX_BUFFERS];
+  uint32_t vertexDirtyMask;
+
+  // Compute: Metal dispatches need the threadgroup size the pipeline was
+  // compiled with; captured from reflection at bindComputePipeline.
+  uint32_t threadsPerThreadgroup[3];
+
+  // Occlusion queries: the render pass must name its visibility buffer before
+  // the encoder exists, so the device-wide query buffer is always attached.
+  struct mtlc_buffer visibilityBuffer;
+
+  struct RIMTLBindingState *binding; // owned; allocated by RICmd::init
+  struct RIDevice *device;           // borrowed
+};
+#endif
+
 struct RIBufferTextureCopyDesc {
   RIDeviceSize bufferOffset;
   // Vulkan reads the texel counts; D3D12 reads the byte pitches and copies
@@ -203,6 +269,11 @@ struct RIPool {
       ID3D12CommandQueue *queue;         // borrowed from RIDevice::d3d12.queues[]
       uint8_t type;                      // D3D12_COMMAND_LIST_TYPE captured at init
     } d3d12;
+#endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      struct mtlc_command_queue queue; // borrowed from RIDevice::mtl.queues[]
+    } mtl;
 #endif
   };
 };
@@ -447,6 +518,14 @@ struct RICmd {
         return;
       }
   #endif
+#if (DEVICE_IMPL_MTL)
+      if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+        RIMTL_ResourceBarrier(*this, memoryBarrierNum, memoryBarriers,
+                              bufferBarrierNum, bufferBarriers,
+                              textureBarrierNum, textureBarriers);
+        return;
+      }
+#endif
     }
 
   // Single-barrier conveniences.
@@ -496,6 +575,12 @@ struct RICmd {
     if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
       RID3D12_BindVertexBuffers(*this, firstBinding, count, buffers, offsets,
                                 d3d12.vertexBindingStrides);
+      return;
+    }
+#endif
+#if (DEVICE_IMPL_MTL)
+    if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+      RIMTL_BindVertexBuffers(*this, firstBinding, count, buffers, offsets);
       return;
     }
 #endif
@@ -590,6 +675,9 @@ struct RICmd {
       struct RID3D12ActiveAttachment activeDepthAttachment;
     } d3d12;
 #endif
+#if (DEVICE_IMPL_MTL)
+    struct RIMTLCmdState mtl;
+#endif
   };
 };
 
@@ -654,6 +742,10 @@ struct RIQueue {
       return d3d12.flags;
     }
 #endif
+#if (DEVICE_IMPL_MTL)
+    if (RIIsTargetSelected(RI_DEVICE_API_MTL))
+      return mtl.flags;
+#endif
     (void)renderer;
     return 0;
   }
@@ -678,6 +770,16 @@ struct RIQueue {
       HANDLE fenceEvent;         // manual-reset Win32 event signaled by the fence for waits
       uint64_t nextFenceValue;   // monotonic across all three users
     } d3d12;
+#endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      struct mtlc_command_queue queue; // borrowed from RIDevice::mtl.queues[i]
+      // Completion timeline for waitIdle and the command-ring tokens: every
+      // submit signals ++nextValue on this event after its command buffers.
+      struct mtlc_shared_event event;  // owned by RIDevice (created in init)
+      uint64_t nextValue;
+      uint8_t flags; // RI_QUEUE_*_BIT
+    } mtl;
 #endif
   };
 };

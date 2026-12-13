@@ -608,40 +608,10 @@ void cLuxMap::DestroyAllEntities()
 
 //-----------------------------------------------------------------------
 
-// An entity authored for the other renderer stays loaded but must not be solid,
-// audible or interactive. Called when it joins the map and again whenever the
-// backend changes.
-void cLuxMap::UpdateEntityBackendDormancy(iLuxEntity *apEntity)
-{
-	if(apEntity==NULL) return;
-
-	cMeshEntity *pMesh = apEntity->GetMeshEntity();
-	if(pMesh==NULL) return;   // nothing to mask; leave it alone
-
-	// The renderer that is actually drawing, NOT mpWorld: entities are added
-	// while cScene::LoadWorld is still running, so cLuxMap::mpWorld is not
-	// assigned yet. This is the same bit the render gate reads
-	// (rendering::IsObjectIsVisible), published by cWorld::SetRendererBackend.
-	const unsigned lMask = pMesh->GetRendererMask();
-	apEntity->SetBackendDormant((lMask & hpl::rendering::GetActiveRendererMaskBit()) == 0);
-}
-
-//-----------------------------------------------------------------------
-
-void cLuxMap::UpdateBackendDormancy()
-{
-	for(tLuxEntityListIt it=mlstEntities.begin(); it!=mlstEntities.end(); ++it)
-		UpdateEntityBackendDormancy(*it);
-}
-
-//-----------------------------------------------------------------------
-
 void cLuxMap::AddEntity(iLuxEntity *apEntity)
 {
 	tString sLowerName = cString::ToLowerCase(apEntity->GetName());
-	// Objects split by renderer share a name but load one half per backend, so a
-	// duplicate here means both halves (or a retail duplicate) were loaded and
-	// name lookups pick either.
+	// A duplicate name makes lookups by name pick either entity.
 	if(sLowerName != "" && m_mapEntitiesByName.find(sLowerName) != m_mapEntitiesByName.end())
 		Warning("Map '%s': more than one entity is named '%s'; lookups by name pick one of them.\n",
 				msName.c_str(), apEntity->GetName().c_str());
@@ -650,8 +620,6 @@ void cLuxMap::AddEntity(iLuxEntity *apEntity)
 	mlstEntities.push_back(apEntity);
 
 	mpLatestAddedEntity = apEntity;
-
-	UpdateEntityBackendDormancy(apEntity);
 
 	if(apEntity->GetEntityType() == eLuxEntityType_Enemy)
 	{
@@ -694,9 +662,6 @@ iLuxEntity *cLuxMap::GetEntityByName(const tString& asName, eLuxEntityType aType
 iLuxEntity *cLuxMap::GetEntityByID(int alID, eLuxEntityType aType, int alSubType)
 {
 	tLuxEntityIDMapIt it = m_mapEntitiesByID.find(alID);
-	// A save made on the other renderer backend can hold the ID of an object
-	// skipped here; use the same-named object loaded in its place.
-	if(it == m_mapEntitiesByID.end() && mpWorld) it = m_mapEntitiesByID.find(mpWorld->RemapRendererMaskID(alID));
 	if(it == m_mapEntitiesByID.end()) return NULL;
 
 	iLuxEntity *pEntity = it->second;

@@ -372,10 +372,14 @@ static bool __VK_ValidateForeignFeatureChain(
 int EnumerateRIAdapters(struct RIPhysicalAdapter *adapters,
                         uint32_t *numAdapters) {
   // Return RI_FAIL if the renderer was never (or unsuccessfully) initialized,
-  // rather than dereferencing an unpublished native handle. The single-backend
-  // RIIsTargetSelected fold-to-true masks this otherwise.
+  // rather than dereferencing an unpublished native handle.
   if (g_renderer.api == RI_DEVICE_API_UNKNOWN)
     return RI_FAIL;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    return RIMTL_EnumerateAdapters(g_renderer, adapters, numAdapters);
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     return RID3D12_EnumerateAdapters(g_renderer, adapters, numAdapters);
@@ -1009,6 +1013,11 @@ int RIDevice::init(struct RIDeviceDesc *init) {
   device->physicalAdapter = *init->physicalAdapter;
   // Physical support is not the same thing as a feature enabled on this device.
   device->rayTracingEnabled = false;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    return RIMTL_InitDevice(*this, init);
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     return RID3D12_InitDevice(*this, init);
@@ -2025,19 +2034,33 @@ int RIDevice::init(struct RIDeviceDesc *init) {
 
 int InitRIRenderer(const struct RIBackendInit *init) {
   memset(&g_renderer, 0, sizeof(g_renderer));
+#if (DEVICE_IMPL_MTL)
+  if (init->api == RI_DEVICE_API_MTL) {
+    // Set first: backend init code already asks RIIsTargetSelected. Every
+    // failure path below memsets g_renderer, which resets it to UNKNOWN.
+    g_renderer.api = RI_DEVICE_API_MTL;
+    int rc = RIMTL_InitRenderer(g_renderer, init);
+    if (rc != RI_SUCCESS) {
+      memset(&g_renderer, 0, sizeof(g_renderer));
+      return rc;
+    }
+    return RI_SUCCESS;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (init->api == RI_DEVICE_API_D3D12) {
+    g_renderer.api = RI_DEVICE_API_D3D12;
     int rc = RID3D12_InitRenderer(g_renderer, init);
     if (rc != RI_SUCCESS) {
       memset(&g_renderer, 0, sizeof(g_renderer));
       return rc;
     }
-    g_renderer.api = RI_DEVICE_API_D3D12;
     return RI_SUCCESS;
   }
 #endif
 #if (DEVICE_IMPL_VULKAN)
   if (init->api == RI_DEVICE_API_VK) {
+    g_renderer.api = RI_DEVICE_API_VK;
     volkInitialize();
 
     VkApplicationInfo appInfo = {};
@@ -2283,7 +2306,6 @@ int InitRIRenderer(const struct RIBackendInit *init) {
       vkCreateDebugUtilsMessengerEXT(g_renderer.vk.instance, &createInfo, NULL,
                                      &g_renderer.vk.debugMessageUtils);
     }
-    g_renderer.api = RI_DEVICE_API_VK;
     return RI_SUCCESS;
   }
 #endif
@@ -2292,6 +2314,12 @@ int InitRIRenderer(const struct RIBackendInit *init) {
 
 // ---- Owned sampler --------------------------------------------------------
 void RISampler::dispose(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_DisposeSampler(*device, *this);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     RID3D12_DisposeSampler(*device, *this);
@@ -2303,14 +2331,6 @@ void RISampler::dispose(struct RIDevice *device) {
     if (vk.sampler)
       vkDestroySampler(device->vk.device, vk.sampler, NULL);
     vk.sampler = VK_NULL_HANDLE;
-    return;
-  }
-#endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    if (mtl.sampler)
-      mtl.sampler->release();
-    mtl.sampler = nullptr;
     return;
   }
 #endif
@@ -2374,6 +2394,12 @@ RIDescriptor RIDescriptor::uniformBuffer(struct RIDevice *device,
     d.payload.buffer.size = buffer ? buffer->d3d12.requestedSize : 0;
   }
 #endif
+#if (DEVICE_IMPL_MTL)
+  if (!device || RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    d.payload.buffer.mtlBuffer = buffer ? buffer->mtl.buffer.obj : nullptr;
+    d.payload.buffer.mtlGpuAddress = buffer ? buffer->mtl.gpuAddress : 0;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (!device || RIIsTargetSelected(RI_DEVICE_API_VK))
     d.vk.buffer = {buffer ? buffer->vk.buffer : VK_NULL_HANDLE, offset, range};
@@ -2404,6 +2430,12 @@ RIDescriptor RIDescriptor::storageBuffer(struct RIDevice *device,
     d.payload.buffer.nativeResource = buffer ? buffer->d3d12.resource : nullptr;
     d.payload.buffer.allocation = buffer ? buffer->d3d12.allocation : nullptr;
     d.payload.buffer.size = buffer ? buffer->d3d12.requestedSize : 0;
+  }
+#endif
+#if (DEVICE_IMPL_MTL)
+  if (!device || RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    d.payload.buffer.mtlBuffer = buffer ? buffer->mtl.buffer.obj : nullptr;
+    d.payload.buffer.mtlGpuAddress = buffer ? buffer->mtl.gpuAddress : 0;
   }
 #endif
 #if (DEVICE_IMPL_VULKAN)
@@ -2446,6 +2478,10 @@ RIDescriptor RIDescriptor::sampledImage(struct RIDevice *device,
     d.vk.image = {VK_NULL_HANDLE, view ? view->vk.image : VK_NULL_HANDLE,
                   ri_vk_RIResourceStateToImageLayout(state)};
 #endif
+#if (DEVICE_IMPL_MTL)
+  if (!device || RIIsTargetSelected(RI_DEVICE_API_MTL))
+    d.payload.texture.mtlTexture = view ? view->mtl.texture.obj : nullptr;
+#endif
   if (view && view->cookie)
     d.cookie = hash_u64(hash_u64(view->cookie, d.type), (uint64_t)state);
   return d;
@@ -2476,6 +2512,10 @@ RIDescriptor RIDescriptor::storageImage(struct RIDevice *device,
   if (!device || RIIsTargetSelected(RI_DEVICE_API_VK))
     d.vk.image = {VK_NULL_HANDLE, view ? view->vk.image : VK_NULL_HANDLE,
                   VK_IMAGE_LAYOUT_GENERAL};
+#endif
+#if (DEVICE_IMPL_MTL)
+  if (!device || RIIsTargetSelected(RI_DEVICE_API_MTL))
+    d.payload.texture.mtlTexture = view ? view->mtl.texture.obj : nullptr;
 #endif
   d.cookie = ri_descriptor_cookie(view ? view->cookie : 0, d.type);
   return d;
@@ -2520,11 +2560,21 @@ RIDescriptor RIDescriptor::sampler(struct RIDevice *device,
   if (!device || RIIsTargetSelected(RI_DEVICE_API_VK))
     d.vk.image.sampler = sampler ? sampler->vk.sampler : VK_NULL_HANDLE;
 #endif
+#if (DEVICE_IMPL_MTL)
+  if (!device || RIIsTargetSelected(RI_DEVICE_API_MTL))
+    d.payload.sampler.mtlSampler = sampler ? sampler->mtl.sampler.obj : nullptr;
+#endif
   d.cookie = ri_descriptor_cookie(sampler ? sampler->cookie : 0, d.type);
   return d;
 }
 
 void RITexture::dispose(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_DisposeTexture(*device, *this);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     RID3D12_DisposeTexture(*device, *this);
@@ -2547,6 +2597,12 @@ void RITexture::dispose(struct RIDevice *device) {
 }
 
 void RITexture::setDebugObjectName(struct RIDevice *device, const char *name) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_SetTextureDebugName(*device, *this, name);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     if (vkSetDebugUtilsObjectNameEXT && vk.image && name) {
@@ -2570,6 +2626,17 @@ void RITexture::setDebugObjectName(struct RIDevice *device, const char *name) {
 struct RITexture RITexture::create(struct RIDevice *device,
                                    const struct RITextureDesc &desc,
                                    std::optional<hash_t> hash) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RITexture tex = {};
+    if (RIMTL_CreateTexture(*device, desc, tex) != RI_SUCCESS)
+      return RITexture{};
+    tex.format = desc.format;
+    tex.type = desc.type;
+    tex.cookie = hash.value_or(hash_random());
+    return tex;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   RITexture tex = {};
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
@@ -2633,6 +2700,16 @@ struct RITextureView RITextureView::create(struct RIDevice *device,
     view.baseLayer = desc.baseLayer;
     view.layerNum = desc.layerNum;
   };
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RITextureView view = {};
+    if (!tex || RIMTL_CreateTextureView(*device, *tex, desc, view) != RI_SUCCESS)
+      return RITextureView{};
+    fillNeutral(view);
+    view.cookie = hash.value_or(hash_random());
+    return view;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   RITextureView view = {};
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
@@ -2685,6 +2762,11 @@ struct RITextureView RITextureView::create(struct RIDevice *device,
 }
 
 void RITextureView::dispose(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_DisposeTextureView(*device, *this);
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
     RID3D12_DisposeTextureView(*device, *this);
@@ -2701,6 +2783,12 @@ void RITextureView::dispose(struct RIDevice *device) {
 }
 
 void RIPool::init(struct RIDevice *device, struct RIQueue *queue) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_PoolInit(*device, *this, *queue);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     RID3D12_PoolInit(*device, *this, *queue);
@@ -2723,6 +2811,12 @@ void RIPool::init(struct RIDevice *device, struct RIQueue *queue) {
 }
 
 void RIPool::dispose(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_PoolDispose(*device, *this);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     RID3D12_PoolDispose(*device, *this);
@@ -2740,6 +2834,12 @@ void RIPool::dispose(struct RIDevice *device) {
 }
 
 void RIPool::reset(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_PoolReset(*device, *this);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     RID3D12_PoolReset(*device, *this);
@@ -2758,6 +2858,12 @@ void RICmd::init(struct RIDevice *device, struct RIPool *pool) {
       device->rayTracingPipelineEnabled;
   barrierCapabilities.accelerationStructureEnabled =
       device->accelerationStructureEnabled;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_CmdInit(*device, *this, *pool);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     RID3D12_CmdInit(*device, *this, *pool);
@@ -2780,6 +2886,12 @@ void RICmd::init(struct RIDevice *device, struct RIPool *pool) {
 }
 
 void RICmd::begin(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_CmdBegin(*device, *this);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     RID3D12_CmdBegin(*device, *this);
@@ -2798,6 +2910,12 @@ void RICmd::begin(struct RIDevice *device) {
 }
 
 void RICmd::end(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_CmdEnd(*device, *this);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     RID3D12_CmdEnd(*device, *this);
@@ -2813,6 +2931,21 @@ void RICmd::end(struct RIDevice *device) {
 }
 
 void RICommandRingElement::wait(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    // Same aggregate-token scheme as D3D12, on the queue's MTLSharedEvent.
+    struct mtlc_shared_event event = mtl.backingEvent ? *mtl.backingEvent : mtl.event;
+    const uint64_t value = mtl.backingValue ? *mtl.backingValue : mtl.value;
+    if (mtlc_shared_event_is_nil(event) || value == 0)
+      return;
+    while (mtlc_shared_event_signaled_value(event) < value)
+      mtlc_shared_event_wait_until_signaled_value(event, value, 1000);
+    mtl.value = 0;
+    if (mtl.backingValue && *mtl.backingValue == value)
+      *mtl.backingValue = 0;
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     // The ring may expose persistent per-pool storage alongside the copied
@@ -2857,6 +2990,13 @@ void RICommandRingElement::wait(struct RIDevice *device) {
 }
 
 void RICmd::dispose(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_CmdDispose(*device, *this);
+    barrierCapabilities = RIBarrierCapabilities{};
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     RID3D12_CmdDispose(*device, *this);
@@ -2876,6 +3016,13 @@ void RICmd::dispose(struct RIDevice *device) {
 }
 
 void ShutdownRIRenderer() {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_ShutdownRenderer(g_renderer);
+    memset(&g_renderer, 0, sizeof(g_renderer));
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     RID3D12_ShutdownRenderer(g_renderer);
@@ -2899,6 +3046,11 @@ void ShutdownRIRenderer() {
 bool RIDeviceIsValid(const struct RIDevice *device) {
   if (!device)
     return false;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    return RIMTL_DeviceIsValid(*device);
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
     return RID3D12_DeviceIsValid(*device);
@@ -2914,6 +3066,11 @@ bool RIQueryMemoryStats(const struct RIDevice *device,
                         struct RIMemoryStats *out) {
   if (!device || !out)
     return false;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    return RIMTL_QueryMemoryStats(*device, out);
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
     return RID3D12_QueryMemoryStats(*device, out);
@@ -2940,6 +3097,12 @@ void RIReclaimRetiredBuffers(struct RIDevice *device, uint64_t completedValue) {
 }
 
 void RIQueue::waitIdle(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_QueueWaitIdle(*device, *this);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     RID3D12_QueueWaitIdle(*device, *this);
@@ -2953,6 +3116,11 @@ void RIQueue::waitIdle(struct RIDevice *device) {
 
 enum RIResult_e RIQueue::submit(struct RIDevice *device,
                                 const struct RISubmitDesc &desc) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    return RIMTL_QueueSubmit(*device, *this, desc);
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     // Marshal RICmd/RITimelineOp arrays into raw DX12 pointers on the stack
@@ -3109,6 +3277,12 @@ enum RIResult_e RIQueue::submit(struct RIDevice *device,
 }
 
 void RIDevice::dispose() {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_DisposeDevice(*this);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     RID3D12_DisposeDevice(*this);
@@ -3238,6 +3412,13 @@ void RIAccelStructureDesc::getMemoryReqs(struct RIDevice *dev,
                                          uint64_t *outStorageSize,
                                          uint64_t *outBuildScratchSize,
                                          uint64_t *outUpdateScratchSize) const {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    // No acceleration structures on Metal (Standard renderer only).
+    (void)dev;
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     assert(dev);
@@ -3312,6 +3493,13 @@ void RIAccelStructureDesc::getMemoryReqs(struct RIDevice *dev,
 
 int RIAccelStructure::init(struct RIDevice *device,
                            const struct RIAccelStructureDesc *desc) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    (void)device;
+    (void)desc;
+    return RI_FAIL;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
     return RID3D12_InitAccelStructure(*device, *this, desc);
@@ -3372,6 +3560,12 @@ uint64_t RIAccelStructure::getDeviceAddress(struct RIDevice *device) const {
 void RICmd::buildBlas(struct RIDevice *device,
                       const struct RIBuildBlasDesc *descs, uint32_t numDescs) {
   struct RIDevice *dev = device;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    assert(numDescs == 0 && "acceleration structures are unsupported on Metal");
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     assert(dev);
@@ -3464,40 +3658,18 @@ void RICmd::buildBlas(struct RIDevice *device,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    if (numDescs == 0)
-      return;
-    assert(dev);
-    assert(descs);
-    NS::AutoreleasePool *pool = NS::AutoreleasePool::alloc()->init();
-    mtl_encoderEnd(); // close any open render/compute/blit encoder first
-    mtl_encoderAccel();
-    for (uint32_t i = 0; i < numDescs; ++i) {
-      const struct RIBuildBlasDesc *d = &descs[i];
-      assert(d->dst && d->dst->mtl.handle);
-      assert(d->scratchBuffer && d->scratchBuffer->mtl.buffer);
-      assert(d->geometryNum > 0 && d->geometries);
-      MTL::PrimitiveAccelerationStructureDescriptor *p =
-          MTL::PrimitiveAccelerationStructureDescriptor::descriptor();
-      p->setGeometryDescriptors(
-          RI_MTL_BuildGeometryArray(d->geometries, d->geometryNum));
-      p->setUsage(RIToMTLAccelUsage(d->dst->flags));
-      mtl.accel->buildAccelerationStructure(d->dst->mtl.handle, p,
-                                            d->scratchBuffer->mtl.buffer,
-                                            d->scratchOffset);
-    }
-    mtl_encoderEnd();
-    pool->release();
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
 void RICmd::buildTlas(struct RIDevice *device,
                       const struct RIBuildTlasDesc *descs, uint32_t numDescs) {
   struct RIDevice *dev = device;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    assert(numDescs == 0 && "acceleration structures are unsupported on Metal");
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     assert(dev);
@@ -3583,57 +3755,17 @@ void RICmd::buildTlas(struct RIDevice *device,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    if (numDescs == 0)
-      return;
-    assert(dev);
-    assert(descs);
-    NS::AutoreleasePool *pool = NS::AutoreleasePool::alloc()->init();
-    mtl_encoderEnd();
-    mtl_encoderAccel();
-    for (uint32_t i = 0; i < numDescs; ++i) {
-      const struct RIBuildTlasDesc *d = &descs[i];
-      assert(d->dst && d->dst->mtl.handle);
-      assert(d->scratchBuffer && d->scratchBuffer->mtl.buffer);
-      assert(d->instanceBuffer && d->instanceBuffer->mtl.buffer);
-
-      // instancedAccelerationStructures: the BLASes that instances index into
-      // via their accelerationStructureIndex (set by RI_WriteAccelInstance).
-      NS::Array *blasArr = nullptr;
-      if (d->instanceBlasNum) {
-        std::vector<NS::Object *> blasObjs(d->instanceBlasNum);
-        for (uint32_t b = 0; b < d->instanceBlasNum; ++b)
-          blasObjs[b] = (NS::Object *)d->instanceBlases[b]->mtl.handle;
-        blasArr = NS::Array::array((const NS::Object *const *)blasObjs.data(),
-                                   d->instanceBlasNum);
-      }
-
-      MTL::InstanceAccelerationStructureDescriptor *in =
-          MTL::InstanceAccelerationStructureDescriptor::descriptor();
-      in->setInstanceCount(d->instanceNum);
-      in->setInstanceDescriptorType(
-          MTL::AccelerationStructureInstanceDescriptorTypeUserID);
-      in->setInstanceDescriptorBuffer(d->instanceBuffer->mtl.buffer);
-      in->setInstanceDescriptorBufferOffset(d->instanceOffset);
-      in->setInstanceDescriptorStride(
-          sizeof(MTL::AccelerationStructureUserIDInstanceDescriptor));
-      in->setInstancedAccelerationStructures(blasArr);
-      in->setUsage(RIToMTLAccelUsage(d->dst->flags));
-      mtl.accel->buildAccelerationStructure(d->dst->mtl.handle, in,
-                                            d->scratchBuffer->mtl.buffer,
-                                            d->scratchOffset);
-    }
-    mtl_encoderEnd();
-    pool->release();
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
 void RICmd::dispatch(struct RIDevice *device, uint32_t groupCountX,
                      uint32_t groupCountY, uint32_t groupCountZ) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_Dispatch(*this, groupCountX, groupCountY, groupCountZ);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vkCmdDispatch(vk.cmd, groupCountX, groupCountY, groupCountZ);
@@ -3648,30 +3780,17 @@ void RICmd::dispatch(struct RIDevice *device, uint32_t groupCountX,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    assert(mtl.compute);
-    // groupCount* are threadgroup counts (Vulkan semantics).
-    // threadsPerThreadgroup is the shader's [numthreads], stashed by
-    // bindComputePipeline from RIComputePipelineDesc::numThreads (0 => legacy
-    // 8x8x1 fallback).
-    const uint16_t tx = mtl.threadsPerThreadgroup[0];
-    const uint16_t ty = mtl.threadsPerThreadgroup[1];
-    const uint16_t tz = mtl.threadsPerThreadgroup[2];
-    MTL::Size groups = MTL::Size::Make(groupCountX, groupCountY, groupCountZ);
-    MTL::Size threadsPerGroup =
-        (tx == 0 && ty == 0 && tz == 0)
-            ? MTL::Size::Make(8, 8, 1)
-            : MTL::Size::Make(tx ? tx : 1, ty ? ty : 1, tz ? tz : 1);
-    mtl.compute->dispatchThreadgroups(groups, threadsPerGroup);
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
 void RICmd::dispatchIndirect(struct RIDevice *device, struct RIBuffer *buffer,
                              RIDeviceSize offset) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_DispatchIndirect(*this, buffer, offset);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vkCmdDispatchIndirect(vk.cmd, buffer->vk.buffer, offset);
@@ -3690,30 +3809,18 @@ void RICmd::dispatchIndirect(struct RIDevice *device, struct RIBuffer *buffer,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    assert(mtl.compute);
-    // threadsPerThreadgroup is the bound pipeline's [numthreads] (set by
-    // bindComputePipeline); the threadgroup count comes from the indirect
-    // buffer. Same 0 => 8x8x1 fallback as dispatch().
-    const uint16_t tx = mtl.threadsPerThreadgroup[0];
-    const uint16_t ty = mtl.threadsPerThreadgroup[1];
-    const uint16_t tz = mtl.threadsPerThreadgroup[2];
-    MTL::Size threadsPerGroup =
-        (tx == 0 && ty == 0 && tz == 0)
-            ? MTL::Size::Make(8, 8, 1)
-            : MTL::Size::Make(tx ? tx : 1, ty ? ty : 1, tz ? tz : 1);
-    mtl.compute->dispatchThreadgroups(buffer->mtl.buffer, offset,
-                                      threadsPerGroup);
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
 void RICmd::draw(struct RIDevice *device, uint32_t vertexCount,
                  uint32_t instanceCount, uint32_t firstVertex,
                  uint32_t firstInstance) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_Draw(*this, vertexCount, instanceCount, firstVertex, firstInstance);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vkCmdDraw(vk.cmd, vertexCount, instanceCount, firstVertex, firstInstance);
@@ -3730,23 +3837,19 @@ void RICmd::draw(struct RIDevice *device, uint32_t vertexCount,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    // Goes through the open render encoder; primitiveType is set by
-    // RIProgram::bindPipeline.
-    assert(mtl.render);
-    mtl.render->drawPrimitives(
-        mtl.primitiveType, (NS::UInteger)firstVertex, (NS::UInteger)vertexCount,
-        (NS::UInteger)instanceCount, (NS::UInteger)firstInstance);
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
 void RICmd::drawIndexed(struct RIDevice *device, uint32_t indexCount,
                         uint32_t instanceCount, uint32_t firstIndex,
                         int32_t vertexOffset, uint32_t firstInstance) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_DrawIndexed(*this, indexCount, instanceCount, firstIndex, vertexOffset,
+                      firstInstance);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vkCmdDrawIndexed(vk.cmd, indexCount, instanceCount, firstIndex,
@@ -3764,28 +3867,18 @@ void RICmd::drawIndexed(struct RIDevice *device, uint32_t indexCount,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    // Metal binds the index buffer at draw time; bindIndexBuffer stashed it.
-    // firstIndex is folded into the buffer offset (Metal has no firstIndex
-    // arg).
-    assert(mtl.render && mtl.indexBuffer);
-    const NS::UInteger stride = (mtl.indexType == MTL::IndexTypeUInt16) ? 2 : 4;
-    mtl.render->drawIndexedPrimitives(
-        mtl.primitiveType, (NS::UInteger)indexCount, mtl.indexType,
-        mtl.indexBuffer,
-        mtl.indexBufferOffset + (NS::UInteger)firstIndex * stride,
-        (NS::UInteger)instanceCount, (NS::Integer)vertexOffset,
-        (NS::UInteger)firstInstance);
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
 void RICmd::drawIndirect(struct RIDevice *device, struct RIBuffer *buffer,
                          RIDeviceSize offset, uint32_t drawCount,
                          uint32_t stride) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_DrawIndirect(*this, buffer, offset, drawCount, stride);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vkCmdDrawIndirect(vk.cmd, buffer->vk.buffer, offset, drawCount, stride);
@@ -3814,18 +3907,6 @@ void RICmd::drawIndirect(struct RIDevice *device, struct RIBuffer *buffer,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    // Metal issues one indirect draw per command; replay drawCount times,
-    // advancing by stride (Vulkan's multi-draw semantics).
-    assert(mtl.render);
-    for (uint32_t i = 0; i < drawCount; ++i)
-      mtl.render->drawPrimitives(
-          mtl.primitiveType, buffer->mtl.buffer,
-          (NS::UInteger)(offset + (RIDeviceSize)i * stride));
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
@@ -3833,6 +3914,13 @@ void RICmd::drawIndirectCount(struct RIDevice *device, struct RIBuffer *buffer,
                              RIDeviceSize offset, struct RIBuffer *countBuffer,
                              RIDeviceSize countOffset, uint32_t maxDrawCount,
                              uint32_t stride) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    // isDrawIndirectCountSupported is 0 on Metal; callers must not get here.
+    assert(false && "drawIndirectCount is unsupported on Metal");
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     assert(device->physicalAdapter.isDrawIndirectCountSupported &&
@@ -3886,6 +3974,12 @@ void RICmd::drawIndirectCount(struct RIDevice *device, struct RIBuffer *buffer,
 void RICmd::drawIndexedIndirect(struct RIDevice *device,
                                 struct RIBuffer *buffer, RIDeviceSize offset,
                                 uint32_t drawCount, uint32_t stride) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_DrawIndexedIndirect(*this, buffer, offset, drawCount, stride);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vkCmdDrawIndexedIndirect(vk.cmd, buffer->vk.buffer, offset, drawCount,
@@ -3913,22 +4007,17 @@ void RICmd::drawIndexedIndirect(struct RIDevice *device,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    assert(mtl.render && mtl.indexBuffer);
-    for (uint32_t i = 0; i < drawCount; ++i)
-      mtl.render->drawIndexedPrimitives(
-          mtl.primitiveType, mtl.indexType, mtl.indexBuffer,
-          mtl.indexBufferOffset, buffer->mtl.buffer,
-          (NS::UInteger)(offset + (RIDeviceSize)i * stride));
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
 void RICmd::bindIndexBuffer(struct RIDevice *device, struct RIBuffer *buffer,
                             RIDeviceSize offset, enum RIIndexType_e indexType) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_BindIndexBuffer(*this, buffer, offset, indexType);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vkCmdBindIndexBuffer(vk.cmd, buffer->vk.buffer, offset,
@@ -3954,21 +4043,18 @@ void RICmd::bindIndexBuffer(struct RIDevice *device, struct RIBuffer *buffer,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    // No Metal bind call; stash for the next drawIndexed/drawIndexedIndirect.
-    mtl.indexBuffer = buffer->mtl.buffer;
-    mtl.indexBufferOffset = offset;
-    mtl.indexType = RIToMTLIndexType(indexType);
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
 void RICmd::copyBuffer(struct RIDevice *device, struct RIBuffer *src,
                        RIDeviceSize srcOffset, struct RIBuffer *dst,
                        RIDeviceSize dstOffset, RIDeviceSize size) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_CopyBuffer(*this, src, srcOffset, dst, dstOffset, size);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     VkBufferCopy region = {};
@@ -3987,15 +4073,6 @@ void RICmd::copyBuffer(struct RIDevice *device, struct RIBuffer *src,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    mtl_encoderBlit();
-    mtl.blit->copyFromBuffer(src->mtl.buffer, (NS::UInteger)srcOffset,
-                             dst->mtl.buffer, (NS::UInteger)dstOffset,
-                             (NS::UInteger)size);
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
@@ -4005,6 +4082,12 @@ void RICmd::vk_d3d12_resetQueryPool(struct RIDevice *device,
   if (!pool || pool->isEmpty() || count == 0 || first > pool->queryCount ||
       count > pool->queryCount - first)
     return;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_ResetQueryPool(*this, *pool, first, count);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vkCmdResetQueryPool(vk.cmd, pool->vk.pool, first, count);
@@ -4024,6 +4107,12 @@ void RICmd::vk_d3d12_beginQuery(struct RIDevice *device,
                                 struct RIQueryPool *pool, uint32_t index) {
   if (!pool || pool->isEmpty() || index >= pool->queryCount)
     return;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_BeginQuery(*this, *pool, index);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vkCmdBeginQuery(vk.cmd, pool->vk.pool, index,
@@ -4050,6 +4139,12 @@ void RICmd::vk_d3d12_endQuery(struct RIDevice *device,
                               struct RIQueryPool *pool, uint32_t index) {
   if (!pool || pool->isEmpty() || index >= pool->queryCount)
     return;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_EndQuery(*this, *pool, index);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vkCmdEndQuery(vk.cmd, pool->vk.pool, index);
@@ -4077,6 +4172,14 @@ void RICmd::vk_d3d12_resolveQueryPool(struct RIDevice *device,
   if (!pool || pool->isEmpty() || count == 0 || first > pool->queryCount ||
       count > pool->queryCount - first)
     return;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    // Visibility results land in a Shared buffer: readable once the command
+    // buffer completes, no resolve step.
+    pool->resolvedCount = first + count;
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     // The pool is host-readable directly; nothing to resolve.
@@ -4105,6 +4208,12 @@ void RICmd::vk_d3d12_resolveQueryPool(struct RIDevice *device,
 void RICmd::copyBufferToTexture(struct RIDevice *device, struct RIBuffer *src,
                                 struct RITexture *dst,
                                 const struct RIBufferTextureCopyDesc &desc) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_CopyBufferToTexture(*this, src, dst, desc);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     VkBufferImageCopy region = {};
@@ -4210,26 +4319,20 @@ void RICmd::copyBufferToTexture(struct RIDevice *device, struct RIBuffer *src,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    mtl_encoderBlit();
-    mtl.blit->copyFromBuffer(
-        src->mtl.buffer, (NS::UInteger)desc.bufferOffset,
-        (NS::UInteger)desc.bytesPerRow, (NS::UInteger)desc.bytesPerImage,
-        MTL::Size::Make(desc.width, desc.height, desc.depth), dst->mtl.texture,
-        (NS::UInteger)desc.arrayLayer, (NS::UInteger)desc.mipLevel,
-        MTL::Origin::Make(desc.x, desc.y, desc.z));
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
-// [vk/d3d12/mtl] Image-to-image 1:1 region copy. On Metal the caller must have closed
-// any conflicting render/compute encoder via mtl_encoderEnd() first.
+// [vk/d3d12/mtl] Image-to-image 1:1 region copy. Not valid inside a rendering
+// scope (Metal records it on a blit encoder).
 void RICmd::copyImage(struct RIDevice *device, struct RITexture *src,
                       struct RITexture *dst,
                       const struct RIImageCopyDesc &desc) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_CopyImage(*this, src, dst, desc);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     VkImageCopy region = {};
@@ -4443,25 +4546,18 @@ void RICmd::copyImage(struct RIDevice *device, struct RITexture *src,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    mtl_encoderBlit();
-    mtl.blit->copyFromTexture(
-        src->mtl.texture, (NS::UInteger)desc.srcArrayLayer,
-        (NS::UInteger)desc.srcMipLevel,
-        MTL::Origin::Make(desc.srcX, desc.srcY, desc.srcZ),
-        MTL::Size::Make(desc.width, desc.height, desc.depth), dst->mtl.texture,
-        (NS::UInteger)desc.dstArrayLayer, (NS::UInteger)desc.dstMipLevel,
-        MTL::Origin::Make(desc.dstX, desc.dstY, desc.dstZ));
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
 // [vk/mtl] Clear a storage image (full color subresource, GENERAL layout).
 void RICmd::clearStorageImage(struct RIDevice *device, struct RITexture *image,
                               const float color[4]) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_ClearStorageImage(*device, *this, image, color);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     VkClearColorValue clr = {};
@@ -4551,54 +4647,6 @@ void RICmd::clearStorageImage(struct RIDevice *device, struct RITexture *image,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    // Metal has no direct storage-image clear; fill via a tiny compute kernel
-    // built once, lazily, from the command buffer's device.
-    assert(mtl.cmd && image->mtl.texture);
-    static MTL::ComputePipelineState *clearPipeline = nullptr;
-    if (!clearPipeline) {
-      const char *kSrc =
-          "#include <metal_stdlib>\n"
-          "using namespace metal;\n"
-          "kernel void ri_clear_storage(\n"
-          "    texture2d<float, access::write> img [[texture(0)]],\n"
-          "    constant float4 &color [[buffer(0)]],\n"
-          "    uint2 gid [[thread_position_in_grid]]) {\n"
-          "  if (gid.x >= img.get_width() || gid.y >= img.get_height()) "
-          "return;\n"
-          "  img.write(color, gid);\n"
-          "}\n";
-      MTL::Device *dev = mtl.cmd->device();
-      NS::Error *err = nullptr;
-      MTL::Library *lib = dev->newLibrary(
-          NS::String::string(kSrc, NS::UTF8StringEncoding), nullptr, &err);
-      if (!lib) {
-        hpl::Error("clearStorageImage: clear kernel compile failed: %s\n",
-                   err ? err->localizedDescription()->utf8String() : "unknown");
-        assert(false);
-        return;
-      }
-      MTL::Function *fn = lib->newFunction(
-          NS::String::string("ri_clear_storage", NS::UTF8StringEncoding));
-      clearPipeline = dev->newComputePipelineState(fn, &err);
-      fn->release();
-      lib->release();
-      assert(clearPipeline && "clearStorageImage: pipeline build failed");
-    }
-    mtl_encoderCompute();
-    assert(mtl.compute);
-    mtl.compute->setComputePipelineState(clearPipeline);
-    mtl.compute->setTexture(image->mtl.texture, 0);
-    mtl.compute->setBytes(color, sizeof(float) * 4, 0);
-    const NS::UInteger w = image->mtl.texture->width();
-    const NS::UInteger h = image->mtl.texture->height();
-    MTL::Size groups = MTL::Size::Make((w + 15) / 16, (h + 15) / 16, 1);
-    MTL::Size threadsPerGroup = MTL::Size::Make(16, 16, 1);
-    mtl.compute->dispatchThreadgroups(groups, threadsPerGroup);
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
@@ -4616,22 +4664,6 @@ static inline VkAttachmentLoadOp ri_vk_LoadOp(uint8_t op) {
 static inline VkAttachmentStoreOp ri_vk_StoreOp(uint8_t op) {
   return op == RI_ATTACHMENT_STORE_OP_STORE ? VK_ATTACHMENT_STORE_OP_STORE
                                             : VK_ATTACHMENT_STORE_OP_DONT_CARE;
-}
-#endif
-#if (DEVICE_IMPL_MTL)
-static inline MTL::LoadAction ri_mtl_LoadOp(uint8_t op) {
-  switch ((enum RIAttachmentLoadOp_e)op) {
-  case RI_ATTACHMENT_LOAD_OP_LOAD:
-    return MTL::LoadActionLoad;
-  case RI_ATTACHMENT_LOAD_OP_CLEAR:
-    return MTL::LoadActionClear;
-  default:
-    return MTL::LoadActionDontCare;
-  }
-}
-static inline MTL::StoreAction ri_mtl_StoreOp(uint8_t op) {
-  return op == RI_ATTACHMENT_STORE_OP_STORE ? MTL::StoreActionStore
-                                            : MTL::StoreActionDontCare;
 }
 #endif
 
@@ -4876,10 +4908,16 @@ static void ri_d3d12_discard(RICmd &cmd,
 }
 #endif
 
-// [vk/d3d12] Dynamic-rendering scope. Metal uses mtl_encoderDraw /
-// mtl_encoderEnd.
+// [vk/d3d12] Dynamic-rendering scope. Metal opens the render encoder here
+// (RIMTL_BeginRendering) and closes it in endRendering.
 void RICmd::vk_d3d12_beginRendering(struct RIDevice *device,
                                     const struct RIBeginRenderingDesc &desc) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_BeginRendering(*device, *this, desc);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     VkRenderingAttachmentInfo colors[8] = {};
@@ -5089,15 +5127,16 @@ void RICmd::vk_d3d12_beginRendering(struct RIDevice *device,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    return; // render encoder opened by mtl_encoderDraw defines the scope
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
 void RICmd::vk_d3d12_endRendering(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_EndRendering(*device, *this);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vkCmdEndRendering(vk.cmd);
@@ -5125,16 +5164,17 @@ void RICmd::vk_d3d12_endRendering(struct RIDevice *device) {
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    return; // scope ends with mtl_encoderEnd
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
 void RICmd::setViewport(struct RIDevice *device,
                         const struct RIViewport &viewport) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_SetViewport(*this, viewport);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     VkViewport vp = {viewport.x,      viewport.y,        viewport.width,
@@ -5178,26 +5218,16 @@ void RICmd::setViewport(struct RIDevice *device,
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    assert(mtl.render);
-    // Metal requires a positive viewport height. Preserve RI/Vulkan's
-    // signed-height mapping by moving a negative-height viewport to its lower
-    // endpoint before taking the absolute extent.
-    const float topLeftY = viewport.height < 0.0f
-                               ? viewport.y + viewport.height
-                               : viewport.y;
-    const float positiveHeight = std::fabs(viewport.height);
-    MTL::Viewport vp = {viewport.x,      topLeftY,       viewport.width,
-                        positiveHeight, viewport.depthMin, viewport.depthMax};
-    mtl.render->setViewport(vp);
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
 void RICmd::setScissor(struct RIDevice *device, const struct RIRect &scissor) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_SetScissor(*this, scissor);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     if (!scissor.width || !scissor.height)
@@ -5221,25 +5251,18 @@ void RICmd::setScissor(struct RIDevice *device, const struct RIRect &scissor) {
     return;
   }
 #endif
-#if (DEVICE_IMPL_MTL)
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
-    assert(mtl.render);
-    if (scissor.x < 0 || scissor.y < 0 || !scissor.width || !scissor.height)
-      return;
-    MTL::ScissorRect rect = {static_cast<NS::UInteger>(scissor.x),
-                             static_cast<NS::UInteger>(scissor.y),
-                             static_cast<NS::UInteger>(scissor.width),
-                             static_cast<NS::UInteger>(scissor.height)};
-    mtl.render->setScissorRect(rect);
-    return;
-  }
-#endif
   assert(false && "unhandled backend");
 }
 
 void RICmd::vk_d3d12_setPushConstants(struct RIDevice *device,
                                       hpl::RIProgram &program, uint32_t offset,
                                       uint32_t size, const void *data) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_SetPushConstants(*this, program, offset, size, data);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     vkCmdPushConstants(vk.cmd, program.getPipelineLayout(),
@@ -5277,12 +5300,6 @@ void RICmd::vk_d3d12_setPushConstants(struct RIDevice *device,
                                             data, dwordOffset);
     return;
   }
-#endif
-#if (DEVICE_IMPL_MTL)
-  // Metal binds the push-constant block at [[buffer(0)]] (setBytes) when the
-  // pipeline/draw is recorded — no discrete push command here.
-  if (RIIsTargetSelected(RI_DEVICE_API_MTL))
-    return;
 #endif
   assert(false && "unhandled backend");
 }

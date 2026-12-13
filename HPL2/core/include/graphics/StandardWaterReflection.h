@@ -37,17 +37,13 @@ public:
       RITexture *reflectionImage, iRenderable *surface, cFrustum *mainFrustum,
       cWorld *world, RIProgram::DescriptorBinding *mainFrameBinding = nullptr,
       RIProgram::DescriptorBinding *fogBinding = nullptr,
-      RISharedPointer<RIBuffer> *pointLights = nullptr,
-      RISharedPointer<RIBuffer> *spotLights = nullptr,
-      uint32_t pointLightCount = 0, uint32_t spotLightCount = 0,
-      RITextureView *shadowView = nullptr,
-      std::span<cFogArea *> visibleFogAreas = {},
-      RISharedPointer<RIBuffer> *boxLights = nullptr,
-      uint32_t boxLightCount = 0);
+      std::span<cFogArea *> visibleFogAreas = {});
   // Borrowed, never owned: a second cStandardTranslucentPass would duplicate
   // the translucent program and its pipeline cache. Null skips the reflected
   // translucent sub-pass entirely.
   void SetTranslucentPass(cStandardTranslucentPass *pass);
+  // Borrowed: the capture adds its indirect diffuse. See cStandardTranslucentPass.
+  void SetIndirectLighting(struct StandardRadianceCascadeTargets *gi);
   void SetClipReflectionScreenRect(bool enabled);
   static constexpr uint32_t kMaxCapturesPerFrame = 2;
 

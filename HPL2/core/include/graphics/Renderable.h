@@ -22,7 +22,6 @@
 
 #include "math/MathTypes.h"
 #include "graphics/GraphicsTypes.h"
-#include "graphics/RendererMask.h"
 #include "system/SystemTypes.h"
 #include "scene/SceneTypes.h"
 
@@ -72,13 +71,11 @@ namespace hpl {
 		bool GetRenderFlagBit(tRenderableFlag alFlagBit){ return (mlRenderFlags & alFlagBit)!=0;} 
 		inline tRenderableFlag GetRenderFlags() const { return mlRenderFlags;}
 
-		// Renderer backends this object belongs to (kRendererMask*). Loaders skip
-		// objects whose mask excludes the running backend; the default is all.
-		virtual void SetRendererMask(unsigned alMask);
-		unsigned GetRendererMask() const { return mRendererMask; }
-		bool IsRendererEnabled(unsigned alBackendBit) const { return IsRendererMaskEnabled(mRendererMask, alBackendBit); }
-		bool IsLegacyRendererEnabled() const { return IsRendererEnabled(kRendererMaskStandard); }
-		bool IsRayTracedEnabled() const { return IsRendererEnabled(kRendererMaskRayTraced); }
+		// Kept out of every gather while set, independent of visibility. A
+		// light sets it on the glow billboards it adopts: the light itself is
+		// the source, so the sprite must not draw on top of it.
+		void SetRenderSuppressed(bool abX) { mbRenderSuppressed = abX; }
+		bool IsRenderSuppressed() const { return mbRenderSuppressed; }
 
 		virtual bool IsVisible(){ return mbIsVisible && mfCoverageAmount >0; }
 		void SetVisible(bool abVisible);
@@ -149,7 +146,7 @@ namespace hpl {
 		int mlLastMatrixCount;
 
 		tRenderableFlag mlRenderFlags;
-		unsigned mRendererMask = kRendererMaskAll;
+		bool mbRenderSuppressed = false;
 
 		bool mbIsVisible;
 

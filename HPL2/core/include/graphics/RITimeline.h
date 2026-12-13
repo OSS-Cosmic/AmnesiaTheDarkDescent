@@ -30,6 +30,11 @@ struct RITimeline {
       HANDLE event;       // owned; manual-reset Win32 event for wait()
     } d3d12;
 #endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      struct mtlc_shared_event event; // owned; init creates, dispose releases
+    } mtl;
+#endif
   };
 };
 

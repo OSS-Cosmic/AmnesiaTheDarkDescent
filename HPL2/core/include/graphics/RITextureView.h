@@ -78,6 +78,20 @@ struct RITextureView {
       uint32_t layerNum;
     } d3d12;
 #endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      // A real MTLTexture view (newTextureViewWithPixelFormat:...), owned
+      // unless `borrowed`. Attachment views keep the parent texture and pick
+      // the subresource through level/slice on the render-pass descriptor,
+      // which also covers swapchain drawables that cannot be re-viewed.
+      struct mtlc_texture texture;
+      struct mtlc_texture parent; // borrowed RITexture::mtl.texture
+      uint32_t baseMip;
+      uint32_t baseLayer;
+      uint32_t layerNum;
+      uint8_t borrowed;
+    } mtl;
+#endif
   };
   // Neutral view identity and subresource description, available even when
   // the active backend has no Vulkan image-view handle.

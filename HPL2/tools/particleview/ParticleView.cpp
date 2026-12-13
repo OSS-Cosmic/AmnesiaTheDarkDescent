@@ -272,7 +272,6 @@ public:
 			cVector3f vRot = cMath::GetAngleFromPoints3D(vPos,0);
 			pLightSpot->SetMatrix(cMath::MatrixRotate(cVector3f(vRot.x,vRot.y,0),eEulerRotationOrder_XYZ));
 			pLightSpot->SetPosition(vPos);
-			pLightSpot->SetShadowMapResolution(eShadowMapResolution_High);
 
 
 			gvLights.push_back(pLightSpot);

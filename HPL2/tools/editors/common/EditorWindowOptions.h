@@ -70,7 +70,6 @@ protected:
 
 	cEditorInputBool* mpInpShowSkybox;
 	cEditorInputBool* mpInpShowFog;
-	cEditorInputBool* mpInpShowOtherRenderer;
 
 	cEditorInputEnum* mpInpTextureQuality;
 	// Development-only render scale control.

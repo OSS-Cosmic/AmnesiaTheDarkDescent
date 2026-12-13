@@ -133,6 +133,9 @@ cGraphics::cGraphics(cWindow *apWindow, iLowLevelResources *apLowLevelResources)
   mpTextureCreator = NULL;
   mpDecalCreator = NULL;
   mpDebugDraw = NULL;
+
+  const char *rcTracer = getenv("HPL_RC_TRACER");
+  rcSoftwareRays = rcTracer && strcmp(rcTracer, "software") == 0;
 }
 
 cGraphics::~cGraphics() {
@@ -155,8 +158,13 @@ cGraphics::~cGraphics() {
 
 void cGraphics::DestroyRenderObjects() {
   // Nothing to destroy if the RI device never came up (Init not run).
+#if (DEVICE_IMPL_VULKAN)
   if (device.vk.device == VK_NULL_HANDLE)
     return;
+#else
+  if (!RIDeviceIsValid(&device))
+    return;
+#endif
 
   // Wait for the GPU to finish before tearing anything down. The renderer
   // and material destructors below free GPU objects (TLAS, buffers, image
@@ -270,6 +278,9 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
 #if DEVICE_IMPL_D3D12
   apResources->AddResourceDir(_W("compiled_shaders/d3d12"), false);
 #endif
+#if DEVICE_IMPL_MTL
+  apResources->AddResourceDir(_W("compiled_shaders/mtl"), false);
+#endif
 
   ////////////////////////////////////////////////
   // LowLevel Init
@@ -281,7 +292,7 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     mpWindow->Init(aVars.mvScreenSize, aVars.mlDisplay, aVars.mbFullscreen,
                    aVars.msWindowCaption);
   }
-#if !DEVICE_IMPL_VULKAN && !DEVICE_IMPL_D3D12
+#if !DEVICE_IMPL_VULKAN && !DEVICE_IMPL_D3D12 && !DEVICE_IMPL_MTL
 #error "No RI graphics backend compiled"
 #endif
 
@@ -302,9 +313,13 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     break;
   case eRenderApiPreference_Auto:
   default:
-    requestedApi = DEVICE_IMPL_D3D12 ? RI_DEVICE_API_D3D12 : RI_DEVICE_API_VK;
+    requestedApi = DEVICE_IMPL_D3D12 ? RI_DEVICE_API_D3D12
+                   : (DEVICE_IMPL_MTL && !DEVICE_IMPL_VULKAN) ? RI_DEVICE_API_MTL
+                                                              : RI_DEVICE_API_VK;
     break;
   }
+  // A Metal-only build (macOS) has nothing else to offer: an explicit
+  // --vulkan/--d3d12 is refused below rather than silently ignored.
 
   // Asking for a backend this build does not contain is a hard stop rather
   // than a fallback: the renderer never silently substitutes another API, and
@@ -327,8 +342,9 @@ void cGraphics::Init(const cEngineInitVars::cGraphicsVars &aVars,
     struct RIBackendInit backendInit = {};
     backendInit.applicationName = "HPL2";
     backendInit.api = api;
-    const char *pBackendDisplayName =
-        (api == RI_DEVICE_API_D3D12) ? "Direct3D 12" : "Vulkan";
+    const char *pBackendDisplayName = (api == RI_DEVICE_API_D3D12) ? "Direct3D 12"
+                                      : (api == RI_DEVICE_API_MTL) ? "Metal"
+                                                                   : "Vulkan";
 
 #if (DEVICE_IMPL_D3D12)
     if (api == RI_DEVICE_API_D3D12) {
@@ -1011,8 +1027,7 @@ void cGraphics::ApplyPendingBackendSwitch() {
   mRendererBackend = target;
   mvRenderers[eRenderer_Main] = pIncoming;
 
-  // Re-stamps viewports and every live world, which is what re-resolves the
-  // lights and publishes the active renderer mask.
+  // Re-stamps viewports and every live world, which re-resolves the lights.
   if (mBackendAdoptHandler)
     mBackendAdoptHandler(target);
 
@@ -1183,8 +1198,13 @@ bool cGraphics::RequestTranslucentIdx(FrameContext *cntx, size_t numIndices,
 }
 
 void cGraphics::Dispose() {
+#if (DEVICE_IMPL_VULKAN)
   if (m_disposed || device.vk.device == VK_NULL_HANDLE)
     return;
+#else
+  if (m_disposed || !RIDeviceIsValid(&device))
+    return;
+#endif
   m_disposed = true;
 
   device.queues[RI_QUEUE_GRAPHICS].waitIdle(&device);
@@ -1293,8 +1313,10 @@ void cGraphics::CloseAndSubmitActiveSet() {
   if (device.accelerationStructureEnabled)
     blasSubmit.cmds[0].end(&device);
 
-#if (DEVICE_IMPL_D3D12)
-  if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
+#if (DEVICE_IMPL_D3D12 || DEVICE_IMPL_MTL)
+  // Metal shares this path: its queues and the uploader speak RI timelines.
+  if (RIIsTargetSelected(RI_DEVICE_API_D3D12) ||
+      RIIsTargetSelected(RI_DEVICE_API_MTL)) {
     // The uploader owns its transfer timeline. Keep the explicit queue wait so
     // this remains correct if the uploader ever uses a different queue.
     const RIResourceUploaderD3D12Result uploadResult =
@@ -1355,7 +1377,10 @@ void cGraphics::CloseAndSubmitActiveSet() {
 
     // Capture the command submission completion before Present adds its own
     // queue-fence stamp. This is also the value used if Present fails.
-    swapchain->d3d12.frameFenceValues[swapchainIndex] = primary.d3d12.value;
+#if (DEVICE_IMPL_D3D12)
+    if (RIIsTargetSelected(RI_DEVICE_API_D3D12))
+      swapchain->d3d12.frameFenceValues[swapchainIndex] = primary.d3d12.value;
+#endif
     const RISwapchainStatus_e presentStatus =
         RISwapchainPresent(&device, swapchain.Get());
     FrameMark;
@@ -1379,6 +1404,7 @@ void cGraphics::CloseAndSubmitActiveSet() {
   }
 #endif
 
+#if (DEVICE_IMPL_VULKAN)
   // Flush pending resource uploads once, up front, so both the BLAS submit
   // and the primary chain off it.
   RIResourceUploaderVKResult uploadResult =
@@ -1492,6 +1518,7 @@ void cGraphics::CloseAndSubmitActiveSet() {
     RISealRetiredBuffers(&device, frameTimelineValue);
   }
   IncrementFrame();
+#endif
 }
 
 void cGraphics::BeginActiveSet() {
@@ -1749,6 +1776,51 @@ cGraphics::resolve_filter_descriptor(eTextureWrap wrapS, eTextureWrap wrapT,
     }
     if (!VK_WrapResult(vkCreateSampler(device.vk.device, &info, nullptr,
                                        &sampler.vk.sampler)))
+      return std::nullopt;
+    sampler.cookie = samplerCookie;
+    return RIDescriptor::sampler(&device, &sampler);
+  }
+#endif
+
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    auto wrapMode = [](eTextureWrap w) {
+      switch (w) {
+      case eTextureWrap_Repeat:
+        return MTLC_SAMPLER_ADDRESS_MODE_REPEAT;
+      case eTextureWrap_ClampToBorder:
+        return MTLC_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER_COLOR;
+      case eTextureWrap_Clamp:
+      case eTextureWrap_ClampToEdge:
+      default:
+        return MTLC_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+      }
+    };
+    if (filter == eTextureFilter_LastEnum) {
+      assert(false && "Invalid sampler filter");
+      return std::nullopt;
+    }
+    struct mtlc_sampler_descriptor sd = mtlc_sampler_descriptor_init();
+    mtlc_sampler_descriptor_set_address_mode_s(sd, wrapMode(wrapS));
+    mtlc_sampler_descriptor_set_address_mode_t(sd, wrapMode(wrapT));
+    mtlc_sampler_descriptor_set_address_mode_r(sd, wrapMode(wrapR));
+    const bool linear = filter != eTextureFilter_Nearest;
+    mtlc_sampler_descriptor_set_min_filter(
+        sd, linear ? MTLC_SAMPLER_MIN_MAG_FILTER_LINEAR
+                   : MTLC_SAMPLER_MIN_MAG_FILTER_NEAREST);
+    mtlc_sampler_descriptor_set_mag_filter(
+        sd, linear ? MTLC_SAMPLER_MIN_MAG_FILTER_LINEAR
+                   : MTLC_SAMPLER_MIN_MAG_FILTER_NEAREST);
+    mtlc_sampler_descriptor_set_mip_filter(
+        sd, filter == eTextureFilter_Trilinear ? MTLC_SAMPLER_MIP_FILTER_LINEAR
+                                               : MTLC_SAMPLER_MIP_FILTER_NEAREST);
+    mtlc_sampler_descriptor_set_lod_min_clamp(sd, 0.0f);
+    mtlc_sampler_descriptor_set_lod_max_clamp(sd, 16.0f);
+    // The bindless material sampler lives in the argument buffer.
+    mtlc_sampler_descriptor_set_support_argument_buffers(sd, true);
+    sampler.mtl.sampler = mtlc_device_new_sampler_state(device.mtl.device, sd);
+    mtlc_sampler_descriptor_release(sd);
+    if (mtlc_sampler_state_is_nil(sampler.mtl.sampler))
       return std::nullopt;
     sampler.cookie = samplerCookie;
     return RIDescriptor::sampler(&device, &sampler);

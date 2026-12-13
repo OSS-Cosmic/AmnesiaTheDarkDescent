@@ -147,6 +147,13 @@ private:
 
 	void SyncRendererBackendCombo();
 
+	bool ChangeIndirectLighting(iWidget* apWidget, const cGuiMessageData& aData);
+	kGuiCallbackDeclarationEnd(ChangeIndirectLighting);
+	bool ChangeRcSoftwareRays(iWidget* apWidget, const cGuiMessageData& aData);
+	kGuiCallbackDeclarationEnd(ChangeRcSoftwareRays);
+
+	void SyncIndirectLightingCombo();
+
 	cGui *mpGui;
 
 	cGuiSkin *mpGuiSkin;
@@ -165,6 +172,9 @@ private:
 	cWidgetComboBox *mpCBRenderScale;
 	cWidgetComboBox *mpCBRendererBackend;
 	hpl::eRendererBackend mLastSeenRendererBackend;
+	cWidgetComboBox *mpCBIndirectLighting;
+	int mlLastSeenIndirectLighting;
+	cWidgetCheckBox *mpCBRcSoftwareRays;
 	
 	tWidgetList mlstScriptOutputWidgets;
 

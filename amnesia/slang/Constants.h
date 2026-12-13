@@ -179,6 +179,16 @@ SHARED_CONST uint kAnimatedTextureBit        = 0x80000000u; // texture-index hig
 SHARED_CONST uint kAnimModeLoop              = 1u;
 SHARED_CONST uint kAnimModeOscillate         = 2u;
 
+// Metal (slangc -target metal -DMETAL) bindless set 0. Metal has no unbounded
+// descriptor arrays, so bindless.slang declares set 0 as ONE argument buffer
+// (`ParameterBlock<BindlessSet0> gBindless`) whose texture arrays have these
+// fixed sizes. They equal the Vulkan descriptor counts GlobalManagedSets
+// allocates for kBindingTextures2D / kBindingTexturesCube /
+// kBindingTextures2DArray, so a bindless slot index is valid on every backend.
+SHARED_CONST uint kMetalMaxTextures2D        = kTextureSlotCapacity;     // gBindless.textures2D[]
+SHARED_CONST uint kMetalMaxTexturesCube      = kTextureSlotCapacity;     // gBindless.texturesCube[]
+SHARED_CONST uint kMetalMaxTextures2DArray   = kTexture2DArrayCapacity;  // gBindless.textures2DArray[]
+
 // -----------------------------------------------------------------------------
 // TLAS instance-mask categories. Each TLAS instance picks one (or more) of
 // these bits; each TraceRay / TraceRayInline passes a cull mask of the
@@ -316,7 +326,7 @@ SHARED_CONST uint  kLightGridCellCount = kLightGridDim * kLightGridDim * kLightG
 // uniform. K is therefore a quality knob, not a correctness cliff: the lights
 // dropped are by construction the dimmest ones at that cell. Cost is
 // kLightGridCellCount·K·4B per buffer, for the id list and the CDF each.
-SHARED_CONST uint  kLightsPerCellMax   = 8u;
+SHARED_CONST uint  kLightsPerCellMax   = 32u; // candle-heavy rooms put >8 lights in one ~3.9m cell; Standard sums them all
 
 // Gameplay light probe (LightProbePass.cs) — an off-screen, world-space
 // illumination sensor read back on the CPU. Each probe uses one workgroup to
@@ -554,31 +564,6 @@ SHARED_CONST float kParalaxScale = 0.4f;
 // tex[3].y (Brdf.slang decodeMaterialRoughness).
 SHARED_CONST float kDefaultDiffuseRoughness = 1.0f;
 
-// -----------------------------------------------------------------------------
-// Standard renderer per-tile light culling (Standard.lightCull.cs.slang ->
-// Standard.light.3d.slang). The resolve used to loop every light in the level
-// for every pixel; the cull pass reduces each screen tile to the world-space
-// AABB of the surfaces actually visible in it and keeps only the lights whose
-// reach sphere touches that box.
-//
-// Buffer layout, kStandardLightTileStride uints per tile, tiles in row-major
-// order (tileX + tileY * tilesX):
-//   [0] point count for this tile, or kStandardLightTileOverflow
-//   [1] spot count for this tile
-//   [2 ...] point indices ascending, then spot indices ascending
-//
-// The lists are EXACT, never top-K: a tile that cannot fit its lights writes
-// kStandardLightTileOverflow and the resolve falls back to looping every light
-// for that tile, so the image is identical either way. Indices stay ascending
-// so the additive accumulation keeps the order it has today.
-// -----------------------------------------------------------------------------
-SHARED_CONST uint kStandardLightTileSize      = 16u;   // pixels per tile edge; also the dispatch group size
-SHARED_CONST uint kStandardLightTileMaxLights = 64u;   // point + spot entries a tile can hold before it falls back
-SHARED_CONST uint kStandardLightTileStride    = 66u;   // 2 + kStandardLightTileMaxLights
-SHARED_CONST uint kStandardLightTileOverflow  = 0xffffffffu;
-// Bitmask words the cull pass uses to order its per-tile emit; caps how many
-// lights of one type it can bin before falling back (32 * this).
-SHARED_CONST uint kStandardLightCullMaskWords = 16u;   // 512 lights per type
 
 HOST_NAMESPACE_END
 

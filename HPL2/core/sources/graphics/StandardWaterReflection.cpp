@@ -1,4 +1,6 @@
 #include "graphics/StandardWaterReflection.h"
+#include "graphics/WorldLightBindings.h"
+#include "graphics/StandardRadianceCascades.h"
 #include "graphics/GlobalManagedSets.h"
 #include "graphics/GraphicUtils.h"
 #include "graphics/Material.h"
@@ -105,6 +107,7 @@ struct cStandardWaterReflection::Impl {
   // a second instance would duplicate the translucent program and its pipeline
   // cache. Null means the reflection skips its translucent sub-pass.
   cStandardTranslucentPass *translucent = nullptr;
+  StandardRadianceCascadeTargets *rcTargets = nullptr;
   bool clipScreenRect = true;
   // A capture must never re-enter itself. The material filters below already
   // reject water, but the flag makes recursion structurally impossible.
@@ -120,6 +123,9 @@ cStandardWaterReflection::~cStandardWaterReflection() { DestroyData(); }
 void cStandardWaterReflection::SetTranslucentPass(
     cStandardTranslucentPass *pass) {
   m_impl->translucent = pass;
+}
+void cStandardWaterReflection::SetIndirectLighting(StandardRadianceCascadeTargets *gi) {
+  m_impl->rcTargets = gi;
 }
 void cStandardWaterReflection::SetClipReflectionScreenRect(bool enabled) {
   m_impl->clipScreenRect = enabled;
@@ -162,10 +168,8 @@ cStandardWaterReflection::Sample cStandardWaterReflection::RecordSurface(
     cGraphics::FrameContext *frame, cViewport::StandardViewportState *state,
     uint32_t image, RITexture *target, iRenderable *surface, cFrustum *main,
     cWorld *world, RIProgram::DescriptorBinding *frameBinding,
-    RIProgram::DescriptorBinding *fogBinding, RISharedPointer<RIBuffer> *points,
-    RISharedPointer<RIBuffer> *spots, uint32_t pointCount, uint32_t spotCount,
-    RITextureView *shadow, std::span<cFogArea *> visibleFogAreas,
-    RISharedPointer<RIBuffer> *boxes, uint32_t boxCount) {
+    RIProgram::DescriptorBinding *fogBinding,
+    std::span<cFogArea *> visibleFogAreas) {
   Sample no;
   if (!frame || !state || image >= RI_MAX_SWAPCHAIN_IMAGES || !target ||
       !surface || !main || !world || !frameBinding || !fogBinding ||
@@ -273,40 +277,11 @@ cStandardWaterReflection::Sample cStandardWaterReflection::RecordSurface(
           world->GetSkyBoxColor(), &reflectedFrame))
     return no;
   std::vector<RIProgram::DescriptorBinding> b = {reflectedFrame, *fogBinding};
-  auto ramp = m_impl->g->resolve_filter_descriptor(
-      eTextureWrap_ClampToEdge, eTextureWrap_ClampToEdge,
-      eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
-  auto gobo = m_impl->g->resolve_filter_descriptor(
-      eTextureWrap_ClampToBorder, eTextureWrap_ClampToBorder,
-      eTextureWrap_ClampToBorder, eTextureFilter_Trilinear);
-  if (!ramp || !gobo || !points || !spots || !boxes || points->isEmpty() ||
-      spots->isEmpty() || boxes->isEmpty() || !shadow || shadow->isEmpty())
-    return no;
-  b.emplace_back(
-      "standardPointLights",
-      RIDescriptor::storageBuffer(&m_impl->g->device, points->Get(), 0,
-                                  std::max(pointCount, 1u) *
-                                      sizeof(StandardPointLightData)));
-  b.emplace_back("standardSpotLights",
-                 RIDescriptor::storageBuffer(
-                     &m_impl->g->device, spots->Get(), 0,
-                     std::max(spotCount, 1u) * sizeof(StandardSpotLightData)));
-  b.emplace_back("standardBoxLights",
-                 RIDescriptor::storageBuffer(
-                     &m_impl->g->device, boxes->Get(), 0,
-                     std::max(boxCount, 1u) * sizeof(StandardBoxLightData)));
-  StandardLightCounts counts{pointCount, spotCount, boxCount};
-  RIProgram::DescriptorBinding cb("standardLightCounts", RIDescriptor(), 0,
-                                  false);
-  m_impl->g->UpdateFrameUBO(&cb.descriptor, &counts, sizeof(counts));
-  b.push_back(cb);
-  b.emplace_back("standardRampSampler", *ramp);
-  b.emplace_back("standardGoboSampler", *gobo);
-  b.emplace_back("standardShadowMap",
-                 RIDescriptor::sampledImage(&m_impl->g->device, shadow));
   for (auto &x : b)
     if (x.descriptor.isEmpty())
       return no;
+  AppendWorldLightBindings(b, world);
+  if (!cStandardRadianceCascades::AppendSampleBindings(m_impl->g, m_impl->rcTargets, b)) return no;
   struct Item {
     iRenderable *o;
     cVertexBuffer *v;
@@ -522,8 +497,7 @@ cStandardWaterReflection::Sample cStandardWaterReflection::RecordSurface(
     t.clipPlane = surfacePlane;
     t.slotSalt = salt;
     m_impl->translucent->Draw(frame, t, translucents, &rf, world,
-                              &reflectedFrame, fogBinding, shadow, points,
-                              spots, pointCount, spotCount, nullptr);
+                              &reflectedFrame, fogBinding, nullptr);
   }
   cache.captures++;
   cache.image = image;

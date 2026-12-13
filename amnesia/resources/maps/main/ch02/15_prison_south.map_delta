@@ -47,153 +47,75 @@
     <Modify Category="StaticObjects" ID="1174" Name="ceiling_welder_26">
         <SetAttr Rotation="-1.45162 -1.5708 -0.119173" />
     </Modify>
-    <Modify Category="Entities" ID="1286" Name="PointLight_1">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1287" Name="PointLight_2">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1288" Name="PointLight_3">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1302" Name="PointLight_5">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1286" Name="PointLight_1" />
+    <Remove Category="Entities" ID="1287" Name="PointLight_2" />
+    <Remove Category="Entities" ID="1288" Name="PointLight_3" />
+    <Remove Category="Entities" ID="1302" Name="PointLight_5" />
     <Modify Category="Entities" ID="1492" Name="SpotLight_1">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="50" Re_Radius="26.7681" Re_SourceRadius="0.12" />
     </Modify>
-    <Modify Category="Entities" ID="1493" Name="PointLight_8">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1493" Name="PointLight_8" />
     <Modify Category="Entities" ID="1498" Name="PointLight_9">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="1.5" Re_Radius="4.66065" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="1501" Name="SpotLight_3">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1512" Name="SpotLight_4">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1501" Name="SpotLight_3" />
+    <Remove Category="Entities" ID="1512" Name="SpotLight_4" />
     <Modify Category="Entities" ID="1513" Name="PointLight_10">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="3" Re_Radius="5.67738" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="1515" Name="SpotLight_5">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1516" Name="SpotLight_6">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1526" Name="SpotLight_9">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1515" Name="SpotLight_5" />
+    <Remove Category="Entities" ID="1516" Name="SpotLight_6" />
+    <Remove Category="Entities" ID="1526" Name="SpotLight_9" />
     <Modify Category="Entities" ID="1574" Name="SpotLight_7">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="10" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="1678" Name="PointLight_4">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1679" Name="PointLight_6">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1680" Name="PointLight_7">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1682" Name="PointLight_11">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1683" Name="PointLight_12">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1687" Name="SpotLight_10">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1690" Name="PointLight_13">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1691" Name="PointLight_14">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1692" Name="PointLight_15">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1756" Name="torch_static01_3">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1678" Name="PointLight_4" />
+    <Remove Category="Entities" ID="1679" Name="PointLight_6" />
+    <Remove Category="Entities" ID="1680" Name="PointLight_7" />
+    <Remove Category="Entities" ID="1682" Name="PointLight_11" />
+    <Remove Category="Entities" ID="1683" Name="PointLight_12" />
+    <Remove Category="Entities" ID="1687" Name="SpotLight_10" />
+    <Remove Category="Entities" ID="1690" Name="PointLight_13" />
+    <Remove Category="Entities" ID="1691" Name="PointLight_14" />
+    <Remove Category="Entities" ID="1692" Name="PointLight_15" />
+    <Remove Category="Entities" ID="1756" Name="torch_static01_3" />
     <Modify Category="Entities" ID="1758" Name="PointLight_17">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="5" Re_Radius="5.73191" Re_SourceRadius="0.35" />
     </Modify>
     <Modify Category="Entities" ID="1760" Name="PointLight_18">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="1" Re_Radius="5.13066" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="1761" Name="PointLight_19">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2005" Name="CPLight">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2009" Name="LightAreaFlick_1">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2010" Name="LightAreaFlick_2">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2011" Name="LightAreaFlick_3">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2013" Name="LightAreaFlick_4">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2061" Name="torch_static0b2_16">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1761" Name="PointLight_19" />
+    <Remove Category="Entities" ID="2005" Name="CPLight" />
+    <Remove Category="Entities" ID="2009" Name="LightAreaFlick_1" />
+    <Remove Category="Entities" ID="2010" Name="LightAreaFlick_2" />
+    <Remove Category="Entities" ID="2011" Name="LightAreaFlick_3" />
+    <Remove Category="Entities" ID="2013" Name="LightAreaFlick_4" />
+    <Remove Category="Entities" ID="2061" Name="torch_static0b2_16" />
     <Modify Category="Entities" ID="2064" Name="PointLight_16">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="5" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="2065" Name="PointLight_20">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2066" Name="PointLight_21">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2067" Name="PointLight_22">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2068" Name="PointLight_23">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2069" Name="PointLight_24">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="2065" Name="PointLight_20" />
+    <Remove Category="Entities" ID="2066" Name="PointLight_21" />
+    <Remove Category="Entities" ID="2067" Name="PointLight_22" />
+    <Remove Category="Entities" ID="2068" Name="PointLight_23" />
+    <Remove Category="Entities" ID="2069" Name="PointLight_24" />
     <Modify Category="Entities" ID="2070" Name="PointLight_25">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="6.5" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="2071" Name="PointLight_26">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2072" Name="PointLight_27">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2073" Name="PointLight_28">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2074" Name="PointLight_29">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2075" Name="PointLight_30">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2076" Name="PointLight_31">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="2071" Name="PointLight_26" />
+    <Remove Category="Entities" ID="2072" Name="PointLight_27" />
+    <Remove Category="Entities" ID="2073" Name="PointLight_28" />
+    <Remove Category="Entities" ID="2074" Name="PointLight_29" />
+    <Remove Category="Entities" ID="2075" Name="PointLight_30" />
+    <Remove Category="Entities" ID="2076" Name="PointLight_31" />
     <Modify Category="Entities" ID="2077" Name="PointLight_32">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="6.5" Re_SourceRadius="0" />
     </Modify>
     <Modify Category="Entities" ID="2175" Name="SpotLight_2">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="50" Re_Radius="19.3923" Re_SourceRadius="0.12" />
     </Modify>
-    <Modify Category="Entities" ID="2177" Name="PointLight_33">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="2177" Name="PointLight_33" />
     <Modify Category="Entities" ID="2184" Name="PointLight_34">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="3" Re_Radius="6.6101" Re_SourceRadius="0.35" />
     </Modify>
@@ -206,14 +128,10 @@
     <Modify Category="Entities" ID="2203" Name="SpotLight_8">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="50" Re_Radius="19.3923" Re_SourceRadius="0.12" />
     </Modify>
-    <Modify Category="Entities" ID="2271" Name="PointLight_37">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2379" Name="PointLight_38">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="2271" Name="PointLight_37" />
+    <Remove Category="Entities" ID="2379" Name="PointLight_38" />
     <Add Category="Entities">
-        <Entity Name="torch_RT_LowerWest_1" WorldPos="19.7551 1.75 8.58169" Rotation="0 -1.5708 0" Scale="1 1 1" Tag="" Active="true" Filename="entities/rt_prison/torch_wall_prison_fill.ent" RendererMask="2">
+        <Entity Name="torch_RT_LowerWest_1" WorldPos="19.7551 1.75 8.58169" Rotation="0 -1.5708 0" Scale="1 1 1" Tag="" Active="true" Filename="entities/rt_prison/torch_wall_prison_fill.ent">
             <UserVariables>
                 <Var Name="CastShadows" Value="true" />
                 <Var Name="StaticPhysics" Value="false" />
@@ -233,7 +151,7 @@
                 <Var Name="ConnectionLightUseSpec" Value="false" />
             </UserVariables>
         </Entity>
-        <Entity Name="torch_RT_LowerEast_1" WorldPos="32.75 1.75 4.53299" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" Filename="entities/rt_prison/torch_wall_prison_fill.ent" RendererMask="2">
+        <Entity Name="torch_RT_LowerEast_1" WorldPos="32.75 1.75 4.53299" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" Filename="entities/rt_prison/torch_wall_prison_fill.ent">
             <UserVariables>
                 <Var Name="CastShadows" Value="true" />
                 <Var Name="StaticPhysics" Value="false" />
@@ -253,7 +171,7 @@
                 <Var Name="ConnectionLightUseSpec" Value="false" />
             </UserVariables>
         </Entity>
-        <Entity Name="torch_RT_LowerCells_1" WorldPos="28.25 1.75 29.0452" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" Filename="entities/rt_prison/torch_wall_prison_fill.ent" RendererMask="2">
+        <Entity Name="torch_RT_LowerCells_1" WorldPos="28.25 1.75 29.0452" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" Filename="entities/rt_prison/torch_wall_prison_fill.ent">
             <UserVariables>
                 <Var Name="CastShadows" Value="true" />
                 <Var Name="StaticPhysics" Value="false" />
@@ -273,7 +191,7 @@
                 <Var Name="ConnectionLightUseSpec" Value="false" />
             </UserVariables>
         </Entity>
-        <Entity Name="torch_RT_NorthPassage_1" WorldPos="32.7215 1.75 -12.3368" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" Filename="entities/rt_prison/torch_wall_prison_fill.ent" RendererMask="2">
+        <Entity Name="torch_RT_NorthPassage_1" WorldPos="32.7215 1.75 -12.3368" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" Filename="entities/rt_prison/torch_wall_prison_fill.ent">
             <UserVariables>
                 <Var Name="CastShadows" Value="true" />
                 <Var Name="StaticPhysics" Value="false" />
@@ -293,7 +211,7 @@
                 <Var Name="ConnectionLightUseSpec" Value="false" />
             </UserVariables>
         </Entity>
-        <Entity Name="torch_static0b2_1RT_UpperWest_1" WorldPos="45.851 5.75 24.8981" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" Filename="entities/rt_prison/torch_wall_prison_fill.ent" RendererMask="2">
+        <Entity Name="torch_static0b2_1RT_UpperWest_1" WorldPos="45.851 5.75 24.8981" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" Filename="entities/rt_prison/torch_wall_prison_fill.ent">
             <UserVariables>
                 <Var Name="CastShadows" Value="true" />
                 <Var Name="StaticPhysics" Value="false" />
@@ -313,7 +231,7 @@
                 <Var Name="ConnectionLightUseSpec" Value="false" />
             </UserVariables>
         </Entity>
-        <Entity Name="torch_static0b3_1RT_UpperEast_1" WorldPos="65.5112 5.75 24.8384" Rotation="0 -1.5708 0" Scale="1 1 1" Tag="" Active="true" Filename="entities/rt_prison/torch_wall_prison_fill.ent" RendererMask="2">
+        <Entity Name="torch_static0b3_1RT_UpperEast_1" WorldPos="65.5112 5.75 24.8384" Rotation="0 -1.5708 0" Scale="1 1 1" Tag="" Active="true" Filename="entities/rt_prison/torch_wall_prison_fill.ent">
             <UserVariables>
                 <Var Name="CastShadows" Value="true" />
                 <Var Name="StaticPhysics" Value="false" />
@@ -333,7 +251,7 @@
                 <Var Name="ConnectionLightUseSpec" Value="false" />
             </UserVariables>
         </Entity>
-        <Entity Name="torch_RT_LowerExit_1" WorldPos="45.5 1.75 58.166" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" Filename="entities/rt_prison/torch_wall_prison_fill.ent" RendererMask="2">
+        <Entity Name="torch_RT_LowerExit_1" WorldPos="45.5 1.75 58.166" Rotation="0 1.5708 0" Scale="1 1 1" Tag="" Active="true" Filename="entities/rt_prison/torch_wall_prison_fill.ent">
             <UserVariables>
                 <Var Name="CastShadows" Value="true" />
                 <Var Name="StaticPhysics" Value="false" />
@@ -353,6 +271,6 @@
                 <Var Name="ConnectionLightUseSpec" Value="false" />
             </UserVariables>
         </Entity>
-        <PointLight Active="true" CastShadows="false" DiffuseColor="0.646484 0.768005 1 0.2" FalloffMap="" FlickerActive="false" FlickerFade="false" FlickerOffColor="0 0 0 1" FlickerOffFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffMaxLength="0" FlickerOffMinLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOnFadeMaxLength="0" FlickerOnFadeMinLength="0" FlickerOnMaxLength="0" FlickerOnMinLength="0" FlickerOnPS="" FlickerOnSound="" Gobo="" GoboAnimFrameTime="0" GoboAnimMode="None" Name="PointLight_37" Rotation="0 0 0" Scale="1 1 1" ShadowResolution="High" ShadowsAffectDynamic="true" ShadowsAffectStatic="true" Tag="" WorldPos="70 5.25 18.324" RendererMask="2" Re_Intensity="0.5" Re_Radius="3.39323" Re_SourceRadius="0.3393" Re_FlickerOffIntensity="0" />
+        <PointLight Active="true" CastShadows="false" DiffuseColor="0.646484 0.768005 1 0.2" FalloffMap="" FlickerActive="false" FlickerFade="false" FlickerOffColor="0 0 0 1" FlickerOffFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffMaxLength="0" FlickerOffMinLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOnFadeMaxLength="0" FlickerOnFadeMinLength="0" FlickerOnMaxLength="0" FlickerOnMinLength="0" FlickerOnPS="" FlickerOnSound="" Gobo="" GoboAnimFrameTime="0" GoboAnimMode="None" Name="PointLight_37" Rotation="0 0 0" Scale="1 1 1" ShadowResolution="High" ShadowsAffectDynamic="true" ShadowsAffectStatic="true" Tag="" WorldPos="70 5.25 18.324" Re_Intensity="0.5" Re_Radius="3.39323" Re_SourceRadius="0.3393" Re_FlickerOffIntensity="0" />
     </Add>
 </MapDelta>

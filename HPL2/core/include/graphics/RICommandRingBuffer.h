@@ -41,6 +41,16 @@ struct RICommandRingElement {
       uint64_t *backingValue;
     } d3d12;
 #endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      // Same scheme as d3d12: a borrowed queue event plus the value the last
+      // submit through this pool signals. Value 0 = never submitted.
+      struct mtlc_shared_event event;
+      uint64_t value;
+      struct mtlc_shared_event *backingEvent;
+      uint64_t *backingValue;
+    } mtl;
+#endif
   };
 };
 
@@ -89,6 +99,12 @@ struct RICommandRingBuffer {
       ID3D12Fence *fences[MaxPoolCount];
       uint64_t values[MaxPoolCount];
     } d3d12;
+#endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      struct mtlc_shared_event events[MaxPoolCount];
+      uint64_t values[MaxPoolCount];
+    } mtl;
 #endif
   };
 };
@@ -182,6 +198,14 @@ RICommandRingBuffer<MaxPoolCount, CmdPerPool>::acquire(struct RIDevice *device,
     result.d3d12.backingValue = &d3d12.values[poolIndex];
     result.d3d12.fence = *result.d3d12.backingFence;
     result.d3d12.value = *result.d3d12.backingValue;
+  }
+#endif
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    result.mtl.backingEvent = &mtl.events[poolIndex];
+    result.mtl.backingValue = &mtl.values[poolIndex];
+    result.mtl.event = *result.mtl.backingEvent;
+    result.mtl.value = *result.mtl.backingValue;
   }
 #endif
 

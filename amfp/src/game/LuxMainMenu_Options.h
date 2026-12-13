@@ -163,9 +163,8 @@ private:
 	cWidgetDummy	*mpDAdvancedGfxOptions;
 	cWidgetComboBox *mpCBTextureFilter;
 
-	cWidgetCheckBox *mpChBShadows;
-	cWidgetComboBox *mpCBShadowQuality;
-	cWidgetComboBox *mpCBShadowRes;
+	// Indirect lighting quality: item index is iRenderer's 0 (off) .. 3 (high).
+	cWidgetComboBox *mpCBIndirectLighting;
 	cWidgetComboBox *mpCBTemporalUpscaler;
 	cWidgetComboBox *mpCBTemporalUpscalerQuality;
 	cWidgetComboBox *mpCBRenderScale;
@@ -201,8 +200,6 @@ private:
 	cWidgetCheckBox *mpChBRadialBlur;
 	cWidgetCheckBox *mpChBColorGrading;
 	cWidgetCheckBox *mpChBSSAO;
-	cWidgetComboBox *mpCBSSAOSamples;
-	cWidgetComboBox *mpCBSSAOResolution;
 
 	cWidgetLabel	*mpLGamma;
 	cWidgetSlider	*mpSGamma;

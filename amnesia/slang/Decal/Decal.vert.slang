@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 /// Copyright © 2009-2020 Frictional Games
 /// Copyright 2023 Michael Pollind
 /// SPDX-License-Identifier: GPL-3.0
@@ -59,7 +60,7 @@ DecalVSOut vsMain(DecalVSIn vin,
     uint instanceId = drawInst;
     instanceId += baseInst;
 
-    UniformObject obj     = gSceneObjects[instanceId];
+    UniformObject obj     = BINDLESS_SCENE_OBJECTS(instanceId);
     float4x4 modelViewPrj = mul(gPerFrame.projMat,
                                 mul(gPerFrame.viewMat, obj.modelMat));
 
@@ -90,7 +91,7 @@ float4 vsOcclusion(DecalOcclusionVSIn vin,
                    uint drawInst : SV_InstanceID,
                    uint baseInst : SV_StartInstanceLocation) : SV_POSITION
 {
-    UniformObject obj     = gSceneObjects[drawInst + baseInst];
+    UniformObject obj     = BINDLESS_SCENE_OBJECTS(drawInst + baseInst);
     float4x4 modelViewPrj = mul(gPerFrame.projMat,
                                 mul(gPerFrame.viewMat, obj.modelMat));
     return mul(modelViewPrj, float4(vin.a_position, 1.0f));

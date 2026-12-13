@@ -583,16 +583,6 @@ static void ListToSet(cContainerList<T> &aList, std::set<T> &aSet)
 	}
 }
 
-static void RemapRendererMaskIDs(cWorld *apWorld, std::set<int> &aSet)
-{
-	std::set<int> setRemapped;
-	for(std::set<int>::iterator it = aSet.begin(); it != aSet.end(); ++it)
-		setRemapped.insert(apWorld->RemapRendererMaskID(*it));
-	aSet.swap(setRemapped);
-}
-
-//-----------------------------------------------------------------------
-
 template <class T>
 static bool ExistsInSet(T aVar, std::set<T> &aSet)
 {
@@ -870,7 +860,7 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 				{
 					savePS.ToPS(pPS);	
 				}
-				setSavedPS.insert(pWorld->RemapRendererMaskID(savePS.mlID));
+				setSavedPS.insert(savePS.mlID);
 			}
 			///////////////////////
 			// PS created by script
@@ -922,13 +912,6 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 
 			if(pEntity==NULL)
 			{
-				// Tagged for the other renderer backend with nothing standing in for
-				// it here: the entity does not exist on this backend.
-				if(pWorld->IsRendererMaskSkippedID(pSavedEntity->mlID))
-				{
-					Warning("Saved entity '%s' only exists for the other renderer backend. Skipping it.\n", pSavedEntity->msName.c_str());
-					continue;
-				}
 				pEntity = pSavedEntity->CreateEntity(apMap);
 				// The saved file is gone (a Redux entity folded back into the retail
 				// lamp): keep the map's same-named entity of the same kind.
@@ -981,11 +964,6 @@ void cLuxSavedGameMap::ToMap(cLuxMap *apMap)
 		ListToSet(mlstUnbrokenItemContainers, setUnbrokenItemContainers);
 		ListToSet(mlstBrokenContainersWithActiveItem, setBrokenContainersWithActiveItem);
 		ListToSet(mlstUnlitLamps, setUnlitLamps);
-
-		// IDs saved on the other renderer backend name the objects loaded in their place.
-		std::set<int>* vIDSets[] = { &setDisabledEntities, &setLockedDoors, &setLockedLevelDoors, &setActiveItems,
-									 &setUnbrokenItemContainers, &setBrokenContainersWithActiveItem, &setOpenChests, &setUnlitLamps };
-		for(size_t i=0; i<sizeof(vIDSets)/sizeof(vIDSets[0]); ++i) RemapRendererMaskIDs(pWorld, *vIDSets[i]);
 		
 		
 		cLuxEntityIterator it = apMap->GetEntityIterator();
@@ -1114,7 +1092,7 @@ bool cLuxSavedGameMap::EntitySaveDataExists(cWorld *apWorld, int alID)
 	{
 		iLuxEntity_SaveData *pSavedEntity = it.Next();
 		
-		if(apWorld->RemapRendererMaskID(pSavedEntity->mlID) == alID) return true;
+		if(pSavedEntity->mlID == alID) return true;
 	}
 	return false;
 }

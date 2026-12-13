@@ -320,7 +320,10 @@ public:
 
 	// Version 1 is the historical save contract. Version 2 stored the dual
 	// legacy/ray-traced values of one light. Version 3 stores the light's model
-	// and its animated value (radius on legacy lights, intensity on ray-traced lights).
+	// and its animated value (radius on legacy lights, intensity on ray-traced
+	// lights). Version 4 stored both tunings. Version 5 stores the one tuning in
+	// the v4 ray-traced fields; the Standard fields are kept for format
+	// compatibility only.
 	int mlVersion;
 	int mlLightModel; // 0 legacy, 1 ray-traced; -1 before version 3
 	tString msName;
@@ -335,7 +338,6 @@ public:
 	float mfRadius;
 	float mfSourceRadius;
 	float mfLegacyRadius;
-	unsigned mlRendererMask;
 
 	bool mbFlickering;
 	tString msFlickerOffSound;
@@ -354,16 +356,15 @@ public:
 	float mfFlickerOnLegacyRadius;
 	float mfFlickerOnValue; // v3
 
-	// v4: a light carries BOTH backends' tuning and one shared level, so a save
-	// restores exactly whichever backend it is loaded on.
+	// v4+: the light's level and tuning.
 	float mfLevel;
 	float mfFlickerOnLevel;
-	// Standard tuning.
+	// Standard tuning: v4 only, unused since v5.
 	float mfStandardOnValue;
 	float mfStandardOffValue;
 	cColor mStandardDiffuseColor;
 	bool mbStandardCastShadows;
-	// Ray-traced tuning.
+	// The light's tuning.
 	float mfRayTracedOnValue;
 	float mfRayTracedOffValue;
 	float mfRayTracedReach;

@@ -74,8 +74,8 @@ public:
 	int mlTextureQuality;
 	int mlTextureFilter;
 	float mfTextureAnisotropy;
-	int mlShadowQuality;
-	int mlShadowRes;
+	// [Graphics] IndirectLighting: raster-tier GI, 0 off .. 3 high.
+	int mlIndirectLighting;
 
 	int mlMaxFramesPerSec;
 
@@ -96,7 +96,6 @@ public:
 		
 	bool mbWorldReflection;
 	bool mbRefraction;
-	bool mbShadowsActive;
 
 	bool mbForceShaderModel3And4Off;
 

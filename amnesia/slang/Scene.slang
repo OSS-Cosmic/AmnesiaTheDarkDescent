@@ -1,4 +1,5 @@
 #pragma once
+#include "BindlessAccess.h"
 
 // Free functions over the engine's bindless set (set 0) + per-frame UBO (set 1):
 // triangle-hit vertex fetch, the world-space light-grid walkers, and the pinhole
@@ -166,7 +167,7 @@ public CellLights getCellLights(float3 posW)
         return c;
     }
     c.flat  = gridFlattenCellIndex(cell, kLightGridDim);
-    uint packed = gLightGridCount[c.flat];
+    uint packed = BINDLESS_LIGHT_GRID_COUNT(c.flat);
     c.count  = min(lightGridUnpackCount(packed), kLightsPerCellMax);
     c.change = lightGridUnpackChange(packed);
     return c;
@@ -175,7 +176,7 @@ public CellLights getCellLights(float3 posW)
 // The global (unified point+spot) light index of the k-th light in a cell.
 public uint cellLightAt(CellLights c, uint k)
 {
-    return gLightGridList[c.flat * kLightsPerCellMax + k];
+    return BINDLESS_LIGHT_GRID_LIST(c.flat * kLightsPerCellMax + k);
 }
 
 // --- Directional lights ----------------------------------------------------
@@ -344,7 +345,7 @@ public VertexData getVertexDataAndTri(TriangleHit hit, out BindlessTriangleVtx v
                    + vtx.tangentL[2].xyz * b2;
     float2 uv      = vtx.uv[0]      * b0 + vtx.uv[1]      * b1 + vtx.uv[2]      * b2;
 
-    UniformObject obj = gSceneObjects[hit.instanceID];
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(hit.instanceID);
     float4x4 modelMat = obj.modelMat;
     // Upper-3x3 carries rotation + uniform scale; for normals we'd
     // ideally want the inverse-transpose, but the engine ships
@@ -373,7 +374,7 @@ public VertexData getVertexDataAndTri(TriangleHit hit, out BindlessTriangleVtx v
 public float triangleTexLodConstantForInstance(BindlessTriangleVtx vtx,
                                                 uint instanceID)
 {
-    float4x4 modelMat = gSceneObjects[instanceID].modelMat;
+    float4x4 modelMat = BINDLESS_SCENE_OBJECTS(instanceID).modelMat;
     float3 p0W = mul(modelMat, float4(vtx.posL[0], 1.0f)).xyz;
     float3 p1W = mul(modelMat, float4(vtx.posL[1], 1.0f)).xyz;
     float3 p2W = mul(modelMat, float4(vtx.posL[2], 1.0f)).xyz;

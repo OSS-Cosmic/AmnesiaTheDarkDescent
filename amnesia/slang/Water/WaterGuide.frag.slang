@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 /// Copyright 2023 Michael Pollind
 /// SPDX-License-Identifier: GPL-3.0
 //
@@ -115,7 +116,7 @@ WaterGuideOut psMain(WaterGuideVSOut psIn)
     o.normalWeight  = float4(0.0f);
     o.velocity      = float2(0.0f);
 
-    UniformObject obj = gSceneObjects[psIn.objectId];
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(psIn.objectId);
     WaterMaterial water = loadWaterMaterial(obj.materialID);
 
     // Keep the eye normalization out of the valid path when its input is

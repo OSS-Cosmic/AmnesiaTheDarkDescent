@@ -39,8 +39,12 @@ void csMain(uint3 dtid : SV_DispatchThreadID)
         float viewDepth;
         if (pos.w <= 0.0f)
         {
-            // Invalid position or out-of-bounds; use far plane (large positive depth)
-            viewDepth = 1e6f;
+            // Invalid position or out-of-bounds; use far plane (large positive depth).
+            // The target is R16_SFLOAT: 1e6 is past half's 65504 maximum and
+            // stores +inf, which turns AO taps into inf*0 = NaN. Under Metal's
+            // fast math saturate(NaN) is not 0, so those NaNs read as full
+            // occlusion. 65000 is finite in half and still far beyond RADIUS.
+            viewDepth = 65000.0f;
         }
         else
         {

@@ -131,6 +131,21 @@ struct RITexture {
       uint8_t needsInitialization;
     } d3d12;
 #endif
+#if (DEVICE_IMPL_MTL)
+    struct {
+      // Owned unless `borrowed` (swapchain drawables belong to CAMetalLayer).
+      struct mtlc_texture texture;
+      uint32_t width;
+      uint32_t height;
+      uint16_t depth;
+      uint16_t mipNum;
+      uint16_t layerNum;
+      uint16_t sampleCount;
+      uint32_t usage;      // RITextureUsageBits_e snapshot
+      uint8_t textureType; // mtlc_texture_type of the resource
+      uint8_t borrowed;
+    } mtl;
+#endif
   };
   // Neutral resource metadata retained for descriptor payloads.
   uint32_t format; // RI_Format_e of the backing image (not a view reinterpretation)

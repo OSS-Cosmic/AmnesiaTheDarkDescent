@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // SPDX-License-Identifier: GPL-3.0
 // Shared physical point sensor for gameplay and translucent object lighting.
 #include "../Constants.h"
@@ -83,11 +84,11 @@ float3 probeOneBounceRadiance(float3 posW, float3 direction, ProbeLightFilter fi
         return float3(0.0f);
 
     VertexData v = getVertexData(hit);
-    uint materialID = gSceneObjects[hit.instanceID].materialID;
+    uint materialID = BINDLESS_SCENE_OBJECTS(hit.instanceID).materialID;
     // A point sensor has no camera footprint: sample top mip, as for direct
     // probe gobos. Reuse the path tracer's material and normal-map evaluation.
     DiffuseShading sd = prepareDiffuseShading(v, materialID,
-        gSceneObjects[hit.instanceID].illuminationAmount,
+        BINDLESS_SCENE_OBJECTS(hit.instanceID).illuminationAmount,
         kTexLodTopMipBase, 0.0f, /*decodeRoughness=*/true, /*applyNormalMap=*/true);
     SurfaceBRDF surface = prepareSurface(loadDiffuseMaterial(materialID),
                                          sd.normalW, v.texC, kTexLodTopMipBase);

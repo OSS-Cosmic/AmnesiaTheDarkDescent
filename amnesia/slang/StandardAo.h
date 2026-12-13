@@ -13,7 +13,7 @@
 //
 // The mapping lives here rather than being written out three times so the
 // headless tests exercise the same arithmetic the shaders run, the same
-// arrangement as StandardCull.h and StandardShadowFilter.h.
+// arrangement as StandardCull.h.
 
 #define kStandardAoBlockSize 4u
 #define kStandardAoSlices    16u

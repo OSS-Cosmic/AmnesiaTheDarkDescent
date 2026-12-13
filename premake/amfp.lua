@@ -46,11 +46,15 @@ project(PRODUCT.project)
 
     -- AMFP uses the shared shader sources but gets its own generated shader
     -- output under build-premake/amfp/<configuration>/.
-    slang_prebuild(PRODUCT)
+    -- macOS builds only the Metal backend (slang_metal_prebuild below), so
+    -- SPIR-V is never loaded there; skipping it also avoids the NRD shader
+    -- config that only NRD's CMake generates.
+    if os.target() ~= "macosx" then slang_prebuild(PRODUCT) end
     if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         defines { "DEVICE_SUPPORT_D3D12" }
         slang_dxil_production_prebuild(PRODUCT)
     end
+    if os.target() == "macosx" then slang_metal_prebuild(PRODUCT) end
 
     -- LuxBase.cpp writes a crash minidump with MiniDumpWriteDump.
     filter "system:windows"

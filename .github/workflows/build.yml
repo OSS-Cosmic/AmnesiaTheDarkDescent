@@ -22,3 +22,8 @@ jobs:
     uses: ./.github/workflows/windows-build.yml
     with:
       config: release
+
+  macos:
+    uses: ./.github/workflows/macos-build.yml
+    with:
+      config: release

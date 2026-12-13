@@ -1,4 +1,7 @@
 #include "graphics/StandardTranslucentPass.h"
+#include "graphics/WorldLightBindings.h"
+#include "graphics/StandardRadianceCascades.h"
+#include "scene/LightSpot.h"
 
 #include "graphics/GlobalManagedSets.h"
 #include "graphics/Material.h"
@@ -143,20 +146,19 @@ void cStandardTranslucentPass::DestroyData() {
   m_loaded = false;
 }
 
-// Legacy RendererDeferred per-object light level for AffectedByLightLevel
-// materials: at the bounding-volume centre, box lights add their peak colour
-// and point/spot lights add peak colour x linear radial falloff, capped at 1.
+// Per-object light level for AffectedByLightLevel materials, at the bounding
+// volume centre. One lighting model: the CPU twin of Scene.slang lightLevelAt,
+// which the ray-traced renderer uses -- the same lights the world uploads, the
+// retail-promoted intensity as the falloff distance, display-space peak colour,
+// spots only inside their cone, directional lights at full peak, capped at 1.
 float StandardTranslucentLightLevel(cWorld *world, iRenderable *object) {
   if (!world || !object || !object->GetBoundingVolume())
     return 0.0f;
   const cVector3f centre = object->GetBoundingVolume()->GetWorldCenter();
   float level = 0.0f;
   for (iLight *light : *world->GetLightList()) {
-    if (!light || light->GetLightType() == eLightType_Area ||
-        light->GetLightType() == eLightType_Directional ||
-        !light->GetVisibleVar() ||
-        !light->IsLegacyRendererEnabled() ||
-        !light->CheckObjectIntersection(object))
+    if (!light || light->GetLightType() == eLightType_Box ||
+        !light->IsVisible())
       continue;
 #ifdef AMFP
     // AMFP: the lantern does not affect translucent materials, and light
@@ -169,15 +171,24 @@ float StandardTranslucentLightLevel(cWorld *world, iRenderable *object) {
     const cColor color = light->GetDiffuseColor();
 #endif
     const float peak = std::max(std::max(color.r, color.g), color.b);
-    if (light->GetLightType() == eLightType_Box) {
-      level += peak;
+    if (light->GetLightType() == eLightType_Directional) {
+      if (light->GetIntensity() > 0.0f)
+        level += peak;
     } else {
-      const float radius = light->GetRadius();
-      if (!(radius > 0.0f))
+      const float falloff = light->GetIntensity();
+      if (!(falloff > 0.0f))
         continue;
-      const float distance =
-          cMath::Vector3Dist(light->GetWorldPosition(), centre);
-      level += peak * std::max(1.0f - distance / radius, 0.0f);
+      const cVector3f toPoint = centre - light->GetWorldPosition();
+      const float distance = toPoint.Length();
+      if (light->GetLightType() == eLightType_Spot && distance > 1e-4f) {
+        iLightSpot *spot = static_cast<iLightSpot *>(light);
+        const cMatrixf &m = spot->GetWorldMatrix();
+        const cVector3f forward(-m.m[0][2], -m.m[1][2], -m.m[2][2]);
+        if (cMath::Vector3Dot(toPoint / distance, forward) <
+            std::cos(spot->GetFOV() * 0.5f))
+          continue;
+      }
+      level += peak * std::max(1.0f - distance / falloff, 0.0f);
     }
     if (level >= 1.0f)
       return 1.0f;
@@ -190,10 +201,8 @@ bool cStandardTranslucentPass::Draw(
     uint32_t imageIndex, std::span<iRenderable *> renderables,
     cFrustum *frustum, cWorld *world,
     RIProgram::DescriptorBinding *frameBinding,
-    RIProgram::DescriptorBinding *fogBinding, RITextureView *standardShadowView,
-    RISharedPointer<RIBuffer> *pointLights,
-    RISharedPointer<RIBuffer> *spotLights, uint32_t pointLightCount,
-    uint32_t spotLightCount, const OcclusionCull *cullInput) {
+    RIProgram::DescriptorBinding *fogBinding,
+    const OcclusionCull *cullInput) {
   if (!state || imageIndex >= RI_MAX_SWAPCHAIN_IMAGES ||
       state->renderTarget[imageIndex].isEmpty() ||
       state->renderTargetAttachmentView[imageIndex].isEmpty() ||
@@ -219,24 +228,19 @@ bool cStandardTranslucentPass::Draw(
   targets.slotSalt =
       hash_u64(HASH_INITIAL_VALUE, reinterpret_cast<uintptr_t>(state));
   return Draw(frame, targets, renderables, frustum, world, frameBinding,
-              fogBinding, standardShadowView, pointLights, spotLights,
-              pointLightCount, spotLightCount, cullInput);
+              fogBinding, cullInput);
 }
 
 bool cStandardTranslucentPass::Draw(
     cGraphics::FrameContext *frame, const Targets &targets,
     std::span<iRenderable *> renderables, cFrustum *frustum, cWorld *world,
     RIProgram::DescriptorBinding *frameBinding,
-    RIProgram::DescriptorBinding *fogBinding, RITextureView *standardShadowView,
-    RISharedPointer<RIBuffer> *pointLights,
-    RISharedPointer<RIBuffer> *spotLights, uint32_t pointLightCount,
-    uint32_t spotLightCount, const OcclusionCull *cullInput) {
+    RIProgram::DescriptorBinding *fogBinding,
+    const OcclusionCull *cullInput) {
   if (!m_loaded || !m_program || !frame || !frustum || !world ||
-      !frameBinding || !standardShadowView || standardShadowView->isEmpty() ||
+      !frameBinding ||
       targets.width == 0 || targets.height == 0 || targets.width > 32767 ||
-      targets.height > 32767 || pointLights == nullptr ||
-      spotLights == nullptr || pointLights->isEmpty() ||
-      spotLights->isEmpty() || !targets.color ||
+      targets.height > 32767 || !targets.color ||
       !targets.colorAttachmentView || !targets.depth ||
       !targets.depthAttachmentView || !targets.depthSampleView ||
       !targets.sceneCopyView || targets.slotSalt == 0)
@@ -278,13 +282,7 @@ bool cStandardTranslucentPass::Draw(
   auto sceneColorSampler = mpGraphics->resolve_filter_descriptor(
       eTextureWrap_ClampToEdge, eTextureWrap_ClampToEdge,
       eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
-  auto ramp = mpGraphics->resolve_filter_descriptor(
-      eTextureWrap_ClampToEdge, eTextureWrap_ClampToEdge,
-      eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
-  auto gobo = mpGraphics->resolve_filter_descriptor(
-      eTextureWrap_ClampToBorder, eTextureWrap_ClampToBorder,
-      eTextureWrap_ClampToBorder, eTextureFilter_Trilinear);
-  if (!sceneColorSampler || !ramp || !gobo)
+  if (!sceneColorSampler)
     return false;
 
   // Fixed-function vertex input reads the uploaded VB buffers. Upload before
@@ -503,28 +501,7 @@ bool cStandardTranslucentPass::Draw(
     bindings.push_back(*fogBinding);
   bindings.push_back(sceneBinding);
   bindings.push_back(sceneDepthBinding);
-  bindings.emplace_back(
-      "standardPointLights",
-      RIDescriptor::storageBuffer(&mpGraphics->device, pointLights->Get(), 0,
-                                  std::max(pointLightCount, 1u) *
-                                      sizeof(StandardPointLightData)));
-  bindings.emplace_back(
-      "standardSpotLights",
-      RIDescriptor::storageBuffer(&mpGraphics->device, spotLights->Get(), 0,
-                                  std::max(spotLightCount, 1u) *
-                                      sizeof(StandardSpotLightData)));
-  StandardLightCounts counts{pointLightCount, spotLightCount,
-                             0}; // Box lights not used in translucent pass
-  RIProgram::DescriptorBinding countBinding("standardLightCounts",
-                                            RIDescriptor(), 0, false);
-  mpGraphics->UpdateFrameUBO(&countBinding.descriptor, &counts, sizeof(counts));
-  bindings.push_back(countBinding);
   bindings.emplace_back("sceneColorSampler", *sceneColorSampler);
-  bindings.emplace_back("standardRampSampler", *ramp);
-  bindings.emplace_back("standardGoboSampler", *gobo);
-  bindings.emplace_back(
-      "standardShadowMap",
-      RIDescriptor::sampledImage(&mpGraphics->device, standardShadowView));
 
   // All descriptors are resolved before recording attachment transitions. The
   // copy is sampled by every translucent draw, including the first
@@ -532,6 +509,10 @@ bool cStandardTranslucentPass::Draw(
   for (const auto &binding : bindings)
     if (binding.descriptor.isEmpty())
       return false;
+  // One lighting model: lit translucents shade the world's light buffers.
+  // Appended after the check above, whose empty-descriptor rule they opt out of.
+  AppendWorldLightBindings(bindings, world);
+  if (!cStandardRadianceCascades::AppendSampleBindings(mpGraphics, m_rcTargets, bindings)) return false;
   transition(mpGraphics, target, RI_RESOURCE_STATE_SHADER_RESOURCE,
              RI_RESOURCE_STATE_RENDER_TARGET_READ, RI_STAGE_FRAGMENT,
              RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR);

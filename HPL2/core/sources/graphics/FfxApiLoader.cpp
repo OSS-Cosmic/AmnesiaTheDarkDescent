@@ -149,7 +149,7 @@ FfxApi MakeLoaded(uint8_t backendApi) {
 // give the thread safety.
 //
 // A single process-wide cache -- as NrdIntegration.cpp uses -- would be wrong
-// here: DEVICE_MULTI_BACKEND builds pick the backend at runtime, so a cache
+// here: builds with more than one backend pick it at runtime, so a cache
 // keyed on "whichever backend asked first" could hand the D3D12 renderer the
 // Vulkan module.
 const FfxApi &FfxApiVk() {

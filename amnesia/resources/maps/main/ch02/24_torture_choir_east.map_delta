@@ -671,9 +671,7 @@
     <Modify Category="StaticObjects" ID="4761" Name="wall_welder_wood_51">
         <SetAttr Scale="2 2 1.25" />
     </Modify>
-    <Modify Category="Entities" ID="1673" Name="PointLight_13">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1673" Name="PointLight_13" />
     <Modify Category="Entities" ID="1674" Name="PointLight_14">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="3.5" Re_Radius="7.95036" Re_SourceRadius="0.35" />
     </Modify>
@@ -791,18 +789,14 @@
     <Modify Category="Entities" ID="4294" Name="SpotLight_8">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="50" Re_Radius="34.6374" Re_SourceRadius="0.12" />
     </Modify>
-    <Modify Category="Entities" ID="4297" Name="SpotLight_9">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="4297" Name="SpotLight_9" />
     <Modify Category="Entities" ID="4301" Name="SpotLight_10">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="50" Re_Radius="39.9969" Re_SourceRadius="0.12" />
     </Modify>
     <Modify Category="Entities" ID="4302" Name="PointLight_53">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="3.5" Re_Radius="26.4528" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="4359" Name="PointLight_54">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="4359" Name="PointLight_54" />
     <Modify Category="Entities" ID="4625" Name="PointLight_55">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="3.5" Re_Radius="20.5531" Re_SourceRadius="0.35" />
     </Modify>
@@ -881,9 +875,7 @@
     <Modify Category="Entities" ID="4777" Name="PointLight_80">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="5.5" Re_Radius="23.0428" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="4778" Name="PointLight_81">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="4778" Name="PointLight_81" />
     <Modify Category="Entities" ID="4813" Name="SpotLight_17">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="3.5" Re_Radius="7.14264" Re_SourceRadius="0.12" />
     </Modify>

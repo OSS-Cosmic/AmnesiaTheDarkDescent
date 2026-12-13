@@ -21,6 +21,7 @@
 
 #include "graphics/DebugDraw.h"
 #include "graphics/Graphics.h"
+#include "graphics/Renderer.h"
 
 #include "LuxMap.h"
 #include "LuxPlayer.h"
@@ -93,6 +94,9 @@ cLuxDebugHandler::cLuxDebugHandler() : iLuxUpdateable("LuxDebugHandler")
 	mpCBRenderScale = NULL;
 	mpCBRendererBackend = NULL;
 	mLastSeenRendererBackend = eRendererBackend_Standard;
+	mpCBIndirectLighting = NULL;
+	mlLastSeenIndirectLighting = -1;
+	mpCBRcSoftwareRays = NULL;
 }
 
 //-----------------------------------------------------------------------
@@ -213,6 +217,7 @@ void cLuxDebugHandler::Update(float afTimeStep)
 
 	// Options can switch the backend too; follow it.
 	SyncRendererBackendCombo();
+	SyncIndirectLightingCombo();
 
 	//////////////////////////////
 	if(mlTempCount > 30 && m_lstBatchMaps.empty()==false)
@@ -1175,6 +1180,25 @@ void cLuxDebugHandler::CreateGuiWindow()
 		mpCBRendererBackend->AddCallback(eGuiMessage_SelectionChange, this, kGuiCallback(ChangeRendererBackend));
 		vGroupPos.y += 22;
 
+		// Indirect lighting quality; item index is the iRenderer indirect lighting quality (0 off .. 3 high).
+		mpCBIndirectLighting = mpGuiSet->CreateWidgetComboBox(vGroupPos, vSize, _W(""), pGroup);
+		mpCBIndirectLighting->AddItem("Indirect lighting: Off");
+		mpCBIndirectLighting->AddItem("Indirect lighting: Low");
+		mpCBIndirectLighting->AddItem("Indirect lighting: Medium");
+		mpCBIndirectLighting->AddItem("Indirect lighting: High");
+
+		mlLastSeenIndirectLighting = iRenderer::GetIndirectLightingQuality();
+		mpCBIndirectLighting->SetSelectedItem(mlLastSeenIndirectLighting, false, false);
+		mpCBIndirectLighting->AddCallback(eGuiMessage_SelectionChange, this, kGuiCallback(ChangeIndirectLighting));
+		vGroupPos.y += 22;
+
+		// Standard radiance cascades: software BVH instead of hardware ray query
+		// for shadow and bounce rays (A/B the two tracers).
+		mpCBRcSoftwareRays = mpGuiSet->CreateWidgetCheckBox(vGroupPos, vSize, _W("RC software rays"), pGroup);
+		mpCBRcSoftwareRays->SetChecked(pGraphics->rcSoftwareRays, false);
+		mpCBRcSoftwareRays->AddCallback(eGuiMessage_CheckChange, this, kGuiCallback(ChangeRcSoftwareRays));
+		vGroupPos.y += 22;
+
 		// Group end
 		vGroupSize.y = vGroupPos.y + 15;
 		pGroup->SetSize(vGroupSize);
@@ -1681,4 +1705,43 @@ void cLuxDebugHandler::SyncRendererBackendCombo()
 
 	mLastSeenRendererBackend = current;
 	mpCBRendererBackend->SetSelectedItem(current == eRendererBackend_RayTraced ? 1 : 0, false, false);
+}
+
+//-----------------------------------------------------------------------
+
+bool cLuxDebugHandler::ChangeIndirectLighting(iWidget* apWidget, const cGuiMessageData& aData)
+{
+	if(aData.mlVal < 0 || aData.mlVal > 3) return true;
+
+	// The raster renderer reads the preset on the next frame.
+	iRenderer::SetIndirectLightingQuality(aData.mlVal);
+	// Saved on exit, same as the Options menu.
+	gpBase->mpConfigHandler->mlIndirectLighting = aData.mlVal;
+	mlLastSeenIndirectLighting = aData.mlVal;
+
+	return true;
+}
+kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, ChangeIndirectLighting);
+
+//-----------------------------------------------------------------------
+
+bool cLuxDebugHandler::ChangeRcSoftwareRays(iWidget* apWidget, const cGuiMessageData& aData)
+{
+	// The Standard renderer picks the tracer each frame; switching resets RC history.
+	gpBase->mpEngine->GetGraphics()->rcSoftwareRays = aData.mlVal != 0;
+	return true;
+}
+kGuiCallbackDeclaredFuncEnd(cLuxDebugHandler, ChangeRcSoftwareRays);
+
+//-----------------------------------------------------------------------
+
+void cLuxDebugHandler::SyncIndirectLightingCombo()
+{
+	if(mpCBIndirectLighting == NULL) return;
+
+	int current = iRenderer::GetIndirectLightingQuality();
+	if(current == mlLastSeenIndirectLighting) return;
+
+	mlLastSeenIndirectLighting = current;
+	mpCBIndirectLighting->SetSelectedItem(current, false, false);
 }

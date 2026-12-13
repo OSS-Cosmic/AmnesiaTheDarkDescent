@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // Reduced-resolution water reflection ray tracer.
 //
 // gWaterReflectionRadianceHitDist holds RADIANCE, not diffuse-demodulated
@@ -94,9 +95,9 @@ void waterReflAnyHit(inout ScatterPayload payload, BuiltInTriangleIntersectionAt
     hit.primitiveIndex = PrimitiveIndex();
     hit.barycentrics   = attribs.barycentrics;
     VertexData v = getVertexData(hit);
-    uint materialID = gSceneObjects[hit.instanceID].materialID;
+    uint materialID = BINDLESS_SCENE_OBJECTS(hit.instanceID).materialID;
     if (materialAlphaTest(v, materialID,
-                          gSceneObjects[hit.instanceID].dissolveAmount))
+                          BINDLESS_SCENE_OBJECTS(hit.instanceID).dissolveAmount))
         IgnoreHit();
 }
 

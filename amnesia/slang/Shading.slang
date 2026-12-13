@@ -45,20 +45,39 @@ bool isDirectGoboLight(uint lightIndex)
     return light.goboTextureIndex != kInvalidTextureIndex && light.sourceRadius <= 0.f;
 }
 
-float3 evaluateDirectGoboLighting(DiffuseShading sd)
+// Hard gobo lights, both lobes (diffuse demodulated, specular radiance).
+DirectShade evaluateDirectGoboShade(DiffuseShading sd)
 {
-    float3 result = float3(0.f);
+    DirectShade result;
+    result.diffuse = float3(0.f);
+    result.specular = float3(0.f);
     float3 V = normalize(gPerFrame.posW - sd.posW);
     float3 origin = sd.posW + sd.normalW * kShadeRayEps;
     CellLights cl = getCellLights(sd.posW);
     for (uint k = 0u; k < cl.count; ++k)
     {
         uint li = cellLightAt(cl, k);
-        if (isDirectGoboLight(li))
-            result += shadeAnalyticLight(sd.posW, sd.normalW, V,
-                sd.surfaceFootprintW, sd.rough, li, origin);
+        if (!isDirectGoboLight(li))
+            continue;
+        DirectShade shade = shadeDirectHard(sd, V, li, origin);
+        result.diffuse += shade.diffuse;
+        result.specular += shade.specular;
     }
     return result;
+}
+
+float3 evaluateDirectGoboLighting(DiffuseShading sd)
+{
+    return evaluateDirectGoboShade(sd).diffuse;
+}
+
+// ReSTIR target: luminance of both lobes, unshadowed. The diffuse part is
+// demodulated, so this weighs it as if albedo were 1 -- any positive target is
+// unbiased; this one tracks what the pixel shows closely enough.
+float directShadeTarget(DiffuseShading sd, float3 V, uint lightIndex)
+{
+    DirectShade shade = unshadowedDirectShade(sd, V, lightIndex);
+    return dot(shade.diffuse + shade.specular, kReservoirLum);
 }
 
 // Discard excluded history before merge: a zero target alone would still add
@@ -83,10 +102,7 @@ float directTargetPdf(DiffuseShading sd, uint lightIndex)
     if (isDirectGoboLight(lightIndex))
         return 0.f;
     float3 V = normalize(gPerFrame.posW - sd.posW);
-    return dot(unshadowedAnalyticLight(sd.posW, sd.normalW, V,
-                                              sd.surfaceFootprintW, sd.rough,
-                                              lightIndex),
-               kReservoirLum);
+    return directShadeTarget(sd, V, lightIndex);
 }
 
 // Build a light-selection reservoir: streaming RIS over the cell's lights plus
@@ -103,10 +119,7 @@ Reservoir buildDirectReservoir(DiffuseShading sd, inout RNG rng)
         uint li = cellLightAt(cl, k);
         if (isDirectGoboLight(li))
             continue;
-        float pHat = dot(unshadowedAnalyticLight(sd.posW, sd.normalW, V,
-                                                        sd.surfaceFootprintW,
-                                                        sd.rough, li),
-                         kReservoirLum);
+        float pHat = directShadeTarget(sd, V, li);
         r.streamCandidate(li, pHat, rng);
     }
     // Directional lights reach every point but are not in the grid.
@@ -115,26 +128,32 @@ Reservoir buildDirectReservoir(DiffuseShading sd, inout RNG rng)
         if (!directionalLightLit(d))
             continue;
         uint li = directionalLightId(d);
-        float pHat = dot(unshadowedAnalyticLight(sd.posW, sd.normalW, V,
-                                                        sd.surfaceFootprintW,
-                                                        sd.rough, li),
-                         kReservoirLum);
+        float pHat = directShadeTarget(sd, V, li);
         r.streamCandidate(li, pHat, rng);
     }
     r.finalizeBuild();
     return r;
 }
 
-// Resolve a reservoir to demodulated irradiance: one soft (blue-noise disk)
-// shadow ray for the selected light, weighted by the UCW.
-float3 resolveDirectReservoir(DiffuseShading sd, Reservoir r, inout RNG rng)
+// Resolve a reservoir: one soft (blue-noise disk) shadow ray for the selected
+// light, weighted by the UCW. Diffuse is demodulated irradiance; specular is
+// outgoing radiance (Standard's direct specular, added after albedo).
+DirectShade resolveDirectReservoirShade(DiffuseShading sd, Reservoir r, inout RNG rng)
 {
+    DirectShade result;
+    result.diffuse = float3(0.f);
+    result.specular = float3(0.f);
     if (r.isEmpty() || isDirectGoboLight(r.y))
-        return float3(0.f);
+        return result;
     float3 V = normalize(gPerFrame.posW - sd.posW);
     float3 origin = sd.posW + sd.normalW * kShadeRayEps;
-    float3 shaded = shadeAnalyticLightSoft(sd.posW, sd.normalW, V,
-                                                  sd.surfaceFootprintW, sd.rough,
-                                                  r.y, origin, rng);
-    return shaded * r.W;
+    DirectShade shaded = shadeDirectSoft(sd, V, r.y, origin, rng);
+    result.diffuse = shaded.diffuse * r.W;
+    result.specular = shaded.specular * r.W;
+    return result;
+}
+
+float3 resolveDirectReservoir(DiffuseShading sd, Reservoir r, inout RNG rng)
+{
+    return resolveDirectReservoirShade(sd, r, rng).diffuse;
 }

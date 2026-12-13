@@ -20,10 +20,15 @@ project "IL"
 
     filter "system:linux"
         includedirs { CONFIG_DIR .. "/linux/zlib" }
+    filter "system:macosx"
+        includedirs { CONFIG_DIR .. "/linux/zlib" }
     filter "system:windows"
         includedirs { CONFIG_DIR .. "/windows/zlib" }
         defines { "IL_STATIC_LIB", "JPEGSTATIC" }
         disablewarnings { "4101", "5033" }
     filter "toolset:gcc or clang"
         buildoptions { "-fpermissive" }
+    filter "toolset:clang"
+        -- clang ignores -fpermissive; il_manip.cpp still uses 'register'.
+        buildoptions { "-Wno-register" }
     filter {}

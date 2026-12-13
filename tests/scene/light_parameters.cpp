@@ -38,9 +38,8 @@ UTEST(LightElementInfo, AreaLightIsRayTracedOnly) {
   ASSERT_TRUE(area.mbValid);
   ASSERT_EQ(eLightElementShape_Area, area.mShape);
   // No legacy class, so its unprefixed attributes already are the ray-traced
-  // schema and it never loads on Standard.
+  // schema.
   ASSERT_TRUE(area.mbRayTracedOnly);
-  ASSERT_EQ(kRendererMaskRayTraced, GetDefaultLightRendererMask(area));
 }
 
 UTEST(LightElementInfo, DirectionalLightIsRayTracedOnly) {
@@ -48,40 +47,11 @@ UTEST(LightElementInfo, DirectionalLightIsRayTracedOnly) {
   ASSERT_TRUE(sun.mbValid);
   ASSERT_EQ(eLightElementShape_Directional, sun.mShape);
   ASSERT_TRUE(sun.mbRayTracedOnly);
-  ASSERT_EQ(kRendererMaskRayTraced, GetDefaultLightRendererMask(sun));
-}
-
-UTEST(LightElementInfo, LegacyShapeDefaultsToBothBackends) {
-  // This is what lets a merged light drop RendererMask entirely: retail values
-  // on Standard, Re_* overrides on ray-traced, from one element.
-  ASSERT_EQ(kRendererMaskAll, GetDefaultLightRendererMask(GetLightElementInfo("PointLight")));
-  ASSERT_EQ(kRendererMaskAll, GetDefaultLightRendererMask(GetLightElementInfo("SpotLight")));
 }
 
 UTEST(LightElementInfo, UnknownTagIsInvalid) {
   ASSERT_FALSE(GetLightElementInfo("Sound").mbValid);
   ASSERT_FALSE(GetLightElementInfo(nullptr).mbValid);
-}
-
-UTEST(RayTracedLightClass, BoxLightNeverUsesIt) {
-  // A BoxLight has no ray-traced class, so its Re_* attributes are ignored.
-  const cLightElementInfo box = GetLightElementInfo("BoxLight");
-  ASSERT_FALSE(ShouldUseRayTracedLightClass(box, kRendererMaskAll, true));
-  ASSERT_FALSE(ShouldUseRayTracedLightClass(box, kRendererMaskAll, false));
-}
-
-UTEST(RayTracedLightClass, LegacyShapeFollowsTheBackendAndMask) {
-  const cLightElementInfo point = GetLightElementInfo("PointLight");
-  ASSERT_FALSE(ShouldUseRayTracedLightClass(point, kRendererMaskAll, false));
-  ASSERT_TRUE(ShouldUseRayTracedLightClass(point, kRendererMaskAll, true));
-  // Standard-only light previewed under the ray-traced backend stays legacy.
-  ASSERT_FALSE(ShouldUseRayTracedLightClass(point, kRendererMaskStandard, true));
-}
-
-UTEST(RayTracedLightClass, AreaLightAlwaysUsesIt) {
-  const cLightElementInfo area = GetLightElementInfo("AreaLight");
-  ASSERT_TRUE(ShouldUseRayTracedLightClass(area, kRendererMaskRayTraced, true));
-  ASSERT_TRUE(ShouldUseRayTracedLightClass(area, kRendererMaskRayTraced, false));
 }
 
 UTEST(LegacyLightParameters, AuthoredRadiusIsVerbatim) {

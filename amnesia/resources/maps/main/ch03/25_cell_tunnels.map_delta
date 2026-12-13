@@ -1,7 +1,5 @@
 <MapDelta Version="1" Target="maps/main/ch03/25_cell_tunnels.map">
-    <Modify Category="Entities" ID="1119" Name="PointLight_1">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1119" Name="PointLight_1" />
     <Modify Category="Entities" ID="1125" Name="PointLight_7">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="6.5" Re_Radius="6.54112" Re_SourceRadius="0" />
     </Modify>
@@ -32,12 +30,8 @@
     <Modify Category="Entities" ID="1174" Name="PointLight_5">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="8" Re_Radius="10.8135" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="1177" Name="PointLight_6">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1178" Name="PointLight_31">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1177" Name="PointLight_6" />
+    <Remove Category="Entities" ID="1178" Name="PointLight_31" />
     <Modify Category="Entities" ID="1183" Name="PointLight_3">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="6" Re_SourceRadius="0.35" />
     </Modify>
@@ -233,12 +227,8 @@
     <Modify Category="Entities" ID="3197" Name="PointLight_21">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="0.55" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="3205" Name="PointLight_28">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="3209" Name="PointLight_58">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="3205" Name="PointLight_28" />
+    <Remove Category="Entities" ID="3209" Name="PointLight_58" />
     <Modify Category="Entities" ID="3212" Name="PointLight_59">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="3.5" Re_SourceRadius="0" />
     </Modify>

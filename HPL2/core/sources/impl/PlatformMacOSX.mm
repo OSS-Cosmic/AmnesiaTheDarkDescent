@@ -173,8 +173,8 @@ namespace hpl {
 	//	Events) gives file-level typed changes. To honour the no-thread model the
 	//	stream is scheduled on the current run loop and pumped SYNCHRONOUSLY inside
 	//	PollEvents (CFRunLoopRunInMode with a 0 timeout), so the callback runs on
-	//	the calling thread and no locking is needed. NOTE: unbuilt/unverified in
-	//	this setup (PlatformMacOSX.mm is not in the current premake build).
+	//	the calling thread and no locking is needed. Built on macOS (premake
+	//	hpl2.lua); not yet runtime-verified.
 	//////////////////////////////////////////////////////////////////////////
 
 	class cFileWatcherFSEvents : public iFileWatcher

@@ -312,10 +312,14 @@ local function mshconverter_target(product)
 end
 
 local function declare_tools(product)
-    editor_target("LevelEditor",    "leveleditor",    leveleditor,    product)
-    editor_target("ModelEditor",    "modeleditor",    modeleditor,    product)
-    editor_target("ParticleEditor", "particleeditor", particleeditor, product)
-    editor_target("MaterialEditor", "materialeditor", materialeditor, product)
+    -- The editors' thumbnail and camera-capture paths drive Vulkan/VMA
+    -- directly, so they cannot build against the Metal-only macOS engine yet.
+    if os.target() ~= "macosx" then
+        editor_target("LevelEditor",    "leveleditor",    leveleditor,    product)
+        editor_target("ModelEditor",    "modeleditor",    modeleditor,    product)
+        editor_target("ParticleEditor", "particleeditor", particleeditor, product)
+        editor_target("MaterialEditor", "materialeditor", materialeditor, product)
+    end
     mshconverter_target(product)
 end
 

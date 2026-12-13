@@ -42,6 +42,7 @@ enum class RIShaderArtifactFormat : uint8_t {
   Unknown = 0,
   Spirv = 1,
   Dxil = 2,
+  Msl = 3, // Metal Shading Language source (slangc -target metal)
 };
 
 // Sidecar value marking a multi-entry DXIL library rather than a single-stage

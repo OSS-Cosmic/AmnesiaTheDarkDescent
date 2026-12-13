@@ -96,6 +96,10 @@ namespace hpl {
 		void OnSDLEvent(const SDL_Event& aEvent);
 
 		SDL_Window* mpWindow;
+#if defined(__APPLE__)
+		// SDL_MetalView hosting the CAMetalLayer the RI swapchain presents to.
+		void* mpMetalView = nullptr;
+#endif
 		int mlDisplay;
 		bool mbGrab;
 

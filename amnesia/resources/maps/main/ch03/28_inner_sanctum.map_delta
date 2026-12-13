@@ -368,15 +368,11 @@
     <Modify Category="StaticObjects" ID="1987" Name="wall_door_way_7">
         <SetAttr Rotation="2.53518e-06 -1.5708 2.53518e-06" />
     </Modify>
-    <Modify Category="Entities" ID="410" Name="PointLight_1">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="410" Name="PointLight_1" />
     <Modify Category="Entities" ID="687" Name="PointLight_7">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="9" Re_Radius="26.1506" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="754" Name="PointLight_8">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="754" Name="PointLight_8" />
     <Modify Category="Entities" ID="759" Name="Altar_2_Light_1">
         <SetAttr Filename="entities/lamp/candle_floor/candle_floor.ent" />
     </Modify>
@@ -398,9 +394,7 @@
     <Modify Category="Entities" ID="766" Name="Altar_1_LightPoint_1">
         <SetAttr Re_CastShadows="true" Re_FlickerOffIntensity="0" Re_Intensity="6.5" Re_Radius="7.5" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="780" Name="PointLight_17">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="780" Name="PointLight_17" />
     <Modify Category="Entities" ID="989" Name="Altar_1_Light_4">
         <SetAttr Filename="entities/lamp/candle_floor/candle_floor.ent" />
     </Modify>
@@ -416,9 +410,7 @@
     <Modify Category="Entities" ID="993" Name="Altar_1_Light_2">
         <SetAttr Filename="entities/lamp/candle_floor/candle_floor.ent" />
     </Modify>
-    <Modify Category="Entities" ID="1002" Name="PointLight_21">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1002" Name="PointLight_21" />
     <Modify Category="Entities" ID="1013" Name="Altar_1_LightPoint_2">
         <SetAttr Re_CastShadows="true" Re_FlickerOffIntensity="0" Re_Intensity="6.5" Re_Radius="5" Re_SourceRadius="0" />
     </Modify>
@@ -437,72 +429,34 @@
     <Modify Category="Entities" ID="1260" Name="slime_entry_1_4">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="4" Re_Radius="15.9558" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="1261" Name="PointLight_30">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1319" Name="PointLight_3">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1324" Name="PointLight_31">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1327" Name="PointLight_22">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1332" Name="PointLight_32">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1261" Name="PointLight_30" />
+    <Remove Category="Entities" ID="1319" Name="PointLight_3" />
+    <Remove Category="Entities" ID="1324" Name="PointLight_31" />
+    <Remove Category="Entities" ID="1327" Name="PointLight_22" />
+    <Remove Category="Entities" ID="1332" Name="PointLight_32" />
     <Modify Category="Entities" ID="1335" Name="Altar_2_LightPoint_3">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="7" Re_Radius="11.8501" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="1360" Name="PointLight_35">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1360" Name="PointLight_35" />
     <Modify Category="Entities" ID="1363" Name="Altar_1_LightPoint_3">
         <SetAttr Re_CastShadows="true" Re_FlickerOffIntensity="0" Re_Intensity="6.5" Re_Radius="7.5" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="1370" Name="PointLight_25">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1370" Name="PointLight_25" />
     <Modify Category="Entities" ID="1482" Name="Altar_2_LightPoint_2">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="6.5" Re_Radius="11.4182" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="1494" Name="PointLight_18">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1495" Name="PointLight_19">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1496" Name="PointLight_38">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1499" Name="PointLight_36">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1500" Name="PointLight_39">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1501" Name="PointLight_40">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1642" Name="PointLight_41">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1643" Name="PointLight_42">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1644" Name="PointLight_43">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1645" Name="PointLight_44">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1646" Name="PointLight_45">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1647" Name="PointLight_46">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1494" Name="PointLight_18" />
+    <Remove Category="Entities" ID="1495" Name="PointLight_19" />
+    <Remove Category="Entities" ID="1496" Name="PointLight_38" />
+    <Remove Category="Entities" ID="1499" Name="PointLight_36" />
+    <Remove Category="Entities" ID="1500" Name="PointLight_39" />
+    <Remove Category="Entities" ID="1501" Name="PointLight_40" />
+    <Remove Category="Entities" ID="1642" Name="PointLight_41" />
+    <Remove Category="Entities" ID="1643" Name="PointLight_42" />
+    <Remove Category="Entities" ID="1644" Name="PointLight_43" />
+    <Remove Category="Entities" ID="1645" Name="PointLight_44" />
+    <Remove Category="Entities" ID="1646" Name="PointLight_45" />
+    <Remove Category="Entities" ID="1647" Name="PointLight_46" />
     <Modify Category="Entities" ID="1762" Name="PointLight_11_slime">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="9" Re_SourceRadius="0" />
     </Modify>
@@ -512,12 +466,8 @@
     <Modify Category="Entities" ID="1952" Name="Altar_2_GroundLight">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="1.5" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="1956" Name="Altar_2_WallLight">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1960" Name="Altar_1_WallLight">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1956" Name="Altar_2_WallLight" />
+    <Remove Category="Entities" ID="1960" Name="Altar_1_WallLight" />
     <Modify Category="Entities" ID="1961" Name="Altar_1_GroundLight">
         <SetAttr FalloffMap="" Re_CastShadows="true" Re_FlickerOffIntensity="0" Re_Intensity="1.23" Re_SourceRadius="0" />
     </Modify>
@@ -531,7 +481,7 @@
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="2.5" Re_SourceRadius="0" />
     </Modify>
     <Add Category="Entities">
-        <AreaLight Name="Altar_2_WallLight" WorldPos="20.2714 -5.41841 -43.2987" Rotation="1.5708 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="10" Radius="3" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0 0 0 0" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="1.34988" SourceHeight="2.2" BarnDoorAngle="0.785398" BarnDoorLength="0" SourceTexture="" RendererMask="2" />
-        <AreaLight Name="Altar_1_WallLight" WorldPos="-20.3669 -5.41841 -42.8543" Rotation="1.5708 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="10" Radius="3" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0 0 0 0" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="1.34988" SourceHeight="2.2" BarnDoorAngle="0.785398" BarnDoorLength="0" SourceTexture="" RendererMask="2" />
+        <AreaLight Name="Altar_2_WallLight" WorldPos="20.2714 -5.41841 -43.2987" Rotation="1.5708 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="10" Radius="3" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0 0 0 0" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="1.34988" SourceHeight="2.2" BarnDoorAngle="0.785398" BarnDoorLength="0" SourceTexture="" />
+        <AreaLight Name="Altar_1_WallLight" WorldPos="-20.3669 -5.41841 -42.8543" Rotation="1.5708 1.5708 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="10" Radius="3" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0 0 0 0" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="1.34988" SourceHeight="2.2" BarnDoorAngle="0.785398" BarnDoorLength="0" SourceTexture="" />
     </Add>
 </MapDelta>

@@ -64,12 +64,9 @@ namespace hpl {
 		mfFOV = cMath::ToRad(60.0f);
 		mfAspect = 1.0f;
 		mfNearClipPlane = 0.1f;
-		// Seed only the ray-traced tuning: the retail schema has no intensity,
-		// and leaking this into the Standard tuning would light every
-		// code-created spot at 100.
-		cLightTuningState& rayTraced = mState.Tuning(eLightModel_RayTraced);
-		rayTraced.mfIntensity = 100.0f;
-		rayTraced.mfOnValue = 100.0f;
+		cLightTuningState& tuning = mState.mTuning;
+		tuning.mfIntensity = 100.0f;
+		tuning.mfOnValue = 100.0f;
 		InvalidateResolved();
 
 		mfTanHalfFOV = tan(mfFOV*0.5f);

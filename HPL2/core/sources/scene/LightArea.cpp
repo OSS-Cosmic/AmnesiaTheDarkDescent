@@ -41,9 +41,6 @@ namespace hpl {
 	cLightArea::cLightArea(tString asName, cResources *apResources) : iLight(asName,apResources)
 	{
 		mLightType = eLightType_Area;
-		mActiveModel = eLightModel_RayTraced;
-		// There is no legacy area light, so this shape has no Standard tuning.
-		mState.Tuning(eLightModel_Legacy).mbPresent = false;
 
 		mfWidth = 1.0f;
 		mfHeight = 1.0f;

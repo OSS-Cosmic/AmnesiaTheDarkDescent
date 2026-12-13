@@ -32,9 +32,7 @@
     <Modify Category="Entities" ID="750" Name="PointLight_12">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="7" Re_Radius="13.6296" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="753" Name="PointLight_13">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="753" Name="PointLight_13" />
     <Modify Category="Entities" ID="812" Name="SpotLight_1">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="7" Re_Radius="6.15195" Re_SourceRadius="0.2" />
     </Modify>
@@ -77,12 +75,8 @@
     <Modify Category="Entities" ID="1391" Name="PointLight_16">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="3" Re_Radius="10.9789" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="1392" Name="PointLight_8">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1393" Name="PointLight_9">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1392" Name="PointLight_8" />
+    <Remove Category="Entities" ID="1393" Name="PointLight_9" />
     <Modify Category="Entities" ID="1436" Name="PointLight_17">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="7" Re_Radius="13.6296" Re_SourceRadius="0" />
     </Modify>

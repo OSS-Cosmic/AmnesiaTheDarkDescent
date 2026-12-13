@@ -46,7 +46,7 @@ SLANG_PUBLIC struct StandardCullCandidate {
     SLANG_PUBLIC uint  commandWordOffset;
 };
 
-// One shadow-atlas tile: a frustum plus the ranges it owns. 128 B.
+// One culling batch: a frustum plus the ranges it owns. 128 B.
 //
 // planes are world space, normalized, inward-positive, in ml's plane order
 // (left, right, bottom, top, near, far) so the GPU test and the CPU test that
@@ -223,7 +223,7 @@ SLANG_PUBLIC inline bool standardCullTileAcceptsAabb(
 //
 // Y IS FLIPPED. Both raster passes run under a negative-height viewport
 // (viewport.y = height, viewport.height = -height; see
-// cStandardShadowPass::RenderAtlas and cStandardTranslucentPass::Draw), so a
+// cStandardRenderer::Draw and cStandardTranslucentPass::Draw), so a
 // framebuffer row is (0.5 - 0.5 * ndc.y) * height, not (0.5 + 0.5 * ndc.y).
 // Sampling the pyramid with the unflipped V mirrors the occluder set
 // vertically, which reads as geometry popping in the wrong half of the screen.

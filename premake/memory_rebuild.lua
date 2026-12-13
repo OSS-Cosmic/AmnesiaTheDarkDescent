@@ -19,6 +19,9 @@ local function memory_rebuild_graphics_backend()
     if os.target() == "windows" and _OPTIONS["with-d3d12"] == "yes" then
         return "d3d12"
     end
+    if os.target() == "macosx" and _OPTIONS["with-metal"] == "yes" then
+        return "metal"
+    end
     return "vulkan"
 end
 

@@ -135,11 +135,6 @@ namespace hpl {
         return info;
     }
 
-    unsigned int GetDefaultLightRendererMask(const cLightElementInfo &aInfo)
-    {
-        return aInfo.mbRayTracedOnly ? kRendererMaskRayTraced : kRendererMaskAll;
-    }
-
     cLegacyLightParameters ResolveLegacyLightParameters(const cLegacyLightInput &aInput,
                                                         float afDefaultRadius)
     {
@@ -174,14 +169,4 @@ namespace hpl {
         return result;
     }
 
-    bool ShouldUseRayTracedLightClass(const cLightElementInfo &aInfo, unsigned int alMask,
-                                      bool abRayTracedBackend)
-    {
-        if(aInfo.mbValid==false) return false;
-        // The area light has no legacy class, so it is always the ray-traced one.
-        if(aInfo.mbRayTracedOnly) return true;
-        // Box lights have no ray-traced class at all.
-        return aInfo.mShape != eLightElementShape_Box && abRayTracedBackend &&
-               (SanitizeRendererMask(alMask) & kRendererMaskRayTraced) != 0u;
-    }
 }

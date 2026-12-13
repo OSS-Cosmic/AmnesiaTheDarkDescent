@@ -6,6 +6,9 @@
 
 #include "graphics/RIVK.h"
 #include "graphics/RID3D12.h"
+#if (DEVICE_IMPL_MTL)
+#include "RIMTLInternal.h"
+#endif
 
 #include <cassert>
 #include <algorithm>
@@ -148,14 +151,114 @@ ri_d3d12_swapchain_format(RISwapchainFormat_e format) {
 }
 #endif
 
+
+#if (DEVICE_IMPL_MTL)
+// CAMetalLayer only presents BGRA8, RGB10A2, BGR10A2 and RGBA16F.
+static RI_Format ri_mtl_swapchain_format(RISwapchainFormat_e format) {
+  switch (format) {
+  case RI_SWAPCHAIN_BT709_G10_16BIT:
+    return RI_FORMAT_RGBA16_SFLOAT;
+  case RI_SWAPCHAIN_BT709_G22_10BIT:
+    return RI_FORMAT_R10_G10_B10_A2_UNORM;
+  case RI_SWAPCHAIN_BT2020_G2084_10BIT:
+    // HDR10 needs an EDR colour space on the layer; until that is wired up
+    // present the same bits as SDR 10-bit.
+    hpl::Warning("RI MTL: HDR10 swapchain not supported yet; using SDR 10-bit\n");
+    return RI_FORMAT_R10_G10_B10_A2_UNORM;
+  case RI_SWAPCHAIN_BT709_G22_8BIT:
+  default:
+    return RI_FORMAT_BGRA8_UNORM;
+  }
+}
+
+// Points image slot `index` at the drawable's texture. Swapchain textures
+// and views only ever borrow it: the drawable owns the texture.
+static void ri_mtl_swapchain_bind(RISwapchain &sc, uint32_t index,
+                                  struct mtlc_texture texture) {
+  sc.textures[index].mtl.texture = texture;
+  RITextureView &view = sc.views[index];
+  view.mtl.texture = texture;
+  view.mtl.parent = texture;
+}
+#endif
+
 RISwapchain RISwapchain::create(struct RIDevice *device,
                                 const struct RISwapchainDesc &desc) {
   RISwapchain sc = {};
-  assert(desc.requestImageCount <= ARRAY_COUNT(sc.vk.images) &&
+  assert(desc.requestImageCount <= RI_MAX_SWAPCHAIN_IMAGES &&
          desc.requestImageCount > 0);
   sc.width = desc.width;
   sc.height = desc.height;
   sc.presentQueue = desc.queue;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTLAutoreleasePool pool;
+    struct ca_metal_layer layer = ca_metal_layer_from_id(nullptr);
+    if (const RIWindowHandle *handle =
+            std::get_if<RIWindowHandle>(&desc.source)) {
+      if (handle->type == RI_WINDOW_METAL)
+        layer = ca_metal_layer_from_id(handle->metal.caMetalLayer);
+    } else if (RISwapchain *const *pOld =
+                   std::get_if<RISwapchain *>(&desc.source)) {
+      if (*pOld)
+        layer = (*pOld)->mtl.layer;
+    }
+    if (ca_metal_layer_is_nil(layer)) {
+      hpl::Error("RI MTL: swapchain needs a CAMetalLayer window handle\n");
+      return sc;
+    }
+    const RI_Format format = ri_mtl_swapchain_format(RISwapchainFormat_e(desc.format));
+    ca_metal_layer_set_device(layer, device->mtl.device);
+    ca_metal_layer_set_pixel_format(layer, RIFormatToMTL(format));
+    // Post effects may blit or sample the back buffer, so keep it a real
+    // texture rather than a display-only one.
+    ca_metal_layer_set_framebuffer_only(layer, false);
+    const uint32_t imageCount =
+        std::min<uint32_t>(std::max<uint32_t>(desc.requestImageCount, 2u), 3u);
+    ca_metal_layer_set_maximum_drawable_count(layer, imageCount);
+    ca_metal_layer_set_display_sync_enabled(layer, desc.vsync);
+    ca_metal_layer_set_allows_next_drawable_timeout(layer, true);
+    // A 0 extent means "size to the window", as on the other backends.
+    struct cg_size size = ca_metal_layer_drawable_size(layer);
+    if (desc.width && desc.height)
+      size = {(double)desc.width, (double)desc.height};
+    if (size.width < 1.0 || size.height < 1.0)
+      return sc;
+    ca_metal_layer_set_drawable_size(layer, size);
+
+    sc.mtl.layer = layer;
+    sc.mtl.drawable = ca_metal_drawable_from_id(nullptr);
+    sc.mtl.textureIndex = imageCount - 1; // first acquire lands on slot 0
+    sc.mtl.vsync = desc.vsync ? 1 : 0;
+    sc.width = (uint16_t)size.width;
+    sc.height = (uint16_t)size.height;
+    sc.format = format;
+    sc.imageCount = (uint16_t)imageCount;
+    for (uint32_t i = 0; i < imageCount; ++i) {
+      RITexture &texture = sc.textures[i];
+      texture.format = format;
+      texture.type = RI_TEXTURE_2D;
+      texture.mtl.width = sc.width;
+      texture.mtl.height = sc.height;
+      texture.mtl.depth = 1;
+      texture.mtl.mipNum = 1;
+      texture.mtl.layerNum = 1;
+      texture.mtl.sampleCount = 1;
+      texture.mtl.usage = RI_USAGE_COLOR_ATTACHMENT;
+      texture.mtl.textureType = MTLC_TEXTURE_TYPE_2D;
+      texture.mtl.borrowed = 1;
+      RITextureView &view = sc.views[i];
+      view.mtl.baseMip = 0;
+      view.mtl.baseLayer = 0;
+      view.mtl.layerNum = 1;
+      view.mtl.borrowed = 1;
+      // The slot is re-pointed at a live drawable texture on every acquire.
+    }
+    hpl::Log("RI MTL: swapchain %ux%u, %u drawables, vsync %s\n", sc.width,
+             sc.height, imageCount, desc.vsync ? "on" : "off");
+    return sc;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     HWND hwnd = nullptr;
@@ -659,6 +762,24 @@ RISwapchain RISwapchain::create(struct RIDevice *device,
 }
 
 void RISwapchain::dispose(struct RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    // Drawable textures may still be referenced by in-flight frames.
+    if (presentQueue)
+      presentQueue->waitIdle(device);
+    if (!ca_metal_drawable_is_nil(mtl.drawable))
+      ca_metal_drawable_release(mtl.drawable);
+    mtl.drawable = ca_metal_drawable_from_id(nullptr);
+    for (uint32_t i = 0; i < RI_MAX_SWAPCHAIN_IMAGES; ++i) {
+      views[i] = RITextureView{};
+      textures[i] = RITexture{};
+    }
+    // The layer belongs to the window (SDL_Metal_CreateView).
+    mtl.layer = ca_metal_layer_from_id(nullptr);
+    imageCount = 0;
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     uint64_t highestFrameFenceValue = 0;
@@ -718,6 +839,41 @@ RISwapchainStatus_e RISwapchainAcquireNextTexture(struct RIDevice *dev,
                                                   RISwapchain *swapchain,
                                                   uint32_t *outTextureIndex) {
   assert(swapchain->imageCount > 0);
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    (void)dev;
+    RIMTLAutoreleasePool pool;
+    if (!ca_metal_drawable_is_nil(swapchain->mtl.drawable)) {
+      // Acquired but never presented (e.g. a skipped frame): give it back.
+      ca_metal_drawable_release(swapchain->mtl.drawable);
+      swapchain->mtl.drawable = ca_metal_drawable_from_id(nullptr);
+    }
+    struct ca_metal_drawable drawable =
+        ca_metal_layer_next_drawable(swapchain->mtl.layer);
+    if (ca_metal_drawable_is_nil(drawable)) {
+      // Timed out (1 s): every drawable is still queued behind GPU work.
+      const RIQueue *q = swapchain->presentQueue;
+      hpl::Warning("RI MTL: nextDrawable timed out (queue completed %llu of %llu)\n",
+                   q ? (unsigned long long)mtlc_shared_event_signaled_value(q->mtl.event) : 0ull,
+                   q ? (unsigned long long)q->mtl.nextValue : 0ull);
+      return RI_SWAPCHAIN_STATUS_NOT_READY;
+    }
+    ca_metal_drawable_retain(drawable);
+    swapchain->mtl.drawable = drawable;
+    struct mtlc_texture texture = ca_metal_drawable_texture(drawable);
+    // The layer resizes with its view; report a mismatch so the caller
+    // rebuilds at the new extent.
+    const bool resized = mtlc_texture_width(texture) != swapchain->width ||
+                         mtlc_texture_height(texture) != swapchain->height;
+    const uint32_t index =
+        (swapchain->mtl.textureIndex + 1) % swapchain->imageCount;
+    swapchain->mtl.textureIndex = index;
+    ri_mtl_swapchain_bind(*swapchain, index, texture);
+    if (outTextureIndex)
+      *outTextureIndex = index;
+    return resized ? RI_SWAPCHAIN_STATUS_SUBOPTIMAL : RI_SWAPCHAIN_STATUS_OK;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     swapchain->d3d12.bufferIndex =
@@ -779,6 +935,26 @@ RISwapchainStatus_e RISwapchainAcquireNextTexture(struct RIDevice *dev,
 RISwapchainStatus_e RISwapchainPresent(struct RIDevice *dev,
                                        RISwapchain *swapchain) {
   RISwapchainStatus_e status = RI_SWAPCHAIN_STATUS_OK;
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    (void)dev;
+    if (ca_metal_drawable_is_nil(swapchain->mtl.drawable))
+      return RI_SWAPCHAIN_STATUS_OUT_OF_DATE;
+    RIMTLAutoreleasePool pool;
+    // All three RI queues share one serial MTLCommandQueue, so presenting
+    // from a fresh command buffer orders after the frame just submitted.
+    struct mtlc_command_buffer cb =
+        mtlc_command_queue_command_buffer(swapchain->presentQueue->mtl.queue);
+    mtlc_command_buffer_present_drawable(
+        cb, ca_metal_drawable_id(swapchain->mtl.drawable));
+    mtlc_command_buffer_commit(cb);
+    ca_metal_drawable_release(swapchain->mtl.drawable);
+    swapchain->mtl.drawable = ca_metal_drawable_from_id(nullptr);
+    ri_mtl_swapchain_bind(*swapchain, swapchain->mtl.textureIndex,
+                          mtlc_texture_from_id(nullptr));
+    return status;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     const UINT flags =

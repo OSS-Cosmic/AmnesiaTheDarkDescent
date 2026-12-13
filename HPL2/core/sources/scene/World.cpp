@@ -202,7 +202,6 @@ cWorld::~cWorld() {
   // The decal / fog / light buffers (and the decal diffuse-Image pins) are pinned
   // every frame in PrepareFrame, so the last frame's copies outlive teardown on
   // their own once the GPU passes — nothing to dispose here.
-
   if (mpSkyBoxVtxBuffer)
     hplDelete(mpSkyBoxVtxBuffer);
   if (mpSkyBoxImage && mbAutoDestroySkybox) {
@@ -331,7 +330,6 @@ static void CheckMinMaxUpdate(cVector3f &avMin, cVector3f &avMax,
 void cWorld::Compile(bool abCalcPhysicsWorldSize) {
   // Only statics freeze; the dynamic set keeps refreshing AABBs every frame.
   mvRenderableSets[eWorldContainerType_Static].Compile();
-
   CompileDecals();
 
   if (mpPhysicsWorld && abCalcPhysicsWorldSize) {
@@ -586,6 +584,7 @@ static PointLight BuildPointLight(iLight *pLight) {
   pl.radius = pLight->GetRadius();
   pl.sourceRadius = pLight->GetSourceRadius();
   pl.goboTextureIndex = PinnedBindlessSlot(pLight->GetGoboImage());
+  pl.specularScale = std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
   pl.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows || pLight->GetCastShadows()) ? 1u : 0u;
   const cMatrixf &world = pLight->GetWorldMatrix();
   pl.worldToLightX[0] = world.m[0][0];
@@ -597,7 +596,7 @@ static PointLight BuildPointLight(iLight *pLight) {
   pl.worldToLightZ[0] = world.m[2][0];
   pl.worldToLightZ[1] = world.m[2][1];
   pl.worldToLightZ[2] = world.m[2][2];
-  if (!pLight->IsVisible() || !pLight->IsRayTracedEnabled())
+  if (!pLight->IsVisible())
     pl.radius = 0.0f; // grid skips radius <= 0
   return pl;
 }
@@ -635,11 +634,12 @@ static SpotLight BuildSpotLight(iLight *pLight) {
   sl.radius = pSpot->GetRadius();
   sl.sourceRadius = pSpot->GetSourceRadius();
   sl.goboTextureIndex = PinnedBindlessSlot(pSpot->GetGoboImage());
+  sl.specularScale = std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
   sl.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows || pSpot->GetCastShadows()) ? 1u : 0u;
   const ml::float4x4 vpF4 =
       cMath::ToFloatTranspose4x4(pSpot->GetViewProjMatrix());
   std::memcpy(sl.viewProjection, vpF4.a, sizeof(sl.viewProjection));
-  if (!pSpot->IsVisible() || !pSpot->IsRayTracedEnabled())
+  if (!pSpot->IsVisible())
     sl.radius = 0.0f;
   return sl;
 }
@@ -665,6 +665,7 @@ static RectLight BuildRectLight(iLight *pLight) {
   al.barnDoorAngle = pArea->GetBarnDoorAngle();
   al.barnDoorLength = pArea->GetBarnDoorLength();
   al.sourceTextureIndex = PinnedBindlessSlot(pArea->GetGoboImage());
+  al.specularScale = std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
   al.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows || pArea->GetCastShadows()) ? 1u : 0u;
   // UE Rect Light basis: width = local +Y (world col 1), height = local +Z
   // (col 2), emission normal = local +X (col 0).
@@ -678,7 +679,7 @@ static RectLight BuildRectLight(iLight *pLight) {
   al.normal[0] = world.m[0][0];
   al.normal[1] = world.m[1][0];
   al.normal[2] = world.m[2][0];
-  if (!pArea->IsVisible() || !pArea->IsRayTracedEnabled())
+  if (!pArea->IsVisible())
     al.radius = 0.0f;
   return al;
 }
@@ -700,10 +701,11 @@ static DirectionalLight BuildDirectionalLight(iLight *pLight) {
 #endif
   dl.cosAngularRadius =
       std::cos(cMath::Clamp(pSun->GetAngularRadius(), 0.0f, cMath::ToRad(45.0f)));
+  dl.specularScale = std::clamp(c.a, 0.0f, 1.0f); // legacy: diffuse alpha = specular
   dl.shadowEnabled = (Interface<cGraphics>::Get()->allLightsCastShadows || pSun->GetCastShadows()) ? 1u : 0u;
   // No reach of its own: the constant stands in so radius 0 still means skip.
   dl.radius = kDirectionalLightReach;
-  if (!pSun->IsVisible() || !pSun->IsRayTracedEnabled())
+  if (!pSun->IsVisible())
     dl.radius = 0.0f;
   return dl;
 }
@@ -782,10 +784,9 @@ static uint32_t AcquireLightSlot(IndexPool &pool) {
 }
 
 IndexPool *cWorld::GpuLightPoolFor(iLight *apLight) {
-  // Slot ownership follows the SHAPE, not the backend: a slot is a stable
-  // identity that ReSTIR reuses across frames, so it must survive a backend
-  // change untouched. A light the mask excludes keeps its slot and uploads a
-  // zero radius (BuildPointLight and friends), which costs one array entry and
+  // Slot ownership follows the SHAPE: a slot is a stable identity that ReSTIR
+  // reuses across frames. A hidden light keeps its slot and uploads a zero
+  // radius (BuildPointLight and friends), which costs one array entry and
   // keeps every reservoir valid.
   switch (apLight->GetLightType()) {
   case eLightType_Point:
@@ -848,23 +849,18 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   // slot for life is what keeps the packed id (packLightId(type, slot)) stable
   // across frames for ReSTIR DI reservoir reuse.
   //
-  // Every light now holds a slot for its lifetime regardless of backend, so
-  // that identity survives a backend change -- but a Standard session has no
-  // ray-traced renderer to read these buffers, so the whole scatter is skipped
-  // there rather than uploading a frame's worth of lights nobody samples.
+  // One lighting model: both renderer tiers shade from these buffers, so they
+  // are built whichever backend is active.
   std::vector<PointLight> pointLight;
   std::vector<SpotLight> spotLight;
   std::vector<RectLight> rectLight;
   std::vector<DirectionalLight> directionalLight;
-  const bool bUploadGpuLights = mRendererBackend != eRendererBackend_Standard;
   auto scatter = [](auto &vec, uint32_t slot, auto &&built) {
     if (slot >= vec.size())
       vec.resize(slot + 1);   // value-inits holes (radius 0)
     vec[slot] = built;
   };
   for (iLight *light : mlstLights) {
-    if (!bUploadGpuLights)
-      break;
     IndexPool *pool = GpuLightPoolFor(light);
     if (!pool)
       continue; // light type not uploaded to the GPU (e.g. box lights)
@@ -894,7 +890,7 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
       break;
     }
   }
-  if (bUploadGpuLights) {
+  {
     const auto unitScale = [](const auto &) { return 1.0f; };
     StampLightChange(pointLight, mvPrevPointLight, unitScale);
     StampLightChange(spotLight, mvPrevSpotLight, unitScale);
@@ -902,12 +898,6 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
       return 1.0f / std::max(al.width * al.height, 1.0e-4f);
     });
     StampLightChange(directionalLight, mvPrevDirectionalLight, unitScale);
-  } else {
-    // Nothing samples the history on Standard; start clean on the switch back.
-    mvPrevPointLight.clear();
-    mvPrevSpotLight.clear();
-    mvPrevAreaLight.clear();
-    mvPrevDirectionalLight.clear();
   }
   SyncStorageBuffer(pointLight, mpPointLightBuffer, pointLightReserved);
   SyncStorageBuffer(spotLight, mpSpotLightBuffer, spotLightReserved);
@@ -1006,14 +996,8 @@ void cWorld::PrepareFrame(cGraphics::FrameContext *cntx) {
   // Build this world's ray-tracing TLAS from its own renderable set (whole-scene,
   // no frustum cull — meshes' model matrices are frustum-independent, so a null
   // frustum is fine for this viewport-less per-world prepare). Bound via GetTlas().
-  // Gated on the ACTIVE backend, not just the device: GetTlas() is consumed
-  // only by cHybridRenderer, so a Standard session -- including one on the
-  // RT-capable device kept for switching backends at runtime -- would otherwise
-  // build a whole-map BLAS set and TLAS that nothing reads. Switching back to
-  // ray-traced rebuilds them on the first frame after the switch, which is part
-  // of that switch's cost. Same shape as the light-scatter gate above.
-  if (mpGraphics->device.accelerationStructureEnabled &&
-      mRendererBackend != eRendererBackend_Standard)
+  // Standard requests this only for hardware triangle queries.
+  if (mpGraphics->device.accelerationStructureEnabled && NeedsTlas())
     BuildTlas(cntx, /*apFrustum=*/nullptr);
 }
 
@@ -1082,8 +1066,8 @@ void cWorld::BuildTlas(cGraphics::FrameContext *cntx, cFrustum *apFrustum) {
   ZoneScopedN("cWorld::BuildTlas");
   if (!mpGraphics->device.accelerationStructureEnabled)
     return;
-  // Nothing reads a TLAS while Standard is drawing.
-  if (mRendererBackend == eRendererBackend_Standard)
+  // Nothing reads a TLAS while Standard is drawing, unless its GI asked.
+  if (!NeedsTlas())
     return;
 
   // Keep last frame's TLAS resources alive for any in-flight frame (and across
@@ -1420,8 +1404,7 @@ iEntity3D *cWorld::CreateEntity(const tString &asName,
                                 const tString &asFile, int alID, bool abActive,
                                 const cVector3f &avScale,
                                 cResourceVarsObject *apInstanceVars,
-                                bool abSkipNonStaticEntity,
-                                unsigned alRendererMask) {
+                                bool abSkipNonStaticEntity) {
   iEntity3D *pEntity = NULL;
 
   // World owns the cEntFile via mlstEntFileCache (raw list, Destroyed in
@@ -1452,11 +1435,9 @@ iEntity3D *cWorld::CreateEntity(const tString &asName,
   iEntityLoader *pLoader = mpResources->GetEntityLoader(sEntityType);
   if (pLoader) {
     if (abSkipNonStaticEntity == false || pLoader->GetCreatesStaticEntity()) {
-      pLoader->SetInstanceRendererMask(alRendererMask);
       pEntity = pLoader->Load(asName, alID, abActive, pDoc, a_mtxTransform,
                               avScale, this, pEntFile->GetName(),
                               pEntFile->GetFullPath(), apInstanceVars);
-      pLoader->SetInstanceRendererMask(kRendererMaskAll);
       if (pEntity)
         pEntity->SetSourceFile(pEntFile->GetName());
     }
@@ -1648,32 +1629,23 @@ cLightBoxLegacy *cWorld::CreateLightBoxLegacy(const tString &asName, bool abStat
   return pLight;
 }
 
-// A light the code makes rather than the map: it is authored for BOTH backends
-// up front, so it survives a backend change like any loaded light.
+// A light the code makes rather than the map, authored from a reach.
 iLight *cWorld::CreateCodePointLight(const tString &asName, const tString &asGobo,
                                      bool abStatic, float afReach,
                                      const cColor &aLitColor, float afIntensityMul) {
   cLightPoint *pLight = CreateLightPoint(asName, asGobo, abStatic);
 
-  cLightTuningState standard;
-  standard.mDiffuseColor = aLitColor;
-  standard.mDefaultDiffuseColor = aLitColor;
-  // The retail radius is the reach and the animated value alike.
-  standard.mfReach = afReach;
-  standard.mfOnValue = afReach;
-  standard.mfIntensity = afReach;
-  standard.mbAuthored = true;
+  cLightTuningState tuning;
+  tuning.mDiffuseColor = aLitColor;
+  tuning.mDefaultDiffuseColor = aLitColor;
+  // Lights with no reach are dropped by the light grid, so the reach is
+  // authored rather than derived.
+  tuning.mfIntensity = DeriveLightIntensityForReach(afReach, aLitColor) * afIntensityMul;
+  tuning.mfOnValue = tuning.mfIntensity;
+  tuning.mfReach = afReach;
+  tuning.mbReachFollowsIntensity = false;
 
-  cLightTuningState rayTraced = standard;
-  // Ray-traced lights with no reach are dropped by the light grid, so the reach
-  // is authored rather than derived.
-  rayTraced.mfIntensity = DeriveLightIntensityForReach(afReach, aLitColor) * afIntensityMul;
-  rayTraced.mfOnValue = rayTraced.mfIntensity;
-  rayTraced.mfReach = afReach;
-  rayTraced.mbReachFollowsIntensity = false;
-
-  pLight->SetTuning(eLightModel_Legacy, standard);
-  pLight->SetTuning(eLightModel_RayTraced, rayTraced);
+  pLight->SetTuning(tuning);
   return pLight;
 }
 
@@ -1706,36 +1678,16 @@ iLight *cWorld::GetLight(const tString &asName) {
   return NULL;
 }
 
-// Every light carries both backends' tuning, so switching the backend is a
-// re-resolve, not a reload: each light re-derives its radius, bounds, spot
-// projection and billboard tint from the tuning that is now active.
+// The backend is a renderer tier, not a lighting model: lights keep the same
+// tuning on both, so switching only changes which renderer draws.
 void cWorld::SetRendererBackend(eRendererBackend aBackend) {
-  // Set unconditionally, even when the backend is unchanged: this is also the
-  // path that stamps a freshly created world, and the gather has to know which
-  // renderer is drawing before the first frame.
-  const unsigned bit = aBackend == eRendererBackend_Standard ? kRendererMaskStandard
-                                                             : kRendererMaskRayTraced;
-  rendering::SetActiveRendererMaskBit(bit);
-
   if (mRendererBackend == aBackend)
     return;
 
-  // Still on the outgoing backend here. An in-flight fade holds its destination
-  // in that backend's units -- reach in metres on Standard, intensity on
-  // ray-traced -- so it is finished now rather than reinterpreted against the
-  // incoming tuning, which is what used to make a flickering light jump its
-  // radius. The level and colour scale it lands on are shared and carry over.
-  for (iLight *light : mlstLights) {
-    if (light)
-      light->SnapFadeToDestination();
-  }
-
   mRendererBackend = aBackend;
 
-  // Nothing reads a TLAS on Standard, so hand this world's back. Switching to
-  // ray-traced rebuilds it on the first frame after the switch, which is part
-  // of that switch's cost.
-  if (mRendererBackend == eRendererBackend_Standard && mpGraphics) {
+  // Release the acceleration structure when neither renderer needs it.
+  if (!NeedsTlas() && mpGraphics) {
     mpGraphics->graphicsDefer.push(mpTlas);
     mpGraphics->graphicsDefer.push(mpTlasStorage);
     mpGraphics->graphicsDefer.push(mpTlasInstanceBuffer);
@@ -1745,30 +1697,7 @@ void cWorld::SetRendererBackend(eRendererBackend aBackend) {
     mTlasCapacity = 0;
   }
 
-  // Lights carry both tunings and re-resolve in place; objects authored for the
-  // other renderer stay loaded and simply stop drawing (rendering::IsObjectIsVisible).
-  for (iLight *light : mlstLights) {
-    if (light)
-      light->OnRendererBackendChanged();
-  }
   MarkLightBuffersDirty();
-}
-
-//-----------------------------------------------------------------------
-
-void cWorld::SetRendererMaskSkippedIDs(const std::set<int> &aSkippedIDs,
-                                       const std::map<int, int> &aRemap) {
-  msetRendererMaskSkippedIDs = aSkippedIDs;
-  mmapRendererMaskIDRemap = aRemap;
-}
-
-int cWorld::RemapRendererMaskID(int alID) const {
-  std::map<int, int>::const_iterator it = mmapRendererMaskIDRemap.find(alID);
-  return it == mmapRendererMaskIDRemap.end() ? alID : it->second;
-}
-
-bool cWorld::IsRendererMaskSkippedID(int alID) const {
-  return msetRendererMaskSkippedIDs.count(alID) != 0;
 }
 
 //-----------------------------------------------------------------------
@@ -1780,9 +1709,7 @@ iLight *cWorld::GetLightFromUniqueID(int alID) {
       return *LightIt;
     }
   }
-  // A save from the other renderer backend can name an object skipped here.
-  const int lRemappedID = RemapRendererMaskID(alID);
-  return lRemappedID != alID ? GetLightFromUniqueID(lRemappedID) : NULL;
+  return NULL;
 }
 
 //-----------------------------------------------------------------------
@@ -1977,9 +1904,7 @@ cParticleSystem *cWorld::GetParticleSystemFromUniqueID(int alID) {
     if ((*PSIt)->GetUniqueID() == alID)
       return *PSIt;
   }
-  // A save from the other renderer backend can name an object skipped here.
-  const int lRemappedID = RemapRendererMaskID(alID);
-  return lRemappedID != alID ? GetParticleSystemFromUniqueID(lRemappedID) : NULL;
+  return NULL;
 }
 
 //-----------------------------------------------------------------------
@@ -2203,9 +2128,7 @@ cSoundEntity *cWorld::GetSoundEntityFromUniqueID(int alID) {
     if ((*it)->GetUniqueID() == alID)
       return *it;
   }
-  // A save from the other renderer backend can name an object skipped here.
-  const int lRemappedID = RemapRendererMaskID(alID);
-  return lRemappedID != alID ? GetSoundEntityFromUniqueID(lRemappedID) : NULL;
+  return NULL;
 }
 
 bool cWorld::SoundEntityExists(cSoundEntity *apEntity, int alCreationID) {

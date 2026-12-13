@@ -92,9 +92,10 @@ project(name)
     filter "system:windows"
         files (glob { IMPL .. "PlatformWin32.cpp", IMPL .. "MutexWin32.cpp", IMPL .. "ThreadWin32.cpp" })
     filter "system:macosx"
-        -- macOS is not currently built/verified in this setup; PlatformMacOSX.mm
-        -- (Cocoa + FSEvents file watcher) pairs with the SDL thread/mutex/timer impls.
-        files (glob { IMPL .. "PlatformMacOSX.mm", IMPL .. "PlatformSDL.cpp" })
+        -- macOS (arm64, Metal-only): PlatformUnix.cpp (POSIX file/dir code, with
+        -- __APPLE__ branches) + PlatformMacOSX.mm (Cocoa dialogs/shell, data dir,
+        -- FSEvents file watcher), paired with the SDL thread/mutex/timer impls.
+        files (glob { IMPL .. "PlatformUnix.cpp", IMPL .. "PlatformMacOSX.mm", IMPL .. "PlatformSDL.cpp" })
         links { "CoreServices.framework" }   -- FSEvents (cFileWatcherFSEvents)
     filter {}
 
@@ -131,6 +132,7 @@ project(name)
     end
     deps_public_includes()   -- ogg/vorbis/IL/Newton/OALWrapper public headers
     vulkan_includes()
+    metal_c_use()    -- Metal/Foundation C bindings (macOS only)
     link_sdl2()      -- SDL2 headers + link + dependson
     link_openal()    -- openal-soft headers + link + dependson
     nrd_use()        -- NRD denoiser headers only (runtime-loaded, never linked)
@@ -142,10 +144,12 @@ project(name)
 
     -- Keep HPL2 aware of its dependency set; final executables still call
     -- link_engine() because static-library links are not relied on transitively.
+    -- macOS is Metal-only: metal-c takes the Vulkan loader's (volk) slot.
+    local gpu_loader = (os.target() == "macosx") and "metal-c" or "volk"
     links {
         "OALWrapper", opts.angelscript or "AngelScript", "Newton", "tinyxml2", "fmt",
         "vorbisfile", "vorbis", "ogg", "freealut",
-        "zlib", "volk", "IL", "png", "jpeg",
+        "zlib", gpu_loader, "IL", "png", "jpeg",
     }
 
     filter "system:linux"
@@ -153,6 +157,8 @@ project(name)
     filter "toolset:gcc or clang"
         exceptionhandling "Off"             -- mirrors -fno-exceptions
         linkgroups "On"                     -- resolve circular static-lib deps
+    filter "system:macosx"
+        linkgroups "Off"                    -- Apple ld: no --start-group
     filter "system:windows"
         -- _NEWTON_USE_LIB matches the define in premake/deps/newton.lua so
         -- Newton.h drops its __declspec(dllimport) decoration on consumer

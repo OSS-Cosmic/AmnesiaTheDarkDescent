@@ -160,7 +160,6 @@ void iEditorWorld::Reset()
 	SetSkyboxColor(cColor(1));
 	SetSkyboxActive(false);
 
-	mbShowOtherRendererObjects = false;
 	SetShowFog(true);
 	SetFogActive(false);
 	SetFogCulling(true);
@@ -779,10 +778,7 @@ bool iEditorWorld::ImportObjects(tinyxml2::XMLElement* apRootElem, tIntList& als
 			int lNewID = GetFreeID();
 			int lID = GetAttributeInt(pXmlEntity, "ID", lNewID);
 			tString sName = GetAttributeString(pXmlEntity, "Name", "");
-			const hpl::cLightElementInfo lightInfo = hpl::GetLightElementInfo(sVal.c_str());
-			const int lRendererMask = GetAttributeInt(pXmlEntity, "RendererMask",
-				static_cast<int>(lightInfo.mbValid ? hpl::GetDefaultLightRendererMask(lightInfo) : hpl::kRendererMaskAll));
-			if(IsNameAvailable(sName, lRendererMask)==false)
+			if(IsNameAvailable(sName)==false)
 				SetAttributeString(pXmlEntity, "Name", GenerateName(sName));
 
 			mapIDRedirectors.insert(std::pair<int, int>(lID, lNewID));
@@ -851,18 +847,7 @@ void iEditorWorld::DecModifications()
 
 //----------------------------------------------------------------------------
 
-void iEditorWorld::SetShowOtherRendererObjects(bool abX)
-{
-	if(mbShowOtherRendererObjects==abX) return;
-
-	mbShowOtherRendererObjects = abX;
-	SetVisibilityUpdated();
-	UpdateVisibility();
-}
-
-//----------------------------------------------------------------------------
-
-bool iEditorWorld::IsNameAvailable(const tString& asName, int alRendererMask)
+bool iEditorWorld::IsNameAvailable(const tString& asName)
 {
 	if(asName=="")
 		return false;
@@ -874,8 +859,7 @@ bool iEditorWorld::IsNameAvailable(const tString& asName, int alRendererMask)
 	{
 		iEntityWrapper* pEnt = it->second;
 		if(pEnt==NULL)continue;
-		if(asName == pEnt->GetName() &&
-			(static_cast<unsigned>(pEnt->GetRendererMask()) & static_cast<unsigned>(alRendererMask)) != 0)
+		if(asName == pEnt->GetName())
 		{
 			bAvailable = false;
 			break;

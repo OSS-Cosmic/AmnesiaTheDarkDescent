@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 #include "Constants.h"
 import PerFrame.resource;
 import SceneTypes;
@@ -6,6 +7,9 @@ import StandardLighting;
 import Fog;
 import bindless;
 import BlendModes;
+import ILight;
+import Brdf;
+import RC.RcSample;
 import Utils.Color.ColorHelpers;
 
 // Set 2 is owned by StandardTranslucentPass. The copy is made immediately
@@ -13,9 +17,8 @@ import Utils.Color.ColorHelpers;
 [vk::binding(0,2)] Texture2D<float4> sceneColorInput;
 [vk::binding(4,2)] Texture2D<float> sceneDepthInput;
 [vk::binding(5,2)] SamplerState sceneColorSampler;
-[vk::binding(1,2)] StructuredBuffer<StandardPointLight> standardPointLights;
-[vk::binding(2,2)] StructuredBuffer<StandardSpotLight> standardSpotLights;
-[vk::binding(3,2)] ConstantBuffer<StandardLightCounts> standardLightCounts;
+// Lights are the world's light buffers (kWorldSet), the same ones the
+// ray-traced translucent pass reads.
 
 struct I { float3 p:POSITION; float3 n:NORMAL; float4 t:TANGENT; float4 c:COLOR; float2 uv:TEXCOORD0; };
 struct V { float3 viewPos:VIEWPOS; float2 uv:TEXCRD; float3 n:NORMAL; float3 t:TANGENT; float3 b:BITANGENT; float4 c:COLOR; nointerpolation uint objectId:OBJECTID; float4 posH:SV_POSITION; };
@@ -23,7 +26,14 @@ struct V { float3 viewPos:VIEWPOS; float2 uv:TEXCRD; float3 n:NORMAL; float3 t:T
 // reflectionOnly selects the legacy UseIlluminationTrans additive pass.
 // clipPlane is the half-space the planar water reflection keeps. A zero normal
 // disables it, which is what the main viewport passes.
+#if defined(METAL)
+// Metal lays out push constants with natural rules (float4 16-aligned), which
+// would move clipPlane from the C++ offset 20 to 32; a float[4] keeps it at 20.
+struct Push { uint blendMode; float sceneAlpha; uint refractive; float lightLevel; uint reflectionOnly; float clipPlaneData[4];
+    property float4 clipPlane { get { return float4(clipPlaneData[0], clipPlaneData[1], clipPlaneData[2], clipPlaneData[3]); } } };
+#else
 struct Push { uint blendMode; float sceneAlpha; uint refractive; float lightLevel; uint reflectionOnly; float4 clipPlane; };
+#endif
 [vk::push_constant] Push gPushConstants HPL_PUSH_CONSTANT_REGISTER;
 
 float3 safeN(float3 x, float3 fallback)
@@ -35,7 +45,7 @@ float3 safeN(float3 x, float3 fallback)
 [shader("vertex")]
 V vsMain(I x, uint drawInst:SV_InstanceID, uint baseInst:SV_StartInstanceLocation)
 {
-    uint id=drawInst+baseInst; UniformObject o=gSceneObjects[id];
+    uint id=drawInst+baseInst; UniformObject o=BINDLESS_SCENE_OBJECTS(id);
     float3 pW=mul(o.modelMat,float4(x.p,1)).xyz;
     float3x3 modelLinear=(float3x3)o.modelMat;
     float3x3 normalW=transpose((float3x3)o.invModelMat);
@@ -64,14 +74,49 @@ float3 materialNormalW(V v,TranslucentMaterial m)
     return n;
 }
 
-float3 transLighting(float3 p,float3 n,float3 cameraToSurfaceW,TranslucentMaterial m,float3 dx,float3 dy)
+// LitDiffuse applies to alpha-blended translucents only, as in the ray-traced
+// translucent pass.
+bool standardTranslucentLitDiffuse(TranslucentMaterial m)
 {
-    if ((m.materialConfig&kMaterialFlagLitDiffuse)==0u)return float3(1);
-    StandardLightSurface s; s.color=float3(1);s.normal=n;s.position=p;s.uv=float2(0);
-    s.specular=float2(0);s.specularScale=0; float3 r=float3(0);
-    for(uint i=0u;i<standardLightCounts.pointCount;i++)r+=standardPointLight(s,cameraToSurfaceW,standardPointLights[i]);
-    for(uint i=0u;i<standardLightCounts.spotCount;i++)r+=standardSpotLight(s,cameraToSurfaceW,standardSpotLights[i],1,dx,dy);
-    return standardLightingToScene(r*max(m.litDiffuseScale,0.0f));
+    return (m.materialConfig&kMaterialFlagLitDiffuse)!=0u&&
+        (gPushConstants.blendMode==kBlendModeAlpha||gPushConstants.blendMode==kBlendModePremulAlpha);
+}
+
+// Irradiance (albedo-demodulated, scene scale) from every world light,
+// unshadowed: the ray-traced pass's translucentDiffuseLighting without the
+// shadow ray.
+float3 transLighting(float3 p,float3 n,float footprint)
+{
+    float3 V=safeN(gPerFrame.posW-p,n);
+    float3 irradiance=float3(0);
+    LightSample ls;
+    for(uint i=0u;i<gPerFrame.pointLightCount;i++)
+    {
+        PointLight l=gPointLights[i];
+        if(l.radius>0.0f&&l.sample(p,footprint,ls))
+            irradiance+=ls.Li*max(dot(n,ls.dir),0.0f)*evalDiffuseDemodulated(n,V,ls.dir,kDefaultDiffuseRoughness);
+    }
+    for(uint i=0u;i<gPerFrame.spotLightCount;i++)
+    {
+        SpotLight l=gSpotLights[i];
+        if(l.radius>0.0f&&l.sample(p,footprint,ls))
+            irradiance+=ls.Li*max(dot(n,ls.dir),0.0f)*evalDiffuseDemodulated(n,V,ls.dir,kDefaultDiffuseRoughness);
+    }
+    for(uint i=0u;i<gPerFrame.areaLightCount;i++)
+    {
+        RectLight l=gAreaLights[i];
+        if(l.radius>0.0f&&l.sample(p,footprint,ls))
+            irradiance+=ls.Li*max(dot(n,ls.dir),0.0f)*evalDiffuseDemodulated(n,V,ls.dir,kDefaultDiffuseRoughness);
+    }
+    for(uint i=0u;i<gPerFrame.directionalLightCount;i++)
+    {
+        DirectionalLight l=gDirectionalLights[i];
+        if(l.radius>0.0f&&l.sample(p,footprint,ls))
+            irradiance+=ls.Li*max(dot(n,ls.dir),0.0f)*evalDiffuseDemodulated(n,V,ls.dir,kDefaultDiffuseRoughness);
+    }
+    // Indirect: shared world-space irradiance, in the same demodulated units.
+    irradiance+=rcIndirect(p,n);
+    return irradiance;
 }
 
 float fresnel(float e,float bias,float power)
@@ -115,7 +160,7 @@ bool standardTranslucentEnvironment(V v,TranslucentMaterial m,uint cfg,float3 n,
     float3 nV=safeN(mul((float3x3)gPerFrame.viewMat,n),float3(0,0,1));float3 eye=safeN(v.viewPos,nV);
     fresnelTerm=fresnel(saturate(dot(-eye,nV)),m.frenselBias,m.frenselPow);
     float3 dirW=mul((float3x3)gPerFrame.invViewRotationMat,reflect(eye,nV));
-    float4 sampled=gTexturesCube[NonUniformResourceIndex(m.cubeMapTextureIndex)].Sample(gMaterialSampler,dirW);
+    float4 sampled=BINDLESS_TEXCUBE(NonUniformResourceIndex(m.cubeMapTextureIndex)).Sample(BINDLESS_MATERIAL_SAMPLER,dirW);
     env=sRGBToLinear(sampled.rgb);
     if((cfg&kMaterialFlagEnableCubeMapAlpha)!=0u&&m.tex[7]!=kInvalidTextureIndex)env*=sampleBindless2D(m.tex[7],v.uv).a;
     if(m.rimLightMul>0.0f)rimTerm=pow(max(1.0f-abs(dot(nV,float3(0,0,-1))),1.0e-6f),m.rimLightPow)*m.rimLightMul;
@@ -135,7 +180,7 @@ float3 standardTranslucentReflection(float3 env,float fresnelTerm,float rimTerm,
 [shader("pixel")]
 float4 psMain(V v):SV_TARGET0
 {
-    UniformObject o=gSceneObjects[v.objectId];TranslucentMaterial m=loadTranslucentMaterial(o.materialID);
+    UniformObject o=BINDLESS_SCENE_OBJECTS(v.objectId);TranslucentMaterial m=loadTranslucentMaterial(o.materialID);
     if(o.dissolveAmount<=0.0f)discard;
     float3 worldPos=mul(gPerFrame.invViewMat,float4(v.viewPos,1)).xyz;
     if(any(gPushConstants.clipPlane.xyz!=0.0f)&&dot(gPushConstants.clipPlane.xyz,worldPos)+gPushConstants.clipPlane.w<0.0f)discard;
@@ -148,7 +193,7 @@ float4 psMain(V v):SV_TARGET0
     bool dissolve=o.dissolveAmount<1.0f||(cfg&(kMaterialFlagEnableDissolveAlpha|kMaterialFlagUseDissolveFilter))!=0u;
     if(dissolve)
     {
-        float d=gDissolveMap.SampleLevel(gMaterialSampler,v.uv,0).r;
+        float d=BINDLESS_DISSOLVE_MAP.SampleLevel(BINDLESS_MATERIAL_SAMPLER,v.uv,0).r;
         if((cfg&kMaterialFlagEnableDissolveAlpha)!=0u)
         {
             d=d*0.25f+0.75f;
@@ -162,20 +207,19 @@ float4 psMain(V v):SV_TARGET0
     if(source.a<=0.0f||!isfinite(source.a))discard;
     float3 p=worldPos;
     float3 n=materialNormalW(v,m);
-    float3 cameraToSurfaceW=gPerFrame.posW-p;
-    float3 dx=ddx(p),dy=ddy(p);
+    // Derivatives precede the divergent light loops.
+    float footprint=max(length(ddx(p)),length(ddy(p)));
+    if(!isfinite(footprint))footprint=0.0f;
+    const bool litDiffuse=standardTranslucentLitDiffuse(m);
     // Legacy folds fog into opacity before blend preparation: the destination
     // is already fogged, so a fogged surface fades instead of being painted
     // with fog colour.
     FogResult fog=computeFog(p,gPerFrame.posW);
     float opacity=gPushConstants.sceneAlpha*fog.visibility;
-    source.rgb*=transLighting(p,n,cameraToSurfaceW,m,dx,dy);
-    // Lit radiance is already exposure-scaled; encodeStandardBlendSource divides once.
-    if((cfg&kMaterialFlagLitDiffuse)!=0u&&gPushConstants.blendMode!=kBlendModeMul&&gPushConstants.blendMode!=kBlendModeMulX2)
-        source.rgb*=kSceneExposure;
+    if(litDiffuse)
+        source.rgb*=transLighting(p,n,footprint)*max(m.litDiffuseScale,0.0f);
     float ll=1.0f;
-    if ((cfg&kMaterialFlagAffectedByLightLevel)!=0u&&
-        (cfg&kMaterialFlagLitDiffuse)==0u)
+    if ((cfg&kMaterialFlagAffectedByLightLevel)!=0u&&!litDiffuse)
         ll=saturate(gPushConstants.lightLevel); // legacy per-object CPU level (StandardTranslucentPass)
     float3 env;float envFresnel;float envRim;
     const bool hasEnvironment=standardTranslucentEnvironment(v,m,cfg,n,env,envFresnel,envRim);
@@ -188,8 +232,12 @@ float4 psMain(V v):SV_TARGET0
         if(!all(isfinite(reflection)))discard;
         return float4(reflection,1.0f);
     }
-    float4 out=encodeBlendOutputLinear(gPushConstants.blendMode,encodeStandardBlendSource(gPushConstants.blendMode,
-        applyBlendModulation(gPushConstants.blendMode,source,opacity,ll)));
+    // Unlit authored colour is display-referred and encoded like the retail
+    // blend; lit radiance is already on the scene scale (as in the ray-traced
+    // translucent pass).
+    float4 modulated=applyBlendModulation(gPushConstants.blendMode,source,opacity,ll);
+    if(!litDiffuse)modulated=encodeStandardBlendSource(gPushConstants.blendMode,modulated);
+    float4 out=encodeBlendOutputLinear(gPushConstants.blendMode,modulated);
     if(out.a<=0.0f||!isfinite(out.a))discard;
     if(!all(isfinite(out.rgb)))discard;
     if(gPushConstants.refractive!=0u)

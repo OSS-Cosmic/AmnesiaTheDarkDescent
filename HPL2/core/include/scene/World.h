@@ -34,6 +34,7 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <set>
 #include <vector>
 
@@ -206,8 +207,7 @@ namespace hpl {
 								const tString& asFile, int alID = -1, bool abActive=true,
 								const cVector3f &avScale=cVector3f(1),
 								cResourceVarsObject *apInstanceVars=NULL,
-								bool abSkipNonStaticEntity=false,
-								unsigned alRendererMask=kRendererMaskAll);
+								bool abSkipNonStaticEntity=false);
 								
 		/**
 		 * Call this when all things have been added to set up things like physics world size.
@@ -388,24 +388,16 @@ namespace hpl {
 		void DestroyLight(iLight* apLight);
 		iLight* GetLight(const tString& asName);
 		iLight* GetLightFromUniqueID(int alID);
-		// Renderer backend this world is loaded for; loaders skip objects whose
-		// RendererMask excludes it.
-		// Lights carry both backends' tuning and resolve one per query, so this
-		// re-derives every light in place rather than needing a world reload.
+		// Renderer backend drawing this world. Stamped by cScene::CreateWorld and
+		// re-stamped on a runtime backend switch (cScene::SetRendererBackend).
 		void SetRendererBackend(eRendererBackend aBackend);
 		eRendererBackend GetRendererBackend() const { return mRendererBackend; }
-		unsigned GetRendererMaskBit() const
-		{
-			return mRendererBackend == eRendererBackend_Standard ? kRendererMaskStandard : kRendererMaskRayTraced;
-		}
-
-		// Objects the map tags for the other renderer are skipped at load, but a save
-		// made on that backend still refers to them by ID. The loader records the
-		// skipped IDs and, where a same-named object stands in for one here, its ID;
-		// the *FromUniqueID lookups follow that remap.
-		void SetRendererMaskSkippedIDs(const std::set<int>& aSkippedIDs, const std::map<int,int>& aRemap);
-		int RemapRendererMaskID(int alID) const;
-		bool IsRendererMaskSkippedID(int alID) const;
+		// The raster tier's GI asks for the TLAS so its probes can trace with
+		// ray queries. Read by the next PrepareFrame (the renderer draws after
+		// it), so the first frame after a request still has no TLAS.
+		void SetRasterTlasRequested(bool abRequested) { mbRasterTlasRequested = abRequested; }
+		// Something will read GetTlas(): the ray-traced renderer, or a request.
+		bool NeedsTlas() const { return mRendererBackend != eRendererBackend_Standard || mbRasterTlasRequested; }
 
 		tLightList * GetLightList(){ return &mlstLights;}
 
@@ -557,8 +549,7 @@ namespace hpl {
 
 		tLightList mlstLights;
 		eRendererBackend mRendererBackend = eRendererBackend_RayTraced;
-		std::set<int> msetRendererMaskSkippedIDs;
-		std::map<int,int> mmapRendererMaskIDRemap;
+		bool mbRasterTlasRequested = false;
 		tMeshEntityList mlstDynamicMeshEntities;
 		tMeshEntityList mlstStaticMeshEntities;
 		std::vector<cDecal*> mvDecals;

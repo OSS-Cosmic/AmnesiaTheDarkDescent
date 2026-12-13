@@ -17,18 +17,14 @@
     <Modify Category="Entities" ID="9685" Name="spraylock_fire_3">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="9688" Name="spraylock_fire_4">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="9688" Name="spraylock_fire_4" />
     <Modify Category="Entities" ID="9690" Name="rope_beam01_5">
         <SetVar Name="UpdateAnimationWhenCulled" Value="false" />
     </Modify>
     <Modify Category="Entities" ID="9697" Name="spraylock_spark_light">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="9703" Name="spraylock_center_pointlight">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="9703" Name="spraylock_center_pointlight" />
     <Modify Category="Entities" ID="9715" Name="spraylock_engines">
         <SetVar Name="UpdateAnimationWhenCulled" Value="false" />
     </Modify>
@@ -103,10 +99,6 @@
     <Modify Category="Entities" ID="9741" Name="spraylock_bonfire_1">
         <SetVar Name="UpdateAnimationWhenCulled" Value="false" />
     </Modify>
-    <Modify Category="Entities" ID="9742" Name="spraylock_fire_1">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="9743" Name="spraylock_fire_2">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="9742" Name="spraylock_fire_1" />
+    <Remove Category="Entities" ID="9743" Name="spraylock_fire_2" />
 </MapDelta>

@@ -1,3 +1,4 @@
+#include "BindlessAccess.h"
 // Interpolated fallback. It emits the same material inputs as reconstruction
 // (albedo, world position, view normal, UV/material/object IDs) without using
 // barycentrics or any ray-tracing module.
@@ -13,7 +14,7 @@ V vsMain(uint vertexID : SV_VertexID, uint drawInst : SV_InstanceID,
          uint baseInst : SV_StartInstanceLocation)
 {
     uint id = drawInst + baseInst;
-    UniformObject obj = gSceneObjects[id];
+    UniformObject obj = BINDLESS_SCENE_OBJECTS(id);
     StandardRasterVertex vertex = fetchStandardRasterVertex(obj, vertexID);
     float4 worldPosition = mul(obj.modelMat, float4(vertex.position, 1.0f));
     V v;
@@ -52,13 +53,14 @@ O psMain(V v)
     vertexData.normalW = v.normalV;
     vertexData.texC = uv;
     if (materialAlphaTest(vertexData, v.materialID,
-                          gSceneObjects[v.objectID].dissolveAmount))
+                          BINDLESS_SCENE_OBJECTS(v.objectID).dissolveAmount))
         discard;
 
     O o;
     o.albedo = float4(sampleBindless2D(material.tex[0], uv).rgb, 1.0f);
     o.position = float4(v.posW, 1.0f);
-    o.normal = float4(standardSafeNormalize(v.geometricNormalV, float3(0, 0, 1)), 1.0f);
+    // .w: UV footprint for the light resolve's texture reads (as reconstruct).
+    o.normal = float4(standardSafeNormalize(v.geometricNormalV, float3(0, 0, 1)), length(ddx(v.uv)));
     float3 normalizedBasis = standardSafeNormalize(v.normalV, float3(0, 0, 1));
     float3 shadingNormal = normalizedBasis;
     if ((material.materialConfig & kMaterialFlagEnableNormal) != 0u &&
@@ -71,7 +73,7 @@ O psMain(V v)
     }
     o.albedo.rgb = standardSolidCubeReflection(material, o.albedo.rgb, v.posW,
                                                shadingNormal, uv);
-    o.shadingNormal = float4(shadingNormal, 1.0f);
+    o.shadingNormal = float4(shadingNormal, length(ddy(v.uv)));
     o.albedo.rgb = standardCubeMapFold(material, o.albedo.rgb,
                                        mul(gPerFrame.viewMat, float4(v.posW, 1.0f)).xyz,
                                        shadingNormal, v.uv);

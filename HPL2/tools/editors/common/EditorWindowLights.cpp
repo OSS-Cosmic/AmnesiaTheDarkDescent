@@ -51,7 +51,9 @@ bool cEditorWindowLights::WindowSpecificInputCallback(iEditorInput* apInput)
 	if(apInput==mpInpLightType)
 	{
 		cEditorEditModeLights* pEditMode = (cEditorEditModeLights*)mpEditMode;
-		pEditMode->SetSubType(mpInpLightType->GetValue());
+		const int lEntry = mpInpLightType->GetValue();
+		if(lEntry >= 0 && lEntry < (int)mvLightTypeIndices.size())
+			pEditMode->SetSubType(mvLightTypeIndices[lEntry]);
 	}
 	else if(apInput==mpInpShowLights)
 		mpEditor->SetVisibilityTypeState(eEditorVisibilityType_Lights, mpInpShowLights->GetValue());
@@ -73,13 +75,18 @@ void cEditorWindowLights::OnInitLayout()
 
 	cEditorEditModeLights* pEditMode = (cEditorEditModeLights*)mpEditMode;
 	mpInpLightType = CreateInputEnum(cVector3f(10,10,0.1f), _W("Light Type"), "", tWStringList(), mpSelectionGroup);
+	mvLightTypeIndices.clear();
 	for(int i=0;i<pEditMode->GetTypeNum();++i)
 	{
 		iEntityWrapperTypeLight* pType = (iEntityWrapperTypeLight*)pEditMode->GetType(i);
+		if(pType->IsStandardOnly()) continue;
+		mvLightTypeIndices.push_back(i);
 		mpInpLightType->AddValue(cString::To16Char(pType->GetXmlElementName()));
 	}
 
 	mpInpLightType->SetValue(0);
+	if(mvLightTypeIndices.empty()==false)
+		pEditMode->SetSubType(mvLightTypeIndices[0]);
 
 	// One object per light now, so there is one set of handles to hide.
 	cVector3f vPos(10, 65, 0.1f);

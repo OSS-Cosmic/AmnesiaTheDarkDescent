@@ -614,29 +614,6 @@ def _apply_var_ops(target, op):
                 block.remove(var)
 
 
-# The area light is the one shape with no Standard class. Every other light is a
-# single element carrying both backends' values, so it defaults to both.
-RAYTRACED_LIGHT_TAGS = ("AreaLight",)
-
-
-def renderer_mask(obj):
-    """Renderers an object loads for (1 Standard, 2 RayTraced), as XmlDelta.cpp
-    reads it: RendererMask, else 2 for the ray-traced-only area light, else both."""
-    if obj.get("RendererMask") is not None:
-        try:
-            return int(obj.get("RendererMask")) & 3
-        except ValueError:
-            return 0
-    return 2 if obj.tag in RAYTRACED_LIGHT_TAGS else 3
-
-
-def fits_base_name_count(same, obj, base_count, extra):
-    allowed = max(base_count, 1)
-    mask = renderer_mask(obj)
-    return all(extra + sum(1 for other in same if renderer_mask(other) & bit) <= allowed
-               for bit in (1, 2) if mask & bit)
-
-
 def apply_delta(document, delta_root, next_add_id):
     """Applies one delta to a parsed Document, in place.
     Returns (stats, next_add_id)."""
@@ -652,8 +629,6 @@ def apply_delta(document, delta_root, next_add_id):
 
     objects_cache = {}
     names_in_use = document.objects_by_name()
-    base_name_counts = {name: len(objs) for name, objs in names_in_use.items()}
-    added_objects = []
 
     for op in delta_root:
         tag = op.tag
@@ -740,13 +715,10 @@ def apply_delta(document, delta_root, next_add_id):
                     stats.skipped += 1
                     continue
 
-                # A name may be reused only by an object with an explicit
-                # RendererMask that leaves no renderer with the name more often
-                # than the base file had it (one half of a backend split).
+                # A name still in use cannot be reused; <Remove> the old object first.
                 name = new.get("Name", "")
                 same = names_in_use.get(name.lower(), []) if name else []
-                if same and not (new.get("RendererMask") is not None and renderer_mask(new)
-                                 and fits_base_name_count(same, new, base_name_counts.get(name.lower(), 0), 1)):
+                if same:
                     warn("added object name '%s' is already used in the base file. Skipping." % name)
                     stats.skipped += 1
                     continue
@@ -764,7 +736,6 @@ def apply_delta(document, delta_root, next_add_id):
                     objects_cache[category][int(added.get("ID"))] = added
                 if name:
                     names_in_use.setdefault(name.lower(), []).append(added)
-                added_objects.append((parent, added))
                 stats.added += 1
 
         else:
@@ -772,17 +743,6 @@ def apply_delta(document, delta_root, next_add_id):
             stats.skipped += 1
 
     # A later <Modify> can widen a mask after the <Add> was accepted.
-    for parent, added in added_objects:
-        name = added.get("Name", "").lower()
-        same = names_in_use.get(name, [])
-        if name and added in same and not fits_base_name_count(same, added, base_name_counts.get(name, 0), 0):
-            warn("added object '%s' shares its name with an object loaded for the same renderer. Dropping it."
-                 % added.get("Name"))
-            parent.remove(added)
-            same.remove(added)
-            stats.added -= 1
-            stats.skipped += 1
-
     return stats, next_add_id
 
 

@@ -38,9 +38,6 @@ namespace hpl {
 	cLightDirectional::cLightDirectional(tString asName, cResources *apResources) : iLight(asName,apResources)
 	{
 		mLightType = eLightType_Directional;
-		mActiveModel = eLightModel_RayTraced;
-		// There is no legacy directional light, so this shape has no Standard tuning.
-		mState.Tuning(eLightModel_Legacy).mbPresent = false;
 
 		mfAngularRadius = kDefaultSunAngularRadius;
 

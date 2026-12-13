@@ -18,6 +18,8 @@
  */
 
 #include "LuxMainMenu_Options.h"
+
+#include <algorithm>
 #include "LuxEffectHandler.h"
 #include "LuxGlobalDataHandler.h"
 
@@ -800,50 +802,29 @@ void cLuxMainMenu_Options::AddAdvancedGfxOptions(cWidgetDummy* apDummy)
 	vPos.y += pGroup->GetSize().y + 10;
 
     /////////////////////////////
-	// Shadows Group
-	pGroup = mpGuiSet->CreateWidgetGroup(vPos, vGroupSize, kTranslate("OptionsMenu", "Shadows"), pMainFrame);
+	// Lighting Group
+	pGroup = mpGuiSet->CreateWidgetGroup(vPos, vGroupSize, TranslateOrDefault("OptionsMenu", "Lighting", _W("Lighting")), pMainFrame);
 	{
 		float fBorderSize = 15;
 		cVector3f vPosInGroup = cVector3f(fBorderSize, fBorderSize, 0.1f);
 
 		/////////////////////////////
-		// Shadows Active
-		mpChBShadows = mpGuiSet->CreateWidgetCheckBox(vPosInGroup, 0, kTranslate("OptionsMenu", "Shadows"), pGroup);
-		SetUpInput(NULL, mpChBShadows, false, kTranslate("OptionsMenu","ShadowsTip"));
-
-		//vPosInGroup.x += mpChBShadows->GetSize().x + 15;
-		vPosInGroup.x += fItemSep;
-
-		/////////////////////////////
-		// Shadow Quality
-		pLabel = mpGuiSet->CreateWidgetLabel(vPosInGroup, -1, kTranslate("OptionsMenu", "ShadowQuality"), pGroup);
-		mpCBShadowQuality = mpGuiSet->CreateWidgetComboBox(cVector3f(0,pLabel->GetSize().y+5,0), cVector2f(100,25), _W(""), pLabel);
-		SetUpInput(pLabel, mpCBShadowQuality, true, kTranslate("OptionsMenu","ShadowQualityTip"));
-
-		//vPosInGroup.x += mpCBShadowQuality->GetSize().x + 15;
-		vPosInGroup.x += fItemSep;
-
-		/////////////////////////////
-		// Shadow Resolution
-		pLabel = mpGuiSet->CreateWidgetLabel(vPosInGroup, -1, kTranslate("OptionsMenu", "ShadowRes"), pGroup);
-		mpCBShadowRes = mpGuiSet->CreateWidgetComboBox(cVector3f(0,pLabel->GetSize().y+5,0), cVector2f(100,25), _W(""), pLabel);
-		SetUpInput(pLabel, mpCBShadowRes, true, kTranslate("OptionsMenu","ShadowResTip"));
-
+		// Indirect lighting (replaces the shadow-map quality/resolution combos,
+		// which nothing reads now that shadows are traced). Applied live.
+		pLabel = mpGuiSet->CreateWidgetLabel(vPosInGroup, -1, TranslateOrDefault("OptionsMenu", "IndirectLighting", _W("Indirect lighting")), pGroup);
+		mpCBIndirectLighting = mpGuiSet->CreateWidgetComboBox(cVector3f(0,pLabel->GetSize().y+5,0), cVector2f(100,25), _W(""), pLabel);
+		SetUpInput(pLabel, mpCBIndirectLighting, false,
+			TranslateOrDefault("OptionsMenu","IndirectLightingTip",
+				_W("Bounce light from the radiance cascades. Higher is smoother and costs more GPU time.")));
 
 		// Set up values
-		tWStringVec vOptionStrings;
-		vOptionStrings.push_back(kTranslate("OptionsMenu","Low"));
-		vOptionStrings.push_back(kTranslate("OptionsMenu","Medium"));
-		vOptionStrings.push_back(kTranslate("OptionsMenu","High"));
+		mpCBIndirectLighting->ClearItems();
+		mpCBIndirectLighting->AddItem(kTranslate("Launcher","Off"));
+		mpCBIndirectLighting->AddItem(kTranslate("OptionsMenu","Low"));
+		mpCBIndirectLighting->AddItem(kTranslate("OptionsMenu","Medium"));
+		mpCBIndirectLighting->AddItem(kTranslate("OptionsMenu","High"));
 
-		mpCBShadowQuality->ClearItems();
-		mpCBShadowRes->ClearItems();
 		mpCBParallaxQuality->ClearItems();
-		for(int i=0;i<(int)vOptionStrings.size();++i)
-		{
-			mpCBShadowQuality->AddItem(vOptionStrings[i]);
-			mpCBShadowRes->AddItem(vOptionStrings[i]);
-		}
 
 		mpCBParallaxQuality->AddItem(kTranslate("Launcher","Off"));
 		mpCBParallaxQuality->AddItem(kTranslate("Launcher","On"));//Skipping medium since high and medium is really the same!
@@ -1023,7 +1004,7 @@ void cLuxMainMenu_Options::AddAdvancedGfxOptions(cWidgetDummy* apDummy)
 	// Setup gamepad navigation
 	mpCBTextureFilter; mpCBAnisotropy; mpCBParallaxQuality;
 
-	mpChBShadows; mpCBShadowQuality; mpCBShadowRes;
+	mpCBIndirectLighting;
 
 	mpChBBloom; mpChBSepia; mpChBInsanity;
 	mpChBImageTrail; mpChBRadialBlur;
@@ -1038,31 +1019,20 @@ void cLuxMainMenu_Options::AddAdvancedGfxOptions(cWidgetDummy* apDummy)
 		mpCBAnisotropy->SetFocusNavigation(eUIArrow_Left, mpCBTextureFilter);
 		mpCBParallaxQuality->SetFocusNavigation(eUIArrow_Left, mpCBAnisotropy);
 
-		mpCBTextureFilter->SetFocusNavigation(eUIArrow_Down, mpChBShadows);
-		mpCBAnisotropy->SetFocusNavigation(eUIArrow_Down, mpCBShadowQuality);
-		mpCBParallaxQuality->SetFocusNavigation(eUIArrow_Down, mpCBShadowRes);
+		mpCBTextureFilter->SetFocusNavigation(eUIArrow_Down, mpCBIndirectLighting);
+		mpCBAnisotropy->SetFocusNavigation(eUIArrow_Down, mpCBIndirectLighting);
+		mpCBParallaxQuality->SetFocusNavigation(eUIArrow_Down, mpCBIndirectLighting);
 	}
 
 	{
-		mpChBShadows->SetFocusNavigation(eUIArrow_Up, mpCBTextureFilter);
-		mpCBShadowQuality->SetFocusNavigation(eUIArrow_Up, mpCBAnisotropy);
-		mpCBShadowRes->SetFocusNavigation(eUIArrow_Up, mpCBParallaxQuality);
-
-		mpChBShadows->SetFocusNavigation(eUIArrow_Right, mpCBShadowQuality);
-		mpCBShadowQuality->SetFocusNavigation(eUIArrow_Right, mpCBShadowRes);
-
-		mpCBShadowQuality->SetFocusNavigation(eUIArrow_Left, mpChBShadows);
-		mpCBShadowRes->SetFocusNavigation(eUIArrow_Left, mpCBShadowQuality);
-
-		mpChBShadows->SetFocusNavigation(eUIArrow_Down, mpChBBloom);
-		mpCBShadowQuality->SetFocusNavigation(eUIArrow_Down, mpChBSepia);
-		mpCBShadowRes->SetFocusNavigation(eUIArrow_Down, mpChBInsanity);
+		mpCBIndirectLighting->SetFocusNavigation(eUIArrow_Up, mpCBTextureFilter);
+		mpCBIndirectLighting->SetFocusNavigation(eUIArrow_Down, mpChBBloom);
 	}
 
 	{
-		mpChBBloom->SetFocusNavigation(eUIArrow_Up, mpChBShadows);
-		mpChBSepia->SetFocusNavigation(eUIArrow_Up, mpCBShadowQuality);
-		mpChBInsanity->SetFocusNavigation(eUIArrow_Up, mpCBShadowRes);
+		mpChBBloom->SetFocusNavigation(eUIArrow_Up, mpCBIndirectLighting);
+		mpChBSepia->SetFocusNavigation(eUIArrow_Up, mpCBIndirectLighting);
+		mpChBInsanity->SetFocusNavigation(eUIArrow_Up, mpCBIndirectLighting);
 
 		mpChBBloom->SetFocusNavigation(eUIArrow_Right, mpChBSepia);
 		mpChBSepia->SetFocusNavigation(eUIArrow_Right, mpChBInsanity);
@@ -1579,26 +1549,17 @@ void cLuxMainMenu_Options::SetInputValues(cResourceVarsObject& aObj)
 		}
 
 		/////////////////////////
-		// Shadows & Parallax
+		// Lighting & Parallax
 		{
-			mpChBShadows->SetChecked(aObj.GetVarBool("ShadowsActive"), false);
+			mpCBIndirectLighting->ClearItems();
+			mpCBIndirectLighting->AddItem(kTranslate("Launcher","Off"));
+			mpCBIndirectLighting->AddItem(kTranslate("OptionsMenu","Low"));
+			mpCBIndirectLighting->AddItem(kTranslate("OptionsMenu","Medium"));
+			mpCBIndirectLighting->AddItem(kTranslate("OptionsMenu","High"));
+			int lIndirect = std::clamp(aObj.GetVarInt("IndirectLighting"), 0, 3);
+			mpCBIndirectLighting->SetSelectedItem(lIndirect, true, false);
 
-			tWStringVec vOptionStrings;
-			vOptionStrings.push_back(kTranslate("OptionsMenu","Low"));
-			vOptionStrings.push_back(kTranslate("OptionsMenu","Medium"));
-			vOptionStrings.push_back(kTranslate("OptionsMenu","High"));
-
-			mpCBShadowQuality->ClearItems();
-			mpCBShadowRes->ClearItems();
 			mpCBParallaxQuality->ClearItems();
-			for(int i=0;i<(int)vOptionStrings.size();++i)
-			{
-				mpCBShadowQuality->AddItem(vOptionStrings[i]);
-				mpCBShadowRes->AddItem(vOptionStrings[i]);
-			}
-
-			mpCBShadowQuality->SetSelectedItem(aObj.GetVarInt("ShadowQuality"), true, false);
-			mpCBShadowRes->SetSelectedItem(aObj.GetVarInt("ShadowResolution"), true, false);
 
 			mpCBParallaxQuality->AddItem(kTranslate("Launcher","Off"));
 			mpCBParallaxQuality->AddItem(kTranslate("Launcher","On"));//Skipping medium since high and medium is really the same!
@@ -2093,11 +2054,13 @@ void cLuxMainMenu_Options::ApplyChanges()
 		pMatMgr->SetTextureAnisotropy(pCfgHdr->mfTextureAnisotropy);
 		pMatMgr->SetTextureFilter((eTextureFilter)pCfgHdr->mlTextureFilter);
 
-		// Shadows
-		pCfgHdr->mbShadowsActive = mpChBShadows->IsChecked();
-		pCfgHdr->mlShadowQuality = mpCBShadowQuality->GetSelectedItem();
-		iRenderer::SetShadowMapQuality((eShadowMapQuality)pCfgHdr->mlShadowQuality);
-		pCfgHdr->mlShadowRes = mpCBShadowRes->GetSelectedItem();
+		// Indirect lighting: the Standard renderer reads the preset next frame.
+		{
+			int lIndirect = mpCBIndirectLighting->GetSelectedItem();
+			if(lIndirect < 0) lIndirect = pCfgHdr->mlIndirectLighting;
+			pCfgHdr->mlIndirectLighting = std::clamp(lIndirect, 0, 3);
+			iRenderer::SetIndirectLightingQuality(pCfgHdr->mlIndirectLighting);
+		}
 
 		// Water
 		pCfgHdr->mbWorldReflection = mpChBWorldReflection->IsChecked();
@@ -2433,10 +2396,8 @@ void cLuxMainMenu_Options::DumpInitialValues(cResourceVarsObject &aObj)
 		aObj.AddVarBool("EdgeSmooth", gpBase->mpConfigHandler->mbEdgeSmooth);
 
 		/////////////////////////
-		// Shadows & Parallax
-		aObj.AddVarBool("ShadowsActive", gpBase->mpConfigHandler->mbShadowsActive);
-		aObj.AddVarInt("ShadowQuality", gpBase->mpConfigHandler->mlShadowQuality);
-		aObj.AddVarInt("ShadowResolution", gpBase->mpConfigHandler->mlShadowRes);
+		// Lighting & Parallax
+		aObj.AddVarInt("IndirectLighting", gpBase->mpConfigHandler->mlIndirectLighting);
 		aObj.AddVarBool("ParallaxEnabled", gpBase->mpConfigHandler->mbParallaxEnabled);
 		aObj.AddVarInt("ParallaxQuality", gpBase->mpConfigHandler->mlParallaxQuality);
 
@@ -2532,10 +2493,8 @@ void cLuxMainMenu_Options::DumpCurrentValues(cResourceVarsObject &aObj)
 		aObj.AddVarBool("EdgeSmooth", mpChEdgeSmooth->IsChecked());
 
 		/////////////////////////
-		// Shadows & Parallax
-		aObj.AddVarBool("ShadowsActive", mpChBShadows->IsChecked());
-		aObj.AddVarInt("ShadowQuality",  mpCBShadowQuality->GetSelectedItem());
-		aObj.AddVarInt("ShadowResolution", mpCBShadowRes->GetSelectedItem());
+		// Lighting & Parallax
+		aObj.AddVarInt("IndirectLighting", mpCBIndirectLighting->GetSelectedItem());
 		aObj.AddVarBool("ParallaxEnabled", mpCBParallaxQuality->GetSelectedItem()==1);
 		//aObj.AddVarInt("ParallaxQuality",  mpCBParallaxQuality->GetSelectedItem()-1);
 

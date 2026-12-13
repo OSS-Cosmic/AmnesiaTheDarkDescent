@@ -37,9 +37,13 @@ struct RITransferCommandGroup {
   // per-set overflow buffers (stb_ds arrays); freed when the set is reused
   struct RIBuffer *temporary_buffers[RI_RESOURCE_MAX_SETS];
 
-#if (DEVICE_IMPL_D3D12)
+#if (DEVICE_IMPL_D3D12 || DEVICE_IMPL_MTL)
+  // Timeline-backed set recycling, shared by the D3D12 and Metal backends
+  // (the names predate the Metal port).
   hpl::RITimeline d3d12_timeline;
   uint64_t d3d12_set_signal_values[RI_RESOURCE_MAX_SETS];
+#endif
+#if (DEVICE_IMPL_D3D12)
   RID3D12MipGeneration *d3d12_mip_owner;
 #endif
 
@@ -184,7 +188,9 @@ struct RIResourceUploaderD3D12Result {
   uint64_t value;
 };
 
-#if (DEVICE_IMPL_D3D12)
+#if (DEVICE_IMPL_D3D12 || DEVICE_IMPL_MTL)
+// Also the Metal flush: both backends submit the upload list with an RI
+// timeline signal the frame then waits on.
 struct RIResourceUploaderD3D12Result
 RI_D3D12FlushResourceUpdate(struct RIDevice *device,
                             struct RIResourceUploader *res);

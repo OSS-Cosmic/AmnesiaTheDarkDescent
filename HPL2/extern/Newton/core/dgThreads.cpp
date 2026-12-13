@@ -46,18 +46,10 @@ static inline void dgSpinLock (dgInt32 *spin)
 		}
 	#endif
 
-	#if (defined (_LINUX_VER))
+	#if (defined (_LINUX_VER) || defined (_MAC_VER))
 		while(! __sync_bool_compare_and_swap((int32_t*)spin, 0, 1) ) {
 			sched_yield();
 		}
-	#endif
-
-	#if (defined (_MAC_VER))
-		#ifndef _MAC_IPHONE
-			while( ! OSAtomicCompareAndSwap32(0, 1, (int32_t*) spin) ) {
-				sched_yield();
-			}
-		#endif
 	#endif
 }
 
@@ -74,12 +66,8 @@ static inline void dgInterlockedIncrement (dgInt32* Addend )
 		InterlockedIncrement((long*) Addend);
 	#endif
 
-	#if (defined (_LINUX_VER))
+	#if (defined (_LINUX_VER) || defined (_MAC_VER))
 		__sync_fetch_and_add ((int32_t*)Addend, 1 );
-	#endif
-
-	#if (defined (_MAC_VER))
-		OSAtomicAdd32 (1, (int32_t*)Addend);
 	#endif
 }
 
@@ -91,12 +79,8 @@ static inline void dgInterlockedDecrement(dgInt32* Addend)
 		InterlockedDecrement((long*) Addend);
 	#endif
 
-	#if (defined (_LINUX_VER))
+	#if (defined (_LINUX_VER) || defined (_MAC_VER))
 		__sync_fetch_and_sub ((int32_t*)Addend, 1 );
-	#endif
-
-	#if (defined (_MAC_VER))
-		OSAtomicAdd32 (-1, (int32_t*)Addend);
 	#endif
 }
 

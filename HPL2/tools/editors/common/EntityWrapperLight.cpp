@@ -60,10 +60,7 @@ void iIconEntityLight::Update()
 	iEditorWorld* pWorld = mpParent->GetEditorWorld();
 	iLight* pLight = (iLight*)mpEntity;
 	iEntityWrapperLight* pParent = (iEntityWrapperLight*)mpParent;
-	// The editor shows both halves of a Standard/ray-traced light pair, but
-	// only the half the editor renderer loads lights the scene.
-	pLight->SetVisible(mpParent->IsVisible() && mpParent->IsActive() && mpParent->GetType()->IsActive() &&
-					   pParent->IsLitByEditorRenderer());
+	pLight->SetVisible(mpParent->IsVisible() && mpParent->IsActive() && mpParent->GetType()->IsActive());
 	
 	pParent->UpdateFlickerParams();
 
@@ -272,11 +269,32 @@ bool iEntityWrapperDataLight::Load(tinyxml2::XMLElement* apElement)
 			const cColor color = GetColor(eLightCol_Diffuse);
 			SetFloat(eLightFloat_Radius, hpl::DeriveLightReach(GetFloat(eLightFloat_Intensity), color.r, color.g, color.b));
 		}
-		SetInt(eObjInt_RendererMask, GetInt(eObjInt_RendererMask) & static_cast<int>(hpl::kRendererMaskRayTraced));
 	}
 	else if(pType->SupportsReduxOverrides())
 	{
 		SetBool(eLightBool_RadiusDerived, apElement->Attribute("Re_Radius")==NULL);
+
+		// One lighting model: the photometry is always the version 2 (Re_)
+		// set. A light the file only gives retail values is seeded with them
+		// promoted exactly as the loader promotes them (the retail radius is
+		// the intensity; the reach stays derived), and saving writes them out.
+		const auto Seed = [&](int alBaseId, float afValue)
+		{
+			for(size_t i=0; i<vLinks.size(); ++i)
+			{
+				if(vLinks[i].mType!=eVariableType_Float ||
+				   vLinks[i].mlReduxId!=alBaseId + LightReduxPropIdOffset) continue;
+				if(GetBool(vLinks[i].mlSetId)==false)
+				{
+					SetFloat(vLinks[i].mlReduxId, afValue);
+					SetBool(vLinks[i].mlSetId, true);
+				}
+				return;
+			}
+		};
+		Seed(eLightFloat_Intensity, GetFloat(eLightFloat_Radius));
+		Seed(eLightFloat_FlickerOffIntensity, GetFloat(eLightFloat_FlickerOffRadius));
+		Seed(eLightFloat_SourceRadius, 0.0f);
 	}
 
 	return bRet;
@@ -708,9 +726,6 @@ bool iEntityWrapperLight::GetProperty(int alPropID, tString& asX)
 	case eLightStr_FlickerOffPS:
 		asX = GetFlickerOffPS();
 		break;
-	case eLightStr_ShadowResolution:
-		asX = GetShadowResolution();
-		break;
 	default:
 		return iEntityWrapper::GetProperty(alPropID, asX);
 	}
@@ -863,9 +878,6 @@ bool iEntityWrapperLight::SetProperty(int alPropID, const tString& asX)
 	case eLightStr_FlickerOffPS:
 		SetFlickerOffPS(asX);
 		break;
-	case eLightStr_ShadowResolution:
-		SetShadowResolution(asX);
-		break;
 	default:
 		return iEntityWrapper::SetProperty(alPropID, asX);
 	}
@@ -932,20 +944,9 @@ void iEntityWrapperLight::SetShadowsAffectDynamic(bool abX)
 
 bool iEntityWrapperLight::UsesRayTracedLightClass()
 {
-	// The area light has no legacy class; the box light has no ray-traced one.
-	if(IsRayTracedOnly()) return true;
-	if(static_cast<iEntityWrapperTypeLight*>(mpType)->IsStandardOnly()) return false;
-	cWorld* pWorld = GetEditorWorld()->GetWorld();
-	return pWorld->GetRendererBackend() != eRendererBackend_Standard;
-}
-
-//------------------------------------------------------------------------------
-
-bool iEntityWrapperLight::IsLitByEditorRenderer()
-{
-	iEditorWorld* pWorld = GetEditorWorld();
-	if(pWorld==NULL || pWorld->GetWorld()==NULL) return true;
-	return (static_cast<unsigned>(GetRendererMask()) & pWorld->GetWorld()->GetRendererMaskBit()) != 0;
+	// One lighting model: every light but the (inert) box light uses the
+	// version 2 values, whichever renderer previews them.
+	return static_cast<iEntityWrapperTypeLight*>(mpType)->IsStandardOnly()==false;
 }
 
 //------------------------------------------------------------------------------
@@ -956,18 +957,14 @@ cColor iEntityWrapperLight::GetIconTint()
 	// read the same authored values.
 	cColor col = HasAnyReduxOverride() ? cColor(0.45f, 0.7f, 1.0f, 1.0f)
 									   : cColor(1.0f, 0.75f, 0.4f, 1.0f);
-	if(IsLitByEditorRenderer()==false)
-	{
-		col.r *= 0.4f; col.g *= 0.4f; col.b *= 0.4f;
-	}
 	return col;
 }
 
 //------------------------------------------------------------------------------
 
-// The engine light carries BOTH backends' tuning, so the editor writes both and
-// lets the world's backend decide which one is previewed. That also means
-// toggling the editor's backend re-lights the viewport without a reload.
+// The engine light has one tuning: the authored Re_ photometry, or the retail
+// radius promoted exactly as the loader promotes it. Every renderer tier
+// previews the same values.
 void iEntityWrapperLight::ApplyLightValues()
 {
 	iLight* pLight = (iLight*)mpEngineEntity->GetEntity();
@@ -996,42 +993,15 @@ void iEntityWrapperLight::ApplyLightValues()
 		rayTraced.mDiffuseColor = mcolDiffuseColor;
 		rayTraced.mDefaultDiffuseColor = mcolDiffuseColor;
 		rayTraced.mbCastShadows = mbCastShadows;
-		rayTraced.mbAuthored = true;
-		pLight->SetTuning(hpl::eLightModel_RayTraced, rayTraced);
-
-		hpl::cLightTuningState absent;
-		absent.mbPresent = false;
-		pLight->SetTuning(hpl::eLightModel_Legacy, absent);
+		pLight->SetTuning(rayTraced);
 		return;
 	}
 
-	// Retail half: what the Standard renderer reads.
-	hpl::cLightTuningState standard;
-	standard.mfReach = mfRadius;
-	standard.mfOnValue = mfRadius;
-	standard.mfIntensity = mfRadius;
-	standard.mfOffValue = mfFlickerOffRadius;
-	standard.mDiffuseColor = mcolDiffuseColor;
-	standard.mDefaultDiffuseColor = mcolDiffuseColor;
-	standard.mbCastShadows = mbCastShadows;
-	standard.mbAuthored = true;
-	pLight->SetTuning(hpl::eLightModel_Legacy, standard);
 #ifdef AMFP
 	pLight->SetBrightness(mfBrightness);
 	pLight->SetFalloff(mfFalloff);
 #endif
 
-	if(static_cast<iEntityWrapperTypeLight*>(mpType)->IsStandardOnly())
-	{
-		// A box light has no ray-traced representation at all.
-		hpl::cLightTuningState absent;
-		absent.mbPresent = false;
-		pLight->SetTuning(hpl::eLightModel_RayTraced, absent);
-		return;
-	}
-
-	// Redux half: the authored Re_ values where the light has them, otherwise
-	// the retail radius promoted exactly as the loader promotes it.
 	hpl::cLightTuningState rayTraced;
 	rayTraced.mfIntensity = GetEffectiveIntensity();
 	rayTraced.mfOnValue = rayTraced.mfIntensity;
@@ -1043,8 +1013,7 @@ void iEntityWrapperLight::ApplyLightValues()
 	rayTraced.mDiffuseColor = GetEffectiveDiffuseColor();
 	rayTraced.mDefaultDiffuseColor = rayTraced.mDiffuseColor;
 	rayTraced.mbCastShadows = mbCastShadows;
-	rayTraced.mbAuthored = HasAnyReduxOverride();
-	pLight->SetTuning(hpl::eLightModel_RayTraced, rayTraced);
+	pLight->SetTuning(rayTraced);
 }
 
 //------------------------------------------------------------------------------
@@ -1064,15 +1033,6 @@ void iEntityWrapperLight::SetRadius(float afRadius)
 	mbRadiusDerived = false;
 
 	ApplyLightValues();
-}
-
-//------------------------------------------------------------------------------
-
-void iEntityWrapperLight::SetRendererMask(int alMask)
-{
-	// Only the area light is pinned to one renderer; a merged light loads on
-	// both and picks its values from the backend in play.
-	iEntityWrapper::SetRendererMask(IsRayTracedOnly() ? (alMask & static_cast<int>(hpl::kRendererMaskRayTraced)) : alMask);
 }
 
 //------------------------------------------------------------------------------

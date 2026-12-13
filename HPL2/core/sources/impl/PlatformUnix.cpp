@@ -442,6 +442,8 @@ namespace hpl {
     tString cPlatform::msName = "Linux x86";
 #elif defined(__APPLE__) && (defined(__PPC__) || defined(__ppc__))
     tString cPlatform::msName = "Mac OS X PowerPC";
+#elif defined(__APPLE__) && defined(__aarch64__)
+	tString cPlatform::msName = "macOS arm64";
 #elif defined(__APPLE__) && defined(__LP64__)
 	tString cPlatform::msName = "Mac OS X x86_64";
 #elif defined(__APPLE__)
@@ -733,7 +735,7 @@ namespace hpl {
 		return hplNew(cFileWatcherInotify, ());
 	}
 
-#else
+#elif !defined(__APPLE__)	// macOS: FSEvents watcher in PlatformMacOSX.mm
 
 	// Unix without inotify (e.g. BSD): no-op watcher - editor hot-reload is off.
 	class cFileWatcherNull : public iFileWatcher
@@ -750,7 +752,7 @@ namespace hpl {
 		return hplNew(cFileWatcherNull, ());
 	}
 
-#endif // __linux__
+#endif // __linux__ / !__APPLE__
 
 }
 

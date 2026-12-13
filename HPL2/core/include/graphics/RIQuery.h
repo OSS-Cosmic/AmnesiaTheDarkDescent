@@ -86,6 +86,13 @@ struct RIQueryPool {
     uint64_t *mapped = nullptr;      // persistently mapped readback memory
   } d3d12;
 #endif
+#if (DEVICE_IMPL_MTL)
+  struct {
+    // Byte offset of this pool's range in RIDevice::mtl.visibilityBuffer
+    // (8 B/query). UINT32_MAX when not allocated.
+    uint32_t base = UINT32_MAX;
+  } mtl;
+#endif
 };
 
 #endif // RI_QUERY_H

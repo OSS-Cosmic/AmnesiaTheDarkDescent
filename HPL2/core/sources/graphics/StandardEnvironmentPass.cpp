@@ -159,6 +159,12 @@ bool cStandardEnvironmentPass::PrepareFrame(
   frame.orthographicCamera =
       frustum->GetProjectionType() == eProjectionType_Orthographic ? 1u : 0u;
   frame.clearColor = {clearColor.r, clearColor.g, clearColor.b, clearColor.a};
+  // One lighting model: the raster resolve loops the world's light buffers,
+  // which cWorld::PrepareFrame has already published for this frame.
+  frame.pointLightCount = world->GetPointLightCount();
+  frame.spotLightCount = world->GetSpotLightCount();
+  frame.areaLightCount = world->GetAreaLightCount();
+  frame.directionalLightCount = world->GetDirectionalLightCount();
   frame.afT = time;
   frame.totalFrames = mpGraphics->frameIndex;
 

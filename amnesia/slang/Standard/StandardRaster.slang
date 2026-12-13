@@ -1,4 +1,5 @@
 #pragma once
+#include "BindlessAccess.h"
 
 // Shared vertex-stream and transform helpers for the Standard raster paths.
 // Missing streams deliberately have the same safe defaults in every path.
@@ -12,8 +13,13 @@ import SceneTypes;
 // Base game G-buffer colour: diffuse + cubemap reflection * fresnel, clipped by
 // its 8-bit target (deferred_gbuffer_solid_frag.glsl). Reflection cubemaps
 // load as UNORM display values, so the fold happens in display space.
-public float3 standardCubeMapFold(DiffuseMaterial material, float3 albedoLinear,
-                                  float3 viewPosition, float3 viewNormal, float2 uv)
+// `explicitFootprint`: fullscreen reconstruction has no valid derivatives at
+// silhouettes (a 2x2 quad spans two surfaces), so it passes the triangle's UV
+// gradients and reads the cube at its top mip, as rtCubeMapFold does. The
+// raster fallback uses hardware derivatives.
+float3 standardCubeMapFoldImpl(DiffuseMaterial material, float3 albedoLinear,
+                               float3 viewPosition, float3 viewNormal, float2 uv,
+                               bool explicitFootprint, float2 uvDx, float2 uvDy)
 {
     if ((material.materialConfig & kMaterialFlagEnableCubeMap) == 0u ||
         material.cubeMapTextureIndex == kInvalidTextureIndex)
@@ -26,15 +32,34 @@ public float3 standardCubeMapFold(DiffuseMaterial material, float3 albedoLinear,
     float3 eye = viewPosition * rsqrt(eyeLengthSq);
     float3 normal = viewNormal * rsqrt(normalLengthSq);
     float3 directionW = mul((float3x3)gPerFrame.invViewRotationMat, reflect(eye, normal));
-    float4 reflection = gTexturesCube[NonUniformResourceIndex(material.cubeMapTextureIndex)]
-                            .Sample(gMaterialSampler, directionW);
+    float4 reflection = explicitFootprint
+        ? BINDLESS_TEXCUBE(NonUniformResourceIndex(material.cubeMapTextureIndex))
+              .SampleLevel(BINDLESS_MATERIAL_SAMPLER, directionW, 0.0f)
+        : BINDLESS_TEXCUBE(NonUniformResourceIndex(material.cubeMapTextureIndex))
+              .Sample(BINDLESS_MATERIAL_SAMPLER, directionW);
     float facing = 1.0f - max(dot(-eye, normal), 0.0f);
     float fresnel = max(material.frenselBias + (1.0f - material.frenselBias) *
                         pow(abs(facing), material.frenselPow), 0.0f);
     if ((material.materialConfig & kMaterialFlagEnableCubeMapAlpha) != 0u &&
         material.tex[7] != kInvalidTextureIndex)
-        reflection *= sampleBindless2D(material.tex[7], uv).a;
+        reflection *= (explicitFootprint ? sampleBindless2DGrad(material.tex[7], uv, uvDx, uvDy)
+                                         : sampleBindless2D(material.tex[7], uv)).a;
     return sRGBToLinear(saturate(linearToSRGB(max(albedoLinear, 0.0f)) + reflection.rgb * fresnel));
+}
+
+public float3 standardCubeMapFold(DiffuseMaterial material, float3 albedoLinear,
+                                  float3 viewPosition, float3 viewNormal, float2 uv)
+{
+    return standardCubeMapFoldImpl(material, albedoLinear, viewPosition, viewNormal, uv,
+                                   false, float2(0.0f), float2(0.0f));
+}
+
+public float3 standardCubeMapFoldGrad(DiffuseMaterial material, float3 albedoLinear,
+                                      float3 viewPosition, float3 viewNormal, float2 uv,
+                                      float2 uvDx, float2 uvDy)
+{
+    return standardCubeMapFoldImpl(material, albedoLinear, viewPosition, viewNormal, uv,
+                                   true, uvDx, uvDy);
 }
 
 public struct StandardRasterVertex
@@ -128,9 +153,10 @@ public float2 standardTransformUV(UniformObject obj, float2 uv)
 // space and stores it in an RGBA8 target, so the sum clamps at 1 and is then
 // lit like the rest of the albedo. The bindless cube view is not sRGB-decoded
 // (the Standard translucent pass decodes it), while tex[0] arrives linear.
-public float3 standardSolidCubeReflection(DiffuseMaterial material, float3 albedo,
-                                          float3 positionW, float3 shadingNormalV,
-                                          float2 uv)
+float3 standardSolidCubeReflectionImpl(DiffuseMaterial material, float3 albedo,
+                                       float3 positionW, float3 shadingNormalV,
+                                       float2 uv, bool explicitFootprint,
+                                       float2 uvDx, float2 uvDy)
 {
     if ((material.materialConfig & kMaterialFlagEnableCubeMap) == 0u ||
         material.cubeMapTextureIndex == kInvalidTextureIndex)
@@ -138,15 +164,35 @@ public float3 standardSolidCubeReflection(DiffuseMaterial material, float3 albed
     float3 eyeV = standardSafeNormalize(mul(gPerFrame.viewMat, float4(positionW, 1.0f)).xyz,
                                         float3(0.0f, 0.0f, -1.0f));
     float3 dirW = mul((float3x3)gPerFrame.invViewRotationMat, reflect(eyeV, shadingNormalV));
-    float4 reflection = gTexturesCube[NonUniformResourceIndex(material.cubeMapTextureIndex)]
-                            .Sample(gMaterialSampler, dirW);
+    float4 reflection = explicitFootprint
+        ? BINDLESS_TEXCUBE(NonUniformResourceIndex(material.cubeMapTextureIndex))
+              .SampleLevel(BINDLESS_MATERIAL_SAMPLER, dirW, 0.0f)
+        : BINDLESS_TEXCUBE(NonUniformResourceIndex(material.cubeMapTextureIndex))
+              .Sample(BINDLESS_MATERIAL_SAMPLER, dirW);
     if ((material.materialConfig & kMaterialFlagEnableCubeMapAlpha) != 0u &&
         material.tex[7] != kInvalidTextureIndex)
-        reflection *= sampleBindless2D(material.tex[7], uv).a;
+        reflection *= (explicitFootprint ? sampleBindless2DGrad(material.tex[7], uv, uvDx, uvDy)
+                                         : sampleBindless2D(material.tex[7], uv)).a;
     float eDotN = max(dot(-eyeV, shadingNormalV), 0.0f);
     float fresnel = max(material.frenselBias + (1.0f - material.frenselBias) *
                         pow(max(abs(1.0f - eDotN), 1.0e-6f), material.frenselPow), 0.0f);
     return sRGBToLinear(saturate(linearToSRGB(albedo) + reflection.rgb * fresnel));
+}
+
+public float3 standardSolidCubeReflection(DiffuseMaterial material, float3 albedo,
+                                          float3 positionW, float3 shadingNormalV,
+                                          float2 uv)
+{
+    return standardSolidCubeReflectionImpl(material, albedo, positionW, shadingNormalV, uv,
+                                           false, float2(0.0f), float2(0.0f));
+}
+
+public float3 standardSolidCubeReflectionGrad(DiffuseMaterial material, float3 albedo,
+                                              float3 positionW, float3 shadingNormalV,
+                                              float2 uv, float2 uvDx, float2 uvDy)
+{
+    return standardSolidCubeReflectionImpl(material, albedo, positionW, shadingNormalV, uv,
+                                           true, uvDx, uvDy);
 }
 
 // Legacy enhanced deferred parallax (deferred_common.h.fsl ParallaxAdvance:

@@ -14,6 +14,9 @@
 
 #include "graphics/HPLGraphicsConfig.h"
 #include "graphics/RIRenderer.h"
+#if (DEVICE_IMPL_MTL)
+#include "RIMTLInternal.h"
+#endif
 #include "graphics/spirv_reflect.h"
 
 #include <fmt/format.h>
@@ -421,10 +424,13 @@ ri_readShaderMetadata(cFileSearcher *searcher, const tString &artifactName,
   RIShaderArtifactFormat format = RIShaderArtifactFormat::Unknown;
   const std::string spirv = "format=spirv\n";
   const std::string dxil = "format=dxil\n";
+  const std::string msl = "format=msl\n";
   if (text.find(spirv) != std::string_view::npos)
     format = RIShaderArtifactFormat::Spirv;
   else if (text.find(dxil) != std::string_view::npos)
     format = RIShaderArtifactFormat::Dxil;
+  else if (text.find(msl) != std::string_view::npos)
+    format = RIShaderArtifactFormat::Msl;
   else
     FatalError("RIProgram: shader metadata has no supported format for '%s'\n",
                artifactName.c_str());
@@ -433,7 +439,10 @@ ri_readShaderMetadata(cFileSearcher *searcher, const tString &artifactName,
     FatalError("RIProgram: truncated SPIR-V artifact '%s'\n",
                artifactName.c_str());
 
-  if (format == RIShaderArtifactFormat::Dxil) {
+  // MSL sidecars carry the same envelope and reflection-v1 linkage as DXIL
+  // (premake/slang.lua slang_metal_prebuild), so they share the validation.
+  if (format == RIShaderArtifactFormat::Dxil ||
+      format == RIShaderArtifactFormat::Msl) {
     for (const char *key : {"source=", "stage=", "entry=", "reflection="}) {
       if (text.find(key) == std::string_view::npos)
         FatalError("RIProgram: DXIL metadata missing '%s' for '%s'\n", key,
@@ -895,6 +904,7 @@ static bool IsValidRIDescriptorType(uint8_t t) {
   return t <= RI_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE;
 }
 
+#if (DEVICE_IMPL_VULKAN)
 static void vkDescriptorSetAlloc(struct RIDevice *device,
                                  struct RIDescriptorSetAlloc *alloc) {
   struct RIProgram::DescriptorSetSlot *programDescriptor =
@@ -976,6 +986,7 @@ static void vkDescriptorSetAlloc(struct RIDevice *device,
     arrpush(alloc->reservedSlots, slot);
   }
 }
+#endif
 
 #if (DEVICE_IMPL_VULKAN)
 namespace {
@@ -1151,6 +1162,13 @@ void RIProgram::bindPipeline(struct RIDevice *device, struct RICmd *cmd,
   // the caller's hash is only a variant tag and two distinct descs cannot
   // collide on it.
   const hash_t pipelineHash = RIHashGraphicsPipelineDesc(pipelineHashIn, desc);
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_ProgramBindPipeline(*device, impl.mtl.state, *cmd, pipelineHash,
+                              debugName, desc);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     bindD3D12Pipeline(device, cmd, pipelineHash, debugName, desc);
@@ -1238,6 +1256,13 @@ void RIProgram::bindPipeline(struct RIDevice *device, struct RICmd *cmd,
 void RIProgram::bindComputePipeline(struct RIDevice *device, struct RICmd *cmd,
                                     hash_t pipelineHash,
                                     const char *debugName) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    (void)pipelineHash;
+    RIMTL_ProgramBindComputePipeline(*device, impl.mtl.state, *cmd, debugName);
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     bindD3D12ComputePipeline(device, cmd, pipelineHash, debugName);
@@ -1595,6 +1620,31 @@ void RIProgram::bindDescriptors(struct RIDevice *device, struct RICmd *cmd,
                                 DescriptorBinding *bindings,
                                 size_t bindingCount,
                                 VkPipelineBindPoint bindPoint) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    (void)frameIndex;
+    (void)bindPoint;
+    if (!device || !cmd || !impl.mtl.state)
+      return;
+    for (size_t i = 0; i < bindingCount; ++i) {
+      const DescriptorBinding &b = bindings[i];
+      if (b.useSlot) {
+        // Slot-addressed bindings only come from NRD, which Metal lacks.
+        assert(false && "RIProgram::bindDescriptors (Metal): slot bindings "
+                        "are unsupported");
+        continue;
+      }
+      // Discrete Metal bindings carry no arrays (see BindlessAccess.h).
+      assert(b.registerOffset == 0 &&
+             "RIProgram::bindDescriptors (Metal): arrayed discrete binding");
+      if (b.descriptor.isEmpty())
+        continue;
+      RIMTL_ProgramBindDescriptor(impl.mtl.state, *cmd, b.handle.hash,
+                                  b.descriptor);
+    }
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     if (!device || device != this->device || !cmd || !cmd->d3d12.cmdList ||
@@ -2551,6 +2601,15 @@ bool RIProgram::bindBindlessDescriptorSet(struct RICmd *cmd,
                                           RIBindlessDescriptorSet *bindless,
                                           uint32_t setIndex,
                                           VkPipelineBindPoint bindPoint) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    // Set 0 is the only argument-buffer set the Metal shaders declare.
+    (void)bindPoint;
+    if (!cmd || !bindless || setIndex != 0)
+      return false;
+    return RIMTL_ProgramBindBindless(impl.mtl.state, *cmd, bindless->mtl.state);
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     if (!ri_d3d12BindPointSupported(bindPoint))
@@ -3098,6 +3157,19 @@ ri_find_binding(const RIBindlessDescriptorSet &set, uint32_t binding) {
 void RIBindlessDescriptorSet::initialize(
     RIDevice *device, std::span<const Binding> bindings,
     std::span<const VkDescriptorPoolSize> poolSizes) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    (void)poolSizes;
+    std::vector<RIMTLBindlessBinding> mtlBindings(bindings.size());
+    for (size_t i = 0; i < bindings.size(); ++i)
+      mtlBindings[i] = {bindings[i].binding, bindings[i].descriptorCount,
+                        (uint32_t)bindings[i].descriptorType};
+    mtl.state =
+        RIMTL_BindlessCreate(*device, mtlBindings.data(), mtlBindings.size());
+    return;
+  }
+#endif
+#if (DEVICE_IMPL_VULKAN)
   std::vector<VkDescriptorSetLayoutBinding> lbBindings(bindings.size());
   std::vector<VkDescriptorBindingFlags> lbFlags(bindings.size());
 
@@ -3140,9 +3212,16 @@ void RIBindlessDescriptorSet::initialize(
   setAlloc.pSetLayouts = &vk.m_bindlessSetLayout;
   VK_WrapResult(vkAllocateDescriptorSets(device->vk.device, &setAlloc,
                                          &vk.m_bindlessSet));
+#endif
 }
 
 void RIBindlessDescriptorSet::destroy(RIDevice *device) {
+#if (DEVICE_IMPL_MTL)
+  if (mtl.state) {
+    RIMTL_BindlessDestroy(*device, mtl.state);
+    mtl.state = nullptr;
+  }
+#endif
 #if (DEVICE_IMPL_VULKAN)
   if (vk.m_bindlessPool != VK_NULL_HANDLE) {
     vkDestroyDescriptorPool(device->vk.device, vk.m_bindlessPool, NULL);
@@ -3183,10 +3262,29 @@ void RIBindlessDescriptorSet::destroy(RIDevice *device) {
 bool RIBindlessDescriptorSet::writeDescriptors(
     RIDevice *device, std::span<const WriteBinding> writes,
     const RIDescriptorArenaFence *completionFence) {
-#if (DEVICE_IMPL_VULKAN)
-#if DEVICE_MULTI_BACKEND
-  if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    if (!mtl.state)
+      return false;
+    // Validate the whole batch first so a rejected write leaves the argument
+    // buffer untouched, matching the D3D12 arm's all-or-nothing contract.
+    for (const WriteBinding &w : writes)
+      if (!RIMTL_BindlessWrite(*device, mtl.state, w.binding, w.arrayElement,
+                               w.descriptor, true)) {
+        hpl::Error("RIBindlessDescriptorSet::writeDescriptors (Metal): rejected "
+                   "write to binding %u element %u\n",
+                   w.binding, w.arrayElement);
+        return false;
+      }
+    for (const WriteBinding &w : writes)
+      RIMTL_BindlessWrite(*device, mtl.state, w.binding, w.arrayElement,
+                          w.descriptor, false);
+    (void)completionFence;
+    return true;
+  }
 #endif
+#if (DEVICE_IMPL_VULKAN)
+  if (RIIsTargetSelected(RI_DEVICE_API_VK)) {
     if (writes.empty())
       return true;
 
@@ -3260,9 +3358,7 @@ bool RIBindlessDescriptorSet::writeDescriptors(
     vkUpdateDescriptorSets(device->vk.device, (uint32_t)count, vkWrites.data(),
                            0, NULL);
     return true;
-#if DEVICE_MULTI_BACKEND
   }
-#endif
 #endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
@@ -3679,7 +3775,9 @@ RIProgram::loadShaderArtifact(cFileSearcher *searcher, const tString &asName,
   // Both producers emit the same basename into their own folder, so no
   // filename surgery or directory scan is needed to find the artifact.
   const bool d3d12 = RIIsTargetSelected(RI_DEVICE_API_D3D12);
-  tString artifactName = asName + (d3d12 ? ".dxil" : ".spv");
+  const bool mtl = RIIsTargetSelected(RI_DEVICE_API_MTL);
+  tString artifactName =
+      asName + (d3d12 ? ".dxil" : (mtl ? ".metal" : ".spv"));
   // A multi-entry D3D12 source also emits a per-entry executable beside the
   // lib_6_8 library, because graphics and compute PSOs cannot consume a
   // library. Prefer it when one exists.
@@ -3707,6 +3805,27 @@ RIProgram::loadShaderArtifact(cFileSearcher *searcher, const tString &asName,
   artifact.bytes = bytes;
   const ShaderArtifact &result = artifact;
   RIShaderArtifactFormat metadataFormat = artifact.format;
+#if (DEVICE_IMPL_MTL)
+  if (mtl) {
+    // MSL is text; the sidecar alone identifies it. One .metal holds every
+    // entry of its source file, and initialize() picks the function by name.
+    std::string reflectionJson;
+    RIShaderArtifactMeta artifactMeta;
+    const RIShaderArtifactFormat format = ri_readShaderMetadata(
+        searcher, artifactName, result.size(), &reflectionJson, &artifactMeta);
+    if (format != RIShaderArtifactFormat::Msl)
+      FatalError("RIProgram: shader metadata format does not match active "
+                 "backend for '%s'\n",
+                 artifactName.c_str());
+    artifact.format = format;
+    auto reflection = std::make_shared<ShaderReflection>();
+    reflection->json =
+        std::make_shared<const std::string>(std::move(reflectionJson));
+    artifact.reflection = std::move(reflection);
+    artifact.meta =
+        std::make_shared<const RIShaderArtifactMeta>(std::move(artifactMeta));
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     std::string reflectionJson;
@@ -4246,6 +4365,57 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
   m_debugName = debugName ? debugName : "<unnamed program>";
 #endif
 
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    (void)externalLayouts; // Metal binds set 0 through the argument buffer
+    std::vector<RIMTLProgramStage> stages;
+    std::vector<std::string> entryNames;
+    entryNames.reserve(moduleInit.size());
+    for (auto &init : moduleInit) {
+      if (init.stage >= PROGRAM_STAGES_MAX)
+        FatalError("RIProgram: Metal shader stage index is out of range\n");
+      if (init.format != RIShaderArtifactFormat::Msl ||
+          !init.artifact.reflection || !init.artifact.reflection->json)
+        FatalError("RIProgram '%s': Metal programs need MSL artifacts with "
+                   "reflection\n",
+                   debugName ? debugName : "<unnamed program>");
+      auto *bin = &shaderBin[init.stage];
+      bin->buf.assign(init.data.begin(), init.data.end());
+      bin->reflection = init.artifact.reflection;
+      // A .metal holds every entry of its source file. Callers that leave the
+      // default "main" get the file's sole entry for the requested stage.
+      std::string entry =
+          init.entryPoint && *init.entryPoint ? init.entryPoint : "main";
+      const char *wantStage = ri_stageName(init.stage);
+      if (init.artifact.meta && !init.artifact.meta->stageForEntry(entry)) {
+        const RIShaderArtifactEntry *match = nullptr;
+        for (const auto &candidate : init.artifact.meta->entries)
+          if (wantStage && candidate.stage == wantStage) {
+            if (match)
+              FatalError("RIProgram '%s': several '%s' entries in one MSL "
+                         "artifact; name the entry point\n",
+                         debugName ? debugName : "<unnamed program>",
+                         wantStage);
+            match = &candidate;
+          }
+        if (match)
+          entry = match->entry;
+      }
+      bin->entryPoint = entry;
+      entryNames.push_back(entry);
+      RIMTLProgramStage st;
+      st.stage = init.stage;
+      st.entryPoint = entryNames.back().c_str();
+      st.source = bin->buf.data();
+      st.sourceSize = bin->buf.size();
+      st.reflectionJson = bin->reflection->json.get();
+      stages.push_back(st);
+    }
+    impl.mtl.state = RIMTL_ProgramCreate(*device, stages.data(), stages.size(),
+                                         debugName);
+    return;
+  }
+#endif
   // RIProgram's descriptor reflection and pipeline code are Vulkan-specific.
   // Keep DXIL opaque here until the D3D12 program backend owns its pipeline
   // creation; in particular, never pass a DXBC/DXIL container to SPIRV-Reflect.
@@ -5302,6 +5472,15 @@ void RIProgram::initialize(RIDevice *device, std::span<ModuleStage> moduleInit,
 
 void RIProgram::dispose(RIDevice *device) {
   assert(device);
+#if (DEVICE_IMPL_MTL)
+  if (RIIsTargetSelected(RI_DEVICE_API_MTL)) {
+    RIMTL_ProgramDestroy(*device, impl.mtl.state);
+    impl.mtl.state = nullptr;
+    for (auto &bin : shaderBin)
+      bin = {};
+    return;
+  }
+#endif
 #if (DEVICE_IMPL_D3D12)
   if (RIIsTargetSelected(RI_DEVICE_API_D3D12)) {
     const RIDescriptorArenaFence retire =

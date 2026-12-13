@@ -921,7 +921,6 @@ cEngineLight_SaveData::cEngineLight_SaveData()
 	mfRadius = 0;
 	mfSourceRadius = 0;
 	mfLegacyRadius = 0;
-	mlRendererMask = kRendererMaskAll;
 	mbFlickering = false;
 	mfFlickerOnMinLength = 0;
 	mfFlickerOffMinLength = 0;
@@ -965,10 +964,10 @@ void cEngineLight_SaveData::FromLight(iLight *apLight)
 
 	msName = apLight->GetName();
 	mlID = apLight->GetUniqueID();
-	mlVersion = 4;
-	// Diagnostics only from v4 on: the level and both tunings are backend
-	// independent, so a save no longer belongs to one renderer.
-	mlLightModel = apLight->GetLightModel() == eLightModel_Legacy ? 0 : 1;
+	// v5: one lighting model. The v4 Standard-tuning fields stay in the format
+	// for older readers but are no longer written or read.
+	mlVersion = 5;
+	mlLightModel = 1;
 
 	mbActive = apLight->IsActive();
 	mbVisible = apLight->GetVisibleVar();
@@ -995,7 +994,6 @@ void cEngineLight_SaveData::FromLight(iLight *apLight)
 		mfRadius = apLight->GetRadius();
 		mfSourceRadius = apLight->GetSourceRadius();
 		mfLegacyRadius = apLight->GetRadius();
-		mlRendererMask = apLight->GetRendererMask();
 
 		//TODO: Add billboard attaching!
 		
@@ -1016,17 +1014,11 @@ void cEngineLight_SaveData::FromLight(iLight *apLight)
 		mfFlickerOffLegacyRadius = mfFlickerOffRadius;
 		mfFlickerOnIntensity = mfFlickerOnValue;
 		mfFlickerOnLegacyRadius = mfFlickerOnValue;
-		// v4: the shared drive plus both authored tunings.
+		// The drive plus the authored tuning.
 		mfLevel = apLight->GetLevel();
 		mfFlickerOnLevel = apLight->GetFlickerOnLevel();
 		{
-			const cLightTuningState& standard = apLight->GetTuning(eLightModel_Legacy);
-			mfStandardOnValue = standard.mfOnValue;
-			mfStandardOffValue = standard.mfOffValue;
-			mStandardDiffuseColor = standard.mDiffuseColor;
-			mbStandardCastShadows = standard.mbCastShadows;
-
-			const cLightTuningState& rayTraced = apLight->GetTuning(eLightModel_RayTraced);
+			const cLightTuningState& rayTraced = apLight->GetTuning();
 			mfRayTracedOnValue = rayTraced.mfOnValue;
 			mfRayTracedOffValue = rayTraced.mfOffValue;
 			mfRayTracedReach = rayTraced.mfReach;
@@ -1064,22 +1056,14 @@ void cEngineLight_SaveData::ToLight(iLight *apLight)
 		apLight->SetDiffuseColor(mDiffuseColor);
 
 		// The renderer mask is decided by the loaded map data, never the save.
-		const bool bLegacy = apLight->GetLightModel() == eLightModel_Legacy;
 		float fOnValue = mfFarAttenuation;
 		float fOffValue = mfFlickerOffRadius;
 		if(mlVersion >= 4)
 		{
-			// Both tunings and the shared level round-trip, so a save made on
-			// one backend restores exactly on the other.
-			cLightTuningState standard = apLight->GetTuning(eLightModel_Legacy);
-			standard.mfOnValue = mfStandardOnValue;
-			standard.mfOffValue = mfStandardOffValue;
-			standard.mfReach = mfStandardOnValue;
-			standard.mDiffuseColor = mStandardDiffuseColor;
-			standard.mbCastShadows = mbStandardCastShadows;
-			apLight->SetTuning(eLightModel_Legacy, standard);
-
-			cLightTuningState rayTraced = apLight->GetTuning(eLightModel_RayTraced);
+			// The tuning and level round-trip. A v4 save also carries a Standard
+			// tuning; there is no Legacy lighting model any more, so it is
+			// ignored.
+			cLightTuningState rayTraced = apLight->GetTuning();
 			rayTraced.mfOnValue = mfRayTracedOnValue;
 			rayTraced.mfOffValue = mfRayTracedOffValue;
 			rayTraced.mfIntensity = mfRayTracedOnValue;
@@ -1088,7 +1072,7 @@ void cEngineLight_SaveData::ToLight(iLight *apLight)
 			rayTraced.mbReachFollowsIntensity = mbRayTracedReachFollowsIntensity;
 			rayTraced.mDiffuseColor = mRayTracedDiffuseColor;
 			rayTraced.mbCastShadows = mbRayTracedCastShadows;
-			apLight->SetTuning(eLightModel_RayTraced, rayTraced);
+			apLight->SetTuning(rayTraced);
 
 			apLight->SetLevel(mfLevel);
 			apLight->SetFlickerOnLevel(mfFlickerOnLevel);
@@ -1097,48 +1081,35 @@ void cEngineLight_SaveData::ToLight(iLight *apLight)
 		}
 		else if(mlVersion == 3)
 		{
-			// The saved values belong to the backend mlLightModel names, so
-			// restore them into THAT tuning; the other one keeps what the map
-			// gave it. Before the tunings merged this branch had nowhere to put
-			// a cross-backend save and discarded it.
-			const eLightModel saved = mlLightModel == 0 ? eLightModel_Legacy
-														: eLightModel_RayTraced;
-			cLightTuningState tuning = apLight->GetTuning(saved);
+			// v3 saved the animated value of whichever backend was active.
 			const float fSavedOn = mbFlickering ? mfFlickerOnValue : mfFarAttenuation;
-			tuning.mfOnValue = fSavedOn;
-			tuning.mfOffValue = mfFlickerOffRadius;
-			if(saved==eLightModel_RayTraced)
+			if(mlLightModel == 1)
 			{
+				cLightTuningState tuning = apLight->GetTuning();
+				tuning.mfOnValue = fSavedOn;
+				tuning.mfOffValue = mfFlickerOffRadius;
 				tuning.mfIntensity = fSavedOn;
 				tuning.mfReach = mfRadius;
 				tuning.mfSourceRadius = mfSourceRadius;
+				apLight->SetTuning(tuning);
+				fOnValue = fSavedOn;
 			}
 			else
 			{
-				tuning.mfReach = mfRadius;
+				// A Legacy save holds a retail radius, which is not an
+				// intensity: keep the map's tuning, but a light the save had
+				// turned off stays off.
+				fOnValue = fSavedOn > 0 ? apLight->GetFlickerOnValue() : 0.0f;
 			}
-			apLight->SetTuning(saved, tuning);
-
-			const bool bSameModel = (mlLightModel == 0) == bLegacy;
-			fOnValue = bSameModel ? fSavedOn : apLight->GetFlickerOnValue();
 			fOffValue = apLight->GetFlickerOffValue();
 		}
 		else if(mlVersion == 2)
 		{
-			// The dual contract stored both value sets; take this class's set.
-			if(bLegacy)
-			{
-				apLight->SetRadius(mfLegacyRadius);
-				fOnValue = mbFlickering ? mfFlickerOnLegacyRadius : mfLegacyRadius;
-				fOffValue = mfFlickerOffLegacyRadius;
-			}
-			else
-			{
-				apLight->SetRadius(mfRadius);
-				apLight->SetSourceRadius(mfSourceRadius);
-				fOnValue = mbFlickering ? mfFlickerOnIntensity : mfFarAttenuation;
-				fOffValue = mfFlickerOffIntensity;
-			}
+			// The dual contract stored both value sets; take the ray-traced one.
+			apLight->SetRadius(mfRadius);
+			apLight->SetSourceRadius(mfSourceRadius);
+			fOnValue = mbFlickering ? mfFlickerOnIntensity : mfFarAttenuation;
+			fOffValue = mfFlickerOffIntensity;
 		}
 		// Version 1 restores only the historical scalar; geometry stays map-authored.
 
@@ -1173,7 +1144,6 @@ kSerializeVar(mfFarAttenuation, eSerializeType_Float32)
 kSerializeVar(mfRadius, eSerializeType_Float32)
 kSerializeVar(mfSourceRadius, eSerializeType_Float32)
 kSerializeVar(mfLegacyRadius, eSerializeType_Float32)
-kSerializeVar(mlRendererMask, eSerializeType_Int32)
 
 kSerializeVar(mbFlickering,eSerializeType_Bool)
 kSerializeVar(msFlickerOffSound,eSerializeType_String)
