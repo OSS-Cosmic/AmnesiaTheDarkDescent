@@ -188,8 +188,8 @@ protected:
 	cVector3f mvSwarmPoint;
 	
 	std::vector<cMatrixf> mvBaseMatrices;
-	tVector3fList mlstFwdDirs;
-	tVector3fList mlstUpDirs;
+	std::deque<cVector3f> mlstFwdDirs;
+	std::deque<cVector3f> mlstUpDirs;
 	
 	iPhysicsBody *mpBody;
 

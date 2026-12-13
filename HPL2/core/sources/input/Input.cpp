@@ -61,7 +61,8 @@ namespace hpl
 		Log("Exiting Input Module\n");
 		Log("--------------------------------------------------------\n");
 
-		STLMapDeleteAll(m_mapActions);
+		for (auto* p : m_mapActions | std::views::values) hplDelete(p);
+		m_mapActions.clear();
 
 		if(mpKeyboard)hplDelete(mpKeyboard);
 		if(mpMouse)hplDelete(mpMouse);
@@ -214,10 +215,11 @@ namespace hpl
 
 	void cInput::RefreshGamepads()
 	{
-		tGamepadListIt it = mlstGamepads.begin();
-		for(; it!=mlstGamepads.end(); ++it)
-			mlstInputDevices.remove(*it);
-		STLDeleteAll(mlstGamepads);
+		std::erase_if(mlstInputDevices, [&](iInputDevice* pDevice) {
+			return std::ranges::find(mlstGamepads, pDevice) != mlstGamepads.end();
+		});
+		for (auto* p : mlstGamepads) hplDelete(p);
+		mlstGamepads.clear();
 
 #if USE_XINPUT
 		// First try with XInput

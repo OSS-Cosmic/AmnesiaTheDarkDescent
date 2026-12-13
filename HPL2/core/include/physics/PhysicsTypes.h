@@ -77,7 +77,7 @@ namespace hpl {
 
 	class iVerletParticleContainer;
 
-	typedef std::list<iVerletParticleContainer*> tVerletParticleContainerList;
+	typedef std::vector<iVerletParticleContainer*> tVerletParticleContainerList;
 	typedef tVerletParticleContainerList::iterator tVerletParticleContainerListIt;
 
 

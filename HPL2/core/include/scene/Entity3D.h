@@ -20,7 +20,7 @@
 #ifndef HPL_ENTITY3D_H
 #define HPL_ENTITY3D_H
 
-#include <list>
+#include <vector>
 #include "math/MathTypes.h"
 #include "system/SystemTypes.h"
 #include "scene/SceneTypes.h"
@@ -39,7 +39,7 @@ namespace hpl {
 
 	};
 
-	typedef std::list<iRenderContainerData*> tRenderContainerDataList;
+	typedef std::vector<iRenderContainerData*> tRenderContainerDataList;
 	typedef tRenderContainerDataList::iterator tRenderContainerDataListIt;
 	
 	//-----------------------------------------
@@ -106,7 +106,7 @@ namespace hpl {
 		void RemoveChild(iEntity3D *apEntity);
 		bool IsChild(iEntity3D *apEntity);
 		iEntity3D *GetEntityParent();
-		cEntity3DIterator GetChildIterator();
+		std::span<iEntity3D* const> GetChildren();
 		
 		/**
 		* The node3d child hierarchy will only work if the node child has no node parent.

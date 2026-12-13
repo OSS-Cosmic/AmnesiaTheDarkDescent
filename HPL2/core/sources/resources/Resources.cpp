@@ -87,11 +87,15 @@ namespace hpl {
 		Log("Exiting Resources Module\n");
 		Log("--------------------------------------------------------\n");
 
-		STLMapDeleteAll(m_mEntityLoaders);
-		STLMapDeleteAll(m_mAreaLoaders);
+		for (auto* p : m_mEntityLoaders | std::views::values) hplDelete(p);
+		m_mEntityLoaders.clear();
+		for (auto* p : m_mAreaLoaders | std::views::values) hplDelete(p);
+		m_mAreaLoaders.clear();
 
-		STLDeleteAll(mlstXmlDocuments);
-		STLDeleteAll(mlstBinBuffers);
+		for (auto* p : mlstXmlDocuments) hplDelete(p);
+		mlstXmlDocuments.clear();
+		for (auto* p : mlstBinBuffers) hplDelete(p);
+		mlstBinBuffers.clear();
 		
 		hplDelete(mpFontManager);
 		hplDelete(mpScriptManager);
@@ -580,7 +584,8 @@ namespace hpl {
 	void cResources::DestroyXmlDocument(tinyxml2::XMLElement* apDocRoot)
 	{
 		if(apDocRoot==NULL) return;
-		STLFindAndDelete(mlstXmlDocuments, apDocRoot->GetDocument());
+		if (auto it = std::ranges::find(mlstXmlDocuments, apDocRoot->GetDocument()); it != mlstXmlDocuments.end()) { mlstXmlDocuments.erase(it); }
+		hplDelete(apDocRoot->GetDocument());
 	}
 
 	//-----------------------------------------------------------------------
@@ -608,7 +613,8 @@ namespace hpl {
 	
 	void cResources::DestroyBinaryBuffer(cBinaryBuffer* apFile)
 	{
-		STLFindAndDelete(mlstBinBuffers,apFile);
+		if (auto it = std::ranges::find(mlstBinBuffers, apFile); it != mlstBinBuffers.end()) { mlstBinBuffers.erase(it); }
+		hplDelete(apFile);
 	}
 
 	//-----------------------------------------------------------------------

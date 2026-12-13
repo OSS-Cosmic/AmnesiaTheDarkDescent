@@ -374,7 +374,7 @@ void cModelEditor::OnPostUpdateLayout()
 
 	mpMainMenuRecent->SetEnabled(mlstRecentFiles.empty()==false);
 
-	for(tWStringListIt it=mlstRecentFiles.begin(); it!=mlstRecentFiles.end();++it)
+	for(auto it =mlstRecentFiles.begin(); it!=mlstRecentFiles.end();++it)
 	{
 		tWString sRecent = *it;
 
@@ -471,7 +471,7 @@ void cModelEditor::OnSaveConfig()
 	mpLocalConfig->SetInt("Options","UndoStackSize",(int)mpActionHandler->GetMaxUndoSize());
 
 	int i=0;
-	for(tWStringListIt it=mlstRecentFiles.begin(); it!=mlstRecentFiles.end();++it)
+	for(auto it =mlstRecentFiles.begin(); it!=mlstRecentFiles.end();++it)
 	{
 		tWString sRecent = *it;
 

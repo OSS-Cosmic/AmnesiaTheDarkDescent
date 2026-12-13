@@ -70,7 +70,8 @@ namespace hpl {
 
 	cAction::~cAction()
 	{
-		STLDeleteAll(mvSubActions);
+		for (auto* p : mvSubActions) hplDelete(p);
+		mvSubActions.clear();
 	}
 	
 	//-----------------------------------------------------------------------
@@ -117,7 +118,8 @@ namespace hpl {
 
 	void cAction::ClearSubActions()
 	{
-		STLDeleteAll(mvSubActions);
+		for (auto* p : mvSubActions) hplDelete(p);
+		mvSubActions.clear();
 	}
 
 	//-----------------------------------------------------------------------

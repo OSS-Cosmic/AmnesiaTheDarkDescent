@@ -90,7 +90,8 @@ iEditorWorld::~iEditorWorld()
 	hplDelete(mpFileWatcher);
 	mpFileWatcher = NULL;
 
-	STLDeleteAll(mlstEntityTypes);
+	for (auto* p : mlstEntityTypes) hplDelete(p);
+	mlstEntityTypes.clear();
 
 	hplDelete(mpPicker);
 	hplDelete(mpSurfacePicker);
@@ -1069,7 +1070,7 @@ void iEditorWorld::RemoveClipPlane(int alIdx, bool abDestroy)
 void iEditorWorld::ClearClipPlanes(bool abDestroyPlanes)
 {
     if(abDestroyPlanes)
-		STLDeleteAll(mvClipPlanes);
+		{ for (auto* p : mvClipPlanes) hplDelete(p); mvClipPlanes.clear(); }
 	mvClipPlanes.clear();
 
 	SetClipPlanesUpdated();
@@ -1649,7 +1650,7 @@ void iEditorWorld::AddOutlierEntity(iEntityWrapper* apEnt)
 	if(apEnt==NULL)
 		return;
 
-	mlstOutliers.remove(apEnt);
+	std::erase(mlstOutliers, apEnt);
 	mlstOutliers.push_back(apEnt);
 }
 

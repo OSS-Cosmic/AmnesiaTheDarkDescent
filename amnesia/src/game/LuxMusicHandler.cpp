@@ -204,10 +204,7 @@ void cLuxMusicHandler::RemoveEnemy(eLuxEnemyMusic aType, iLuxEnemy *apEntity)
 
 bool cLuxMusicHandler::EnemyExist(eLuxEnemyMusic aType, iLuxEnemy *apEntity)
 {
-	tLuxEnemySetIt it = m_setEnemies[aType].find(apEntity);
-	if(it == m_setEnemies[aType].end()) return false;
-
-	return true;
+	return m_setEnemies[aType].contains(apEntity);
 }
 
 //-----------------------------------------------------------------------
@@ -263,10 +260,8 @@ void cLuxMusicHandler::UpdateDangerMusic(float afTimeStep)
 	{
 		tString sMusic ="";
 		int lHighestPrio =-1;
-		cLuxEnemyIterator enemyIt = pMap->GetEnemyIterator();
-		while(enemyIt.HasNext())
+		for (iLuxEnemy* pEnemy : pMap->GetEnemies())
 		{
-			iLuxEnemy *pEnemy = enemyIt.Next();
 
 			if(pEnemy->GetHealth() <= 0 || pEnemy->IsActive()==false) continue;
 
@@ -296,10 +291,8 @@ void cLuxMusicHandler::UpdateDangerMusic(float afTimeStep)
 	else
 	{
 		bool bFound=false;
-		cLuxEnemyIterator enemyIt = pMap->GetEnemyIterator();
-		while(enemyIt.HasNext())
+		for (iLuxEnemy* pEnemy : pMap->GetEnemies())
 		{
-			iLuxEnemy *pEnemy = enemyIt.Next();
 
 			if(pEnemy->GetHealth() <= 0 || pEnemy->IsActive()==false) continue;
 
@@ -347,10 +340,8 @@ void cLuxMusicHandler::UpdateEnemyMusic(float afTimeStep, eLuxEnemyMusic aType)
 			tString sMusic = "";
 			int lMaxPrio = -9999;
 
-			tLuxEnemySetIt it = m_setEnemies[aType].begin();
-			for(; it != m_setEnemies[aType].end(); ++it)
+			for(iLuxEnemy *pEnemy : m_setEnemies[aType])
 			{
-				iLuxEnemy *pEnemy = *it;
 
 				if(pEnemy->GetMusic(aType) != "" && pEnemy->GetMusicPrio(aType) > lMaxPrio)
 				{

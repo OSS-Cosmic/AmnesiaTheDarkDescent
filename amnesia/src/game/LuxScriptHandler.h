@@ -51,7 +51,7 @@ private:
 	void InitScriptFunctions();
 	void AddFunc(const tString& asFunc, void *apFuncPtr);
 
-	static bool GetEntities(const tString& asName,tLuxEntityList &alstEntities, eLuxEntityType aType, int alSubType);
+	static bool GetEntities(const tString& asName,std::vector<iLuxEntity*> &alstEntities, eLuxEntityType aType, int alSubType);
 	static iLuxEntity* GetEntity(const tString& asName, eLuxEntityType aType, int alSubType);
 	static iPhysicsBody* GetBodyInEntity(iLuxEntity* apEntity, const tString& asName);
 

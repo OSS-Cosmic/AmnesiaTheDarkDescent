@@ -212,7 +212,8 @@ cLuxMapHandler::~cLuxMapHandler()
 	hplDelete(mpSavedGameMutex);
 	hplDelete(mpSoundCallback);
 	hplDelete(mpPostEffect_MenuBackdrop);
-	STLDeleteAll(mlstMaps);
+	for (auto* p : mlstMaps) hplDelete(p);
+	mlstMaps.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -307,7 +308,8 @@ void cLuxMapHandler::Reset()
 	cSound *pSound = gpBase->mpEngine->GetSound();
 	pSound->GetSoundHandler()->StopAll(eSoundEntryType_All);
 
-	STLDeleteAll(mlstMaps);
+	for (auto* p : mlstMaps) hplDelete(p);
+	mlstMaps.clear();
 	mpCurrentMap = NULL;
 
 	ResumeSoundsAndMusic(); //Make sure that all sounds and music are resumed!
@@ -507,7 +509,8 @@ void cLuxMapHandler::DestroyMap(cLuxMap* apMap, bool abLoadingSaveGame)
 	//If the map do me destroyed is current, make sure it is not current
 	if(mpCurrentMap == apMap) SetCurrentMap(NULL, abLoadingSaveGame, false,"");
 
-    STLFindAndDelete(mlstMaps,apMap);
+    if (auto it = std::ranges::find(mlstMaps, apMap); it != mlstMaps.end()) { mlstMaps.erase(it); }
+    hplDelete(apMap);
 }
 
 //-----------------------------------------------------------------------

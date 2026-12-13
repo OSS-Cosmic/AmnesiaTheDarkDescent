@@ -121,9 +121,9 @@ namespace hpl {
 
 	//------------------------------------------------------------------------
 
-	cSaveObjectIterator cSaveObjectHandler::GetIterator()
+	const tSaveObjectMap& cSaveObjectHandler::GetSaveObjects()
 	{
-		return cSaveObjectIterator(&m_mapSaveObjects);
+		return m_mapSaveObjects;
 	}
 	
 	//------------------------------------------------------------------------
@@ -185,9 +185,9 @@ namespace hpl {
 		m_mapSaveData.insert(tSaveDataMap::value_type(pData->GetSaveCreatePrio(), pData));
 	}
 
-	cSaveDataIterator cSaveDataHandler::GetIterator()
+	const tSaveDataMap& cSaveDataHandler::GetSaveData()
 	{
-		return cSaveDataIterator(&m_mapSaveData);
+		return m_mapSaveData;
 	}
 
 	void cSaveDataHandler::Clear()
@@ -213,9 +213,30 @@ namespace hpl {
 		Add(pData);
 	}
 
+	namespace {
+		// Serializer view over the save data map: yields a pointer to each mapped iSaveData*.
+		class cSaveDataMapIterator : public iContainerIterator
+		{
+		public:
+			explicit cSaveDataMapIterator(tSaveDataMap* apMap) : mIt(apMap->begin()), mEnd(apMap->end()) {}
+
+			bool HasNext() override { return mIt != mEnd; }
+
+			void* NextPtr() override
+			{
+				if(mIt == mEnd) return nullptr;
+				return &(mIt++)->second;
+			}
+
+		private:
+			tSaveDataMapIt mIt;
+			tSaveDataMapIt mEnd;
+		};
+	}
+
 	iContainerIterator* cSaveDataHandler::CreateIteratorPtr()
 	{
-		return hplNew( cSaveDataIterator, (&m_mapSaveData) );
+		return hplNew( cSaveDataMapIterator, (&m_mapSaveData) );
 	}
 
 	//------------------------------------------------------------------------

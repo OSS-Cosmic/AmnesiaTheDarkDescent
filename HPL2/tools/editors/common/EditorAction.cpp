@@ -86,7 +86,8 @@ cEditorActionCompoundAction::cEditorActionCompoundAction(const tString& asName) 
 
 cEditorActionCompoundAction::~cEditorActionCompoundAction()
 {
-    STLDeleteAll(mvSubActions);
+    for (auto* p : mvSubActions) hplDelete(p);
+    mvSubActions.clear();
 }
 
 //---------------------------------------------------------------------
@@ -233,7 +234,8 @@ iEditorActionAggregateAddComponents::iEditorActionAggregateAddComponents(iEditor
 
 iEditorActionAggregateAddComponents::~iEditorActionAggregateAddComponents()
 {
-	STLDeleteAll(mvOldAggregateData);
+	for (auto* p : mvOldAggregateData) hplDelete(p);
+	mvOldAggregateData.clear();
 }
 
 //---------------------------------------------------------------------
@@ -330,7 +332,8 @@ iEditorActionAggregateRemoveComponents::iEditorActionAggregateRemoveComponents(i
 
 iEditorActionAggregateRemoveComponents::~iEditorActionAggregateRemoveComponents()
 {
-	STLDeleteAll(mvOldAggregateData);
+	for (auto* p : mvOldAggregateData) hplDelete(p);
+	mvOldAggregateData.clear();
 }
 
 //---------------------------------------------------------------------

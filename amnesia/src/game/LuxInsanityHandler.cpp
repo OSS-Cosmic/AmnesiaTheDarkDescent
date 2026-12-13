@@ -705,7 +705,8 @@ cLuxInsanityHandler::cLuxInsanityHandler() : iLuxUpdateable("LuxInsanityHandler"
 
 cLuxInsanityHandler::~cLuxInsanityHandler()
 {
-	STLDeleteAll(mvEvents);
+	for (auto* p : mvEvents) hplDelete(p);
+	mvEvents.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -909,7 +910,8 @@ void cLuxInsanityHandler::ReloadEvents()
 {
 	Reset();
 
-	STLDeleteAll(mvEvents);
+	for (auto* p : mvEvents) hplDelete(p);
+	mvEvents.clear();
 	mvEvents.clear();
 
 	tString sEventFile = gpBase->mpGameCfg->GetString("Insanity", "EventsFile", "");

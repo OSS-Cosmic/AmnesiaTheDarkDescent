@@ -205,38 +205,38 @@ enum eEditorEntityLightType
 
 //-------------------------------------------------------------
 
-typedef std::list<iEditorAction*>	tEditorActionList;
+typedef std::deque<iEditorAction*>	tEditorActionList;
 typedef tEditorActionList::iterator	tEditorActionListIt;
 
 typedef std::vector<cCamera*>		tCameraVec;
 typedef tCameraVec::iterator		tCameraVecIt;
 
-typedef std::list<iEditorWindow*>	tEditorWindowList;
+typedef std::vector<iEditorWindow*>	tEditorWindowList;
 typedef tEditorWindowList::iterator tEditorWindowListIt;
 
 typedef std::vector<iEditorEditMode*> tEditorEditModeVec;
 typedef tEditorEditModeVec::iterator  tEditorEditModeVecIt;
 
-typedef std::list<iEntityWrapperType*>	tEntityTypeList;
+typedef std::vector<iEntityWrapperType*>	tEntityTypeList;
 typedef tEntityTypeList::iterator		tEntityTypeListIt;
 
 typedef std::vector<iEntityWrapper*> tEntityWrapperVec;
 typedef tEntityWrapperVec::iterator tEntityWrapperVecIt;
 
-typedef std::list<iEntityWrapper*> tEntityWrapperList;
+typedef std::vector<iEntityWrapper*> tEntityWrapperList;
 typedef tEntityWrapperList::iterator tEntityWrapperListIt;
 
 typedef std::map<unsigned int, iEntityWrapper*> tEntityWrapperMap;
 typedef tEntityWrapperMap::const_iterator tEntityWrapperMapConstIt;
 typedef tEntityWrapperMap::iterator tEntityWrapperMapIt;
 
-typedef std::list<cEntityWrapperStaticObject*> tEntityStaticObjectList;
+typedef std::vector<cEntityWrapperStaticObject*> tEntityStaticObjectList;
 typedef tEntityStaticObjectList::iterator tEntityStaticObjectListIt;
 
 typedef std::vector<iEntityWrapperData*> tEntityDataVec;
 typedef tEntityDataVec::iterator tEntityDataVecIt;
 
-typedef std::list<cEntityWrapperBodyShape*> tEntityWrapperBodyShapeList;
+typedef std::vector<cEntityWrapperBodyShape*> tEntityWrapperBodyShapeList;
 typedef tEntityWrapperBodyShapeList::iterator tEntityWrapperBodyShapeListIt;
 
 typedef std::map<tWString, iEditorObjectIndexDir*> tIndexDirMap;

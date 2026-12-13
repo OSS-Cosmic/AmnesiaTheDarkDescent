@@ -198,7 +198,7 @@ void cMaterialEditor::OnLoadConfig()
 
 		if(cPlatform::FileExists(sRecent))
 		{
-			tWStringListIt itFoundString = find(mlstRecentFiles.begin(),mlstRecentFiles.end(), sRecent);
+			auto itFoundString = find(mlstRecentFiles.begin(),mlstRecentFiles.end(), sRecent);
 			if(itFoundString==mlstRecentFiles.end())
 				mlstRecentFiles.push_back(sRecent);
 		}
@@ -234,7 +234,7 @@ void cMaterialEditor::OnSaveConfig()
 
 	// Save recent file names
 	int i=0;
-	for(tWStringListIt it=mlstRecentFiles.begin(); it!=mlstRecentFiles.end();++it)
+	for(auto it =mlstRecentFiles.begin(); it!=mlstRecentFiles.end();++it)
 	{
 		tWString sRecent = *it;
 

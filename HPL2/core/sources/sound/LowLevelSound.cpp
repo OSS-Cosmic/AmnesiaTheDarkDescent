@@ -47,8 +47,10 @@ namespace hpl {
 
 	iLowLevelSound::~iLowLevelSound()
 	{
-		STLDeleteAll(mvSoundDevices);
-		STLDeleteAll(mlstSoundEnv);
+		for (auto* p : mvSoundDevices) hplDelete(p);
+		mvSoundDevices.clear();
+		for (auto* p : mlstSoundEnv) hplDelete(p);
+		mlstSoundEnv.clear();
 	}
 
 	//-----------------------------------------------------------------------
@@ -77,7 +79,8 @@ namespace hpl {
 	{ 
 		Log(" Destroy %d\n",apSoundEnv);
 
-		STLFindAndDelete(mlstSoundEnv,apSoundEnv);
+		if (auto it = std::ranges::find(mlstSoundEnv, apSoundEnv); it != mlstSoundEnv.end()) { mlstSoundEnv.erase(it); }
+		hplDelete(apSoundEnv);
 	}*/
 
 	//-----------------------------------------------------------------------

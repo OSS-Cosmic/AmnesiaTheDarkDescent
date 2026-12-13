@@ -486,7 +486,7 @@ void iLuxProp_CritterBase::UpdateMesh(float afTimeStep)
 	if(mlstFwdDirs.empty()==false)
 	{
 		cVector3f vTotalFwd=0;
-		for(tVector3fListIt it = mlstFwdDirs.begin(); it != mlstFwdDirs.end(); ++it)
+		for(auto it = mlstFwdDirs.begin(); it != mlstFwdDirs.end(); ++it)
 		{
 			vTotalFwd += *it;
 		}
@@ -499,7 +499,7 @@ void iLuxProp_CritterBase::UpdateMesh(float afTimeStep)
 	mlstUpDirs.push_back(mvGroundNormal);
 	if(mlstUpDirs.size() > 40) mlstUpDirs.pop_front();
 	cVector3f vTotalUp=0;
-	for(tVector3fListIt it = mlstUpDirs.begin(); it != mlstUpDirs.end(); ++it)
+	for(auto it = mlstUpDirs.begin(); it != mlstUpDirs.end(); ++it)
 	{
 		vTotalUp += *it;
 	}	

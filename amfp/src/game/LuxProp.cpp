@@ -278,7 +278,8 @@ iLuxProp::~iLuxProp()
 
 	////////////////////
 	// Connections
-	STLDeleteAll(mvInteractConnections);
+	for (auto* p : mvInteractConnections) hplDelete(p);
+	mvInteractConnections.clear();
 
 
 	////////////////////
@@ -366,7 +367,8 @@ void iLuxProp::SetupAfterLoad(cWorld *apWorld)
 	//Get the main body if any
 	if(msMainBodyName != "")
 	{
-		mpMainBody = (iPhysicsBody*)STLFindByName(mvBodies,msName + "_"+ msMainBodyName);
+		auto itFound = std::ranges::find_if(mvBodies, [&](auto* p) { return p->GetName() == msName + "_"+ msMainBodyName; });
+		mpMainBody = (itFound != mvBodies.end() ? *itFound : nullptr);
         if(mpMainBody == NULL)
 		{
 			Warning("Could not find main physics body '%s'\n", msName.c_str());
@@ -1084,12 +1086,14 @@ iLuxInteractConnection* iLuxProp::GetInteractionConnectionFromIndex(int alIndex)
 
 iLuxInteractConnection* iLuxProp::GetInteractionConnectionFromName(const tString& asName)
 {
-	return (iLuxInteractConnection*)STLFindByName(mvInteractConnections, asName);
+	auto itFound = std::ranges::find_if(mvInteractConnections, [&](auto* p) { return p->GetName() == asName; });
+	return (itFound != mvInteractConnections.end() ? *itFound : nullptr);
 }
 
 void iLuxProp::DestroyInteractConnection(iLuxInteractConnection *apConnection)
 {
-	STLFindAndDelete(mvInteractConnections, apConnection);
+	if (auto it = std::ranges::find(mvInteractConnections, apConnection); it != mvInteractConnections.end()) { mvInteractConnections.erase(it); }
+	hplDelete(apConnection);
 }
 
 //-----------------------------------------------------------------------

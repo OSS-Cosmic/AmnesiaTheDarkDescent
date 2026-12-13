@@ -105,7 +105,8 @@ namespace hpl {
 	
 	cHplMapShapeBody::~cHplMapShapeBody()
 	{
-		STLDeleteAll(mvColliders);
+		for (auto* p : mvColliders) hplDelete(p);
+		mvColliders.clear();
 	}
 	
 	//-----------------------------------------------------------------------
@@ -395,7 +396,8 @@ namespace hpl {
 
 		//////////////////////////////
 		// Final clean up
-		STLDeleteAll(mlstStaticShapeBodies);
+		for (auto* p : mlstStaticShapeBodies) hplDelete(p);
+		mlstStaticShapeBodies.clear();
 
 		lDeltaTime = cPlatform::GetApplicationTime() - lLoadStartTime;
 		if(gbLogTiming) Log("  Total: %d ms\n", lDeltaTime);
@@ -1176,8 +1178,10 @@ namespace hpl {
 		
 		/////////////////////////////////
 		//Clean up
-        STLDeleteAll(lstMeshEntities);
-		STLDeleteAll(mlstTempStaticUserData);
+        for (auto* p : lstMeshEntities) hplDelete(p);
+        lstMeshEntities.clear();
+		for (auto* p : mlstTempStaticUserData) hplDelete(p);
+		mlstTempStaticUserData.clear();
 		hplDelete(pTempContainer);
 	}
 

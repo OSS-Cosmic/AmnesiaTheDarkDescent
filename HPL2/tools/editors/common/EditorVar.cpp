@@ -1080,7 +1080,8 @@ cEditorClassInstance::cEditorClassInstance(iEditorClass* apClass)
 
 cEditorClassInstance::~cEditorClassInstance()
 {
-	STLDeleteAll(mvVars);
+	for (auto* p : mvVars) hplDelete(p);
+	mvVars.clear();
 }
 
 //-------------------------------------------------------------------
@@ -1257,7 +1258,8 @@ cEditorVarInputPanel::cEditorVarInputPanel(cEditorClassInstance* apClass)
 
 cEditorVarInputPanel::~cEditorVarInputPanel()
 {
-	STLDeleteAll(mvInputs);
+	for (auto* p : mvInputs) hplDelete(p);
+	mvInputs.clear();
 
 	cGuiSet* pSet = mpHandle->GetSet();
 	pSet->DestroyWidget(mpHandle, true);

@@ -78,7 +78,8 @@ iLuxEntity::~iLuxEntity()
 		pParent->RemoveCollideCallbackInstantly(this);
 	}
 
-	STLDeleteAll(mvConnections);
+	for (auto* p : mvConnections) hplDelete(p);
+	mvConnections.clear();
 
 	DestroyCollideCallbacks();
 }
@@ -161,7 +162,7 @@ void iLuxEntity::AddCollideCallbackParent(iLuxCollideCallbackContainer* apCallba
 
 void iLuxEntity::RemoveCollideCallbackParent(iLuxCollideCallbackContainer* apCallback)
 {
-	STLFindAndRemove(mlstCollideCallbackParents, apCallback);
+	if (auto it = std::ranges::find(mlstCollideCallbackParents, apCallback); it != mlstCollideCallbackParents.end()) { mlstCollideCallbackParents.erase(it); }
 }
 
 //-----------------------------------------------------------------------

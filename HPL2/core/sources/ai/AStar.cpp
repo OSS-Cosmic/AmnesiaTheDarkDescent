@@ -69,8 +69,10 @@ namespace hpl {
 
 	cAStarHandler::~cAStarHandler()
 	{
-		STLDeleteAll(m_setClosedList);
-		STLDeleteAll(m_setOpenList);
+		for (auto* p : m_setClosedList) hplDelete(p);
+		m_setClosedList.clear();
+		for (auto* p : m_setOpenList) hplDelete(p);
+		m_setOpenList.clear();
 	}
 
 	//-----------------------------------------------------------------------
@@ -97,8 +99,10 @@ namespace hpl {
 		////////////////////////////////////////////////
 		//Reset all variables
 		//These should just be cleared and pools used instead.
-		STLDeleteAll(m_setClosedList);
-		STLDeleteAll(m_setOpenList);
+		for (auto* p : m_setClosedList) hplDelete(p);
+		m_setClosedList.clear();
+		for (auto* p : m_setOpenList) hplDelete(p);
+		m_setOpenList.clear();
 		m_setGoalNodes.clear();
 		mpGoalNode=NULL;
 

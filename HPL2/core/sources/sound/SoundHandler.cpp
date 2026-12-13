@@ -487,7 +487,8 @@ namespace hpl {
 
 	cSoundHandler::~cSoundHandler()
 	{
-		STLDeleteAll(m_lstSoundEntries);
+		for (auto* p : m_lstSoundEntries) hplDelete(p);
+		m_lstSoundEntries.clear();
 	}
 
 	//-----------------------------------------------------------------------

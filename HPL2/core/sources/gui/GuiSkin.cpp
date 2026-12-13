@@ -79,7 +79,8 @@ namespace hpl {
 			if(mvGfxElements[i]) mpGui->DestroyGfx(mvGfxElements[i]);
 		}
 
-		STLDeleteAll(mvFonts);
+		for (auto* p : mvFonts) hplDelete(p);
+		mvFonts.clear();
 	}
 
 	//-----------------------------------------------------------------------

@@ -97,20 +97,27 @@ cLuxMap::cLuxMap(const tString& asName)
 
 cLuxMap::~cLuxMap()
 {
-	STLDeleteAll(mlstTimers);
+	for (auto* p : mlstTimers) hplDelete(p);
+	mlstTimers.clear();
 	
-	STLDeleteAll(mlstLampLightConnections);
+	for (auto* p : mlstLampLightConnections) hplDelete(p);
+	mlstLampLightConnections.clear();
 
 
 	mbDeletingAllWorldEntities = true;
-	STLDeleteAll(mlstEntities);
+	for (auto* p : mlstEntities) hplDelete(p);
+	mlstEntities.clear();
 	mbDeletingAllWorldEntities = false;
 	
 
-	STLMapDeleteAll(m_mapPlayerStartNodes);
-	STLMapDeleteAll(m_mapPosNodes);
-	STLDeleteAll(mlstUseItemCallbacks);
-	STLDeleteAll(mlstDissolveEntities);
+	for (auto* p : m_mapPlayerStartNodes | std::views::values) hplDelete(p);
+	m_mapPlayerStartNodes.clear();
+	for (auto* p : m_mapPosNodes | std::views::values) hplDelete(p);
+	m_mapPosNodes.clear();
+	for (auto* p : mlstUseItemCallbacks) hplDelete(p);
+	mlstUseItemCallbacks.clear();
+	for (auto* p : mlstDissolveEntities) hplDelete(p);
+	mlstDissolveEntities.clear();
 
 	mpEngine->GetScene()->DestroyWorld(mpWorld);
 
@@ -235,9 +242,8 @@ bool cLuxMap::LoadFromFile(const tString & asFile, bool abLoadEntities)
 		
 		/////////////////////
 		// Go through all entities
-		for (tLuxEntityListIt entityIt = mlstEntities.begin(); entityIt != mlstEntities.end(); ++entityIt)
+		for(iLuxEntity *pEntity : mlstEntities)
 		{
-			iLuxEntity *pEntity = *entityIt;
 
 			eLuxEntityType entityType = pEntity->GetEntityType();
 
@@ -323,10 +329,8 @@ bool cLuxMap::LoadFromFile(const tString & asFile, bool abLoadEntities)
 void cLuxMap::AfterWorldLoadEntitySetup()
 {
 	//Extra setup for entities
-	tLuxEntityListIt entityIt = mlstEntities.begin();
-	for(; entityIt != mlstEntities.end(); ++entityIt)
+	for(iLuxEntity *pEntity : mlstEntities)
 	{
-		iLuxEntity *pEntity = *entityIt;
 
 		pEntity->AfterWorldLoad();
 	}
@@ -338,10 +342,8 @@ void cLuxMap::OnEnter(bool abRunScript, bool abFirstTime)
 {
 	///////////////
 	//On world load for all entities
-	tLuxEntityListIt entityIt = mlstEntities.begin();
-	for(; entityIt != mlstEntities.end(); ++entityIt)
+	for(iLuxEntity *pEntity : mlstEntities)
 	{
-		iLuxEntity *pEntity = *entityIt;
 
 		pEntity->OnMapEnter();
 	}
@@ -387,10 +389,11 @@ void cLuxMap::Update(float afTimeStep)
 
 	////////////////////////////////////
 	// Iterate entities
-	tLuxEntityListIt entityIt = mlstEntities.begin();
-	for(; entityIt != mlstEntities.end(); ++entityIt)
+	// Index loop: UpdateLogic may create entities (scripts, critter death, breaking props),
+	// which appends to mlstEntities and would invalidate iterators.
+	for(size_t i = 0; i < mlstEntities.size(); ++i)
 	{
-		iLuxEntity *pEntity = *entityIt;
+		iLuxEntity *pEntity = mlstEntities[i];
 
         if(pEntity->IsActive()) 
 			pEntity->UpdateLogic(afTimeStep);
@@ -461,10 +464,8 @@ void cLuxMap::OnRenderSolid(DebugDraw* apDebugDraw)
 {
 	if(gpBase->mpDebugHandler->GetShowEntityInfo()==false) return;
 
-	tLuxEntityListIt entityIt = mlstEntities.begin();
-	for(; entityIt != mlstEntities.end(); ++entityIt)
+	for(iLuxEntity *pEntity : mlstEntities)
 	{
-		iLuxEntity *pEntity = *entityIt;
 
 		if(pEntity->IsActive())
 			pEntity->OnRenderSolid(apDebugDraw);
@@ -541,10 +542,8 @@ void cLuxMap::LoadCheckPoint()
 
 	//////////////////////////////
 	// Enemies
-	tLuxEnemyListIt it = mlstEnemies.begin(); 
-	for(; it != mlstEnemies.end(); ++it)
+	for(iLuxEnemy *pEnemy : mlstEnemies)
 	{
-		iLuxEnemy *pEnemy = *it;
 		pEnemy->SetActive(false);
 		pEnemy->ResetProperties();
 	}
@@ -588,12 +587,15 @@ void cLuxMap::CreateEntity(const tString& asName, const tString& asFile, const c
 
 void cLuxMap::DestroyAllEntities()
 {
-	STLDeleteAll(mlstTimers);
+	for (auto* p : mlstTimers) hplDelete(p);
+	mlstTimers.clear();
 
-	STLDeleteAll(mlstLampLightConnections);//Since these depend on entities, destroy...
+	for (auto* p : mlstLampLightConnections) hplDelete(p);
+	mlstLampLightConnections.clear();//Since these depend on entities, destroy...
 
 	mbDeletingAllWorldEntities = true;
-	STLDeleteAll(mlstEntities);
+	for (auto* p : mlstEntities) hplDelete(p);
+	mlstEntities.clear();
 	mbDeletingAllWorldEntities = false;
 	
 	m_mapEntitiesByID.clear();
@@ -615,8 +617,8 @@ void cLuxMap::AddEntity(iLuxEntity *apEntity)
 	if(sLowerName != "" && m_mapEntitiesByName.find(sLowerName) != m_mapEntitiesByName.end())
 		Warning("Map '%s': more than one entity is named '%s'; lookups by name pick one of them.\n",
 				msName.c_str(), apEntity->GetName().c_str());
-	m_mapEntitiesByName.insert(tLuxEntityNameMap::value_type(sLowerName, apEntity));
-	m_mapEntitiesByID.insert(tLuxEntityIDMap::value_type(apEntity->GetID(), apEntity));
+	m_mapEntitiesByName.insert(std::multimap<tString, iLuxEntity*>::value_type(sLowerName, apEntity));
+	m_mapEntitiesByID.insert(std::multimap<int, iLuxEntity*>::value_type(apEntity->GetID(), apEntity));
 	mlstEntities.push_back(apEntity);
 
 	mpLatestAddedEntity = apEntity;
@@ -650,7 +652,7 @@ void cLuxMap::DestroyEntity(iLuxEntity *apEntity)
 
 iLuxEntity *cLuxMap::GetEntityByName(const tString& asName, eLuxEntityType aType, int alSubType)
 {
-	tLuxEntityNameMapIt it = m_mapEntitiesByName.find(cString::ToLowerCase(asName));
+	auto it = m_mapEntitiesByName.find(cString::ToLowerCase(asName));
 	if(it == m_mapEntitiesByName.end()) return NULL;
 
 	iLuxEntity *pEntity = it->second;
@@ -661,7 +663,7 @@ iLuxEntity *cLuxMap::GetEntityByName(const tString& asName, eLuxEntityType aType
 
 iLuxEntity *cLuxMap::GetEntityByID(int alID, eLuxEntityType aType, int alSubType)
 {
-	tLuxEntityIDMapIt it = m_mapEntitiesByID.find(alID);
+	auto it = m_mapEntitiesByID.find(alID);
 	if(it == m_mapEntitiesByID.end()) return NULL;
 
 	iLuxEntity *pEntity = it->second;
@@ -675,10 +677,8 @@ iLuxEntity *cLuxMap::GetEntityByID(int alID, eLuxEntityType aType, int alSubType
 
 bool cLuxMap::EntityExists(iLuxEntity *apEntity)
 {
-	tLuxEntityListIt entityIt = mlstEntities.begin();
-	for(; entityIt != mlstEntities.end(); ++entityIt)
+	for(iLuxEntity *pEntity : mlstEntities)
 	{
-		iLuxEntity *pEntity = *entityIt;
 		if(pEntity == apEntity) return true; 
 	}
 
@@ -687,16 +687,16 @@ bool cLuxMap::EntityExists(iLuxEntity *apEntity)
 
 //-----------------------------------------------------------------------
 
-cLuxEntityIterator cLuxMap::GetEntityIterator()
+std::span<iLuxEntity* const> cLuxMap::GetEntities()
 {
-	return cLuxEntityIterator(&mlstEntities);
+	return mlstEntities;
 }
 
 //-----------------------------------------------------------------------
 
-cLuxEnemyIterator cLuxMap::GetEnemyIterator()
+std::span<iLuxEnemy* const> cLuxMap::GetEnemies()
 {
-	return cLuxEnemyIterator(&mlstEnemies);
+	return mlstEnemies;
 }
 
 //-----------------------------------------------------------------------
@@ -704,10 +704,8 @@ cLuxEnemyIterator cLuxMap::GetEnemyIterator()
 void cLuxMap::BroadcastEnemyMessage(eLuxEnemyMessage aType, bool abHasPosition, const cVector3f& avPos, float afRadius,
 									float afTime, bool abLocalScope, const cVector3f& avX,float afX, int alX)
 {
-	tLuxEnemyListIt it = mlstEnemies.begin();
-	for(; it != mlstEnemies.end(); ++it)
+	for(iLuxEnemy *pEnemy : mlstEnemies)
 	{
-		iLuxEnemy *pEnemy = *it;
 		if(pEnemy->IsActive()==false) continue;
 
 		////////////////////////////////
@@ -731,10 +729,8 @@ void cLuxMap::BroadcastEnemyMessage(eLuxEnemyMessage aType, bool abHasPosition, 
 
 void cLuxMap::BroadcastEnemySoundMessage(const cVector3f& avPos, float afVolume ,float afMinDist, float afMaxDist)
 {
-	cLuxEnemyIterator it =GetEnemyIterator();
-	while(it.HasNext())
+	for (iLuxEnemy* pEnemy : GetEnemies())
 	{
-		iLuxEnemy *pEnemy = it.Next();
 		if(pEnemy->IsActive()==false) continue;
 
 		/////////////////////////
@@ -765,10 +761,8 @@ void cLuxMap::BroadcastEnemySoundMessage(const cVector3f& avPos, float afVolume 
 int cLuxMap::GetInRangeEnemyNum()
 {
 	int lNum =0;
-	cLuxEnemyIterator it =GetEnemyIterator();
-	while(it.HasNext())
+	for (iLuxEnemy* pEnemy : GetEnemies())
 	{
-		iLuxEnemy *pEnemy = it.Next();
 		if(pEnemy->IsActive()==false) continue;
 		if(pEnemy->GetPlayerInRange()==false) continue;
 		
@@ -782,10 +776,8 @@ int cLuxMap::GetInRangeEnemyNum()
 
 bool cLuxMap::AINodeIsUsedAsGoal(cAINode *apNode)
 {
-	cLuxEnemyIterator it =GetEnemyIterator();
-	while(it.HasNext())
+	for (iLuxEnemy* pEnemy : GetEnemies())
 	{
-		iLuxEnemy *pEnemy = it.Next();
 
 		tAINodeList *pNodeList = pEnemy->GetPathFinder()->GetNodeList();
 		if(pNodeList->empty()) continue;
@@ -882,10 +874,9 @@ void cLuxMap::DestroyAllRopes()
 	/////////////////////////////
 	//Put all ropes in temporary list
 	tRopeEntityList lstRopes; 
-	cRopeEntityIterator ropeIt = mpWorld->GetRopeEntityIterator();
-	while(ropeIt.HasNext())
+	for (auto* pItem : mpWorld->GetRopeEntities())
 	{
-		lstRopes.push_back(ropeIt.Next());
+		lstRopes.push_back(pItem);
 	}
 
 	/////////////////////////////
@@ -1248,9 +1239,8 @@ void cLuxMap::CalculateTotalCompletionAmount()
 
 	////////////////
 	//Entities
-	for(tLuxEntityListIt entityIt = mlstEntities.begin(); entityIt != mlstEntities.end(); ++entityIt)
+	for(iLuxEntity *pEntity : mlstEntities)
 	{
-		iLuxEntity *pEntity = *entityIt;
 		
 		eLuxEntityType entityType = pEntity->GetEntityType();
 		
@@ -1300,10 +1290,8 @@ int cLuxMap::GetFreeEntityID()
 	int lEntId =0;
 
 	//Iterate the IDs until a free is found
-	tLuxEntityIDMapIt it = m_mapEntitiesByID.begin();
-	for(; it != m_mapEntitiesByID.end(); ++it)
+	for(int lId : m_mapEntitiesByID | std::views::keys)
 	{
-		int lId = it->first;
 		
 		if(lId != lEntId) return lEntId;
 		++lEntId;
@@ -1316,10 +1304,10 @@ int cLuxMap::GetFreeEntityID()
 
 void cLuxMap::UpdateToBeDesotroyedEntities(bool abUseCallbacks)
 {
-	tLuxEntityListIt entityIt = mlstToBeDestroyedEntities.begin();
-	for(; entityIt != mlstToBeDestroyedEntities.end(); ++entityIt)
+	// Deleting an entity can queue more for destruction (e.g. attached props), so drain in batches.
+	while(!mlstToBeDestroyedEntities.empty())
+	for(iLuxEntity *pEntity : std::exchange(mlstToBeDestroyedEntities, {}))
 	{
-		iLuxEntity *pEntity = *entityIt;
 
 		if(abUseCallbacks)
 		{
@@ -1327,15 +1315,15 @@ void cLuxMap::UpdateToBeDesotroyedEntities(bool abUseCallbacks)
 			pEntity->BeforeEntityDestruction();
 		}
 		
-		STLFindAndRemove(mlstEntities, pEntity);
-		STLMapFindAndRemove(m_mapEntitiesByName, pEntity);
-		STLMapFindAndRemove(m_mapEntitiesByID, pEntity);
+		if (auto it = std::ranges::find(mlstEntities, pEntity); it != mlstEntities.end()) { mlstEntities.erase(it); }
+		std::erase_if(m_mapEntitiesByName, [&](const auto& kv) { return kv.second == pEntity; });
+		std::erase_if(m_mapEntitiesByID, [&](const auto& kv) { return kv.second == pEntity; });
 
 		//Extra remove for enemies
 		if(pEntity->GetEntityType() == eLuxEntityType_Enemy)
 		{
 			iLuxEnemy *pEnemy = static_cast<iLuxEnemy*>(pEntity);
-			STLFindAndRemove(mlstEnemies, pEnemy);
+			if (auto it = std::ranges::find(mlstEnemies, pEnemy); it != mlstEnemies.end()) { mlstEnemies.erase(it); }
 		}
 		//Extra remove for sticky areas
 		else if(pEntity->GetEntityType() == eLuxEntityType_Area)
@@ -1343,14 +1331,12 @@ void cLuxMap::UpdateToBeDesotroyedEntities(bool abUseCallbacks)
 			iLuxArea *pArea = static_cast<iLuxArea*>(pEntity);
 			if(pArea->GetAreaType() == eLuxAreaType_Sticky)
 			{
-				STLFindAndRemove(mlstStickyAreas, static_cast<cLuxArea_Sticky*>(pArea));
+				if (auto it = std::ranges::find(mlstStickyAreas, static_cast<cLuxArea_Sticky*>(pArea)); it != mlstStickyAreas.end()) { mlstStickyAreas.erase(it); }
 			}
 		}
 
 		hplDelete(pEntity);
 	}
-
-	mlstToBeDestroyedEntities.clear();
 }
 //-----------------------------------------------------------------------
 
@@ -1368,20 +1354,22 @@ void cLuxMap::UpdateTimers(float afTimeStep)
 
 	//////////////////////
 	// See if any timers should be deleted / called
-	for(tLuxEventTimerListIt it= mlstTimers.begin(); it != mlstTimers.end(); )
+	// Index loop: a timer callback may add timers, which would invalidate iterators.
+	// Removal from callbacks is deferred through mbDestroyMe, so only appends happen here.
+	for(size_t i = 0; i < mlstTimers.size(); )
 	{
-		cLuxEventTimer *pTimer = *it;
+		cLuxEventTimer *pTimer = mlstTimers[i];
 
 		if(pTimer->mfCount <=0 && pTimer->mbDestroyMe==false)
 		{
 			RunTimer(pTimer->msFunction, pTimer->msName);
-			it = mlstTimers.erase(it);
+			mlstTimers.erase(mlstTimers.begin() + i);
 			hplDelete(pTimer);
 			
 		}
 		else
 		{
-			++it;
+			++i;
 		}
 	}
 	
@@ -1449,10 +1437,8 @@ void cLuxMap::UpdateCheckCommentaryIconActive(float afTimeStep)
 
 	//////////////////////////////
 	//Go through all entities and set commentary icons with proper active value
-	tLuxEntityListIt entityIt = mlstEntities.begin();
-	for(; entityIt != mlstEntities.end(); ++entityIt)
+	for(iLuxEntity *pEntity : mlstEntities)
 	{
-		iLuxEntity *pEntity = *entityIt;
 
 		if(pEntity->GetEntityType() == eLuxEntityType_CommentaryIcon)
 		{

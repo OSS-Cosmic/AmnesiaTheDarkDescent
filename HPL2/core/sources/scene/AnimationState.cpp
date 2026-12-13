@@ -68,7 +68,8 @@ namespace hpl {
 
 	cAnimationState::~cAnimationState()
 	{
-		STLDeleteAll(mvEvents);
+		for (auto* p : mvEvents) hplDelete(p);
+		mvEvents.clear();
 
 		//if no animation manger, then it means that the animation should not be destroyed by the state.
 		if(mpAnimationManager)

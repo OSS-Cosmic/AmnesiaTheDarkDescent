@@ -138,12 +138,9 @@ namespace hpl {
 
 		///////////////////////////
 		//Remove connected characters
-		tCharacterBodyListIt it = mlstConnectedCharBodies.begin();
-		for(; it != mlstConnectedCharBodies.end(); ++it)
-		{
-			iCharacterBody *pCharBody = *it;
+		//DisconnectBody calls back into RemoveConnectedCharacter, so take the list first.
+		for(iCharacterBody* pCharBody : std::exchange(mlstConnectedCharBodies, {}))
 			pCharBody->DisconnectBody();
-		}
 
 		///////////////////////////
 		//Remove from verlet container
@@ -525,7 +522,7 @@ namespace hpl {
 	{
 		if(mbDestroying) return;
 
-		STLFindAndRemove(mlstConnectedCharBodies,apCharBody);
+		if (auto it = std::ranges::find(mlstConnectedCharBodies, apCharBody); it != mlstConnectedCharBodies.end()) { mlstConnectedCharBodies.erase(it); }
 	}
 
 	//-----------------------------------------------------------------------

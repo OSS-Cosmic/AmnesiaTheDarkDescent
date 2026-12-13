@@ -327,10 +327,8 @@ void cLuxProp_SwingDoor::OnResetProperties()
 
 		/////////////////////////////////////////
 		// Check what children math mesh entity sub entities
-		cEntity3DIterator entIt = pBody->GetChildIterator();
-		while(entIt.HasNext())
+		for (iEntity3D* pEntity : pBody->GetChildren())
 		{
-			iEntity3D *pEntity = entIt.Next();
 			for(int j=0; j<mpMeshEntity->GetSubMeshEntityNum(); ++j)
 			{
 				cSubMeshEntity *pMeshEnt = mpMeshEntity->GetSubMeshEntity(j);
@@ -443,10 +441,8 @@ void cLuxProp_SwingDoor::OnHealthChange()
 
 			/////////////////////////////////////////
 			// Check what children math mesh entity sub entities
-			cEntity3DIterator entIt = pBody->GetChildIterator();
-			while(entIt.HasNext())
+			for (iEntity3D* pEntity : pBody->GetChildren())
 			{
-				iEntity3D *pEntity = entIt.Next();
 				for(int j=0; j<mpMeshEntity->GetSubMeshEntityNum(); ++j)
 				{
 					cSubMeshEntity *pMeshEnt = mpMeshEntity->GetSubMeshEntity(j);

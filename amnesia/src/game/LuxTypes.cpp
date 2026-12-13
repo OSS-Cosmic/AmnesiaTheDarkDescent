@@ -156,9 +156,11 @@ void iLuxCollideCallbackContainer::CheckCollisionCallback(const tString& asName,
     
 	/////////////////////
 	//Iterate the collide callbacks
-	for(tLuxCollideCallbackListIt it = mlstCollideCallbacks.begin(); it != mlstCollideCallbacks.end(); ++it)
+	// Index loop: the script callback may add collide callbacks (push_back). Removal is
+	// deferred through mbUpdatingCollideCallbacks, so only appends can happen here.
+	for(size_t i = 0; i < mlstCollideCallbacks.size(); ++i)
 	{
-		cLuxCollideCallback *pCallback = *it;
+		cLuxCollideCallback *pCallback = mlstCollideCallbacks[i];
 		iLuxEntity *pEntity = pCallback->mpCollideEntity;
 		bool bCollide=false;
 
@@ -214,7 +216,8 @@ void iLuxCollideCallbackContainer::CheckCollisionCallback(const tString& asName,
 		
 		pCallback->mpCollideEntity->RemoveCollideCallbackParent(this);
 		
-		STLFindAndDelete(mlstCollideCallbacks, pCallback);
+		if (auto it = std::ranges::find(mlstCollideCallbacks, pCallback); it != mlstCollideCallbacks.end()) { mlstCollideCallbacks.erase(it); }
+		hplDelete(pCallback);
 	}
 	mlstDeleteCallbacks.clear();
 }
@@ -293,7 +296,8 @@ void iLuxCollideCallbackContainer::RemoveCollideCallback(cLuxCollideCallback *ap
 	{
 		apCallback->mpCollideEntity->RemoveCollideCallbackParent(this);
 		
-		STLFindAndDelete(mlstCollideCallbacks, apCallback);
+		if (auto it = std::ranges::find(mlstCollideCallbacks, apCallback); it != mlstCollideCallbacks.end()) { mlstCollideCallbacks.erase(it); }
+		hplDelete(apCallback);
 	}
 }
 

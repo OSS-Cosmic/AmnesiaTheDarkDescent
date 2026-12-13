@@ -213,9 +213,12 @@ cLuxPlayer::~cLuxPlayer()
 {
 	DestroyCollideCallbacks();
 
-	STLDeleteAll(mvHelpers);
-	STLDeleteAll(mvStates);
-	STLDeleteAll(mvMoveStates);
+	for (auto* p : mvHelpers) hplDelete(p);
+	mvHelpers.clear();
+	for (auto* p : mvStates) hplDelete(p);
+	mvStates.clear();
+	for (auto* p : mvMoveStates) hplDelete(p);
+	mvMoveStates.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -1498,7 +1501,7 @@ void cLuxPlayer::UpdateAvgSpeed(float afTimeStep)
 	while((int)mlstPrevSpeeds.size() > lMaxPrevSpeeds) mlstPrevSpeeds.pop_front();
 
 	mfAvgSpeed = 0;
-	std::list<float>::iterator it = mlstPrevSpeeds.begin();
+	auto it = mlstPrevSpeeds.begin();
 	for(; it != mlstPrevSpeeds.end(); ++it)
 	{
 		mfAvgSpeed += *it;
@@ -1521,7 +1524,7 @@ void cLuxPlayer::UpdateAvgMoveDir(float afTimeStep)
 
 	////////////////////////////////////
 	//Calculate the average walking direction
-	tVector3fListIt firstIt = mlstPrevMoveDirs.begin();
+	auto firstIt = mlstPrevMoveDirs.begin();
 	
 	mvAvgMoveDir2D =0;
 	float fTotalCount=0;

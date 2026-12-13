@@ -69,9 +69,6 @@
 
 #endif
 
-// Include for using the versioning header
-// #include "BuildID_HPL2_0.h"
-
 // @todo redo this prototype to take a tStringVec instead
 
 // The process entry point (main / WinMain) used to live here. It now has its
@@ -370,8 +367,6 @@ cLowLevelSystemSDL::cLowLevelSystemSDL() {
   mlHandleCount = 0;
 
   Log("-------- THE HPL ENGINE LOG ------------\n");
-  // Log("Engine build ID %s\n\n",
-  //	GetBuildID_HPL2_0());
 
   // const char* pASLibOptions = asGetLibraryOptions();
   // Log(" AngelScript options: '%s'\n", pASLibOptions);

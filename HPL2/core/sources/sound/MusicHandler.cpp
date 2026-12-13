@@ -71,7 +71,8 @@ namespace hpl {
 			//it++;
 		}
 
-		STLDeleteAll(mlstResumeEntries);
+		for (auto* p : mlstResumeEntries) hplDelete(p);
+		mlstResumeEntries.clear();
 	}
 
 	//-----------------------------------------------------------------------
@@ -353,7 +354,8 @@ namespace hpl {
 
 	void cMusicHandler::ResetResumeData()
 	{
-		STLDeleteAll(mlstResumeEntries);
+		for (auto* p : mlstResumeEntries) hplDelete(p);
+		mlstResumeEntries.clear();
 	}
 
 	//-----------------------------------------------------------------------

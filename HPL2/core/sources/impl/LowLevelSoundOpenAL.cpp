@@ -50,7 +50,8 @@ namespace hpl {
 
 	void iLowLevelSound::PopulateAvailableSoundDevices(tSoundDeviceVec& avSoundDeviceVec)
 	{
-		STLDeleteAll(avSoundDeviceVec);
+		for (auto* p : avSoundDeviceVec) hplDelete(p);
+		avSoundDeviceVec.clear();
 	
 		bool bDefaultFound = false;
 		tStringVec vDeviceNames = OAL_Info_GetOutputDevices();

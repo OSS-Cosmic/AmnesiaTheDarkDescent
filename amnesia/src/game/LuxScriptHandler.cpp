@@ -227,7 +227,7 @@ static cLuxProp_MultiSlider* ToMultiSlider(iLuxEntity *apEntity)
 
 //-----------------------------------------------------------------------
 
-bool cLuxScriptHandler::GetEntities(const tString& asName,tLuxEntityList &alstEntities, eLuxEntityType aType, int alSubType)
+bool cLuxScriptHandler::GetEntities(const tString& asName,std::vector<iLuxEntity*> &alstEntities, eLuxEntityType aType, int alSubType)
 {
 	cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
 	if(pMap==NULL)
@@ -257,10 +257,8 @@ bool cLuxScriptHandler::GetEntities(const tString& asName,tLuxEntityList &alstEn
 		tString sSepp = "*";
 		cString::GetStringVec(asName,vWantedStrings,&sSepp);
 
-        cLuxEntityIterator it = pMap->GetEntityIterator();
-		while(it.HasNext())
-		{
-			iLuxEntity *pEntity = it.Next();
+        for (iLuxEntity* pEntity : pMap->GetEntities())
+        {
 			if(LuxIsCorrectType(pEntity,aType, alSubType))
 			{
 				bool bContainsStrings = true;
@@ -360,11 +358,10 @@ iPhysicsBody* cLuxScriptHandler::GetBodyInEntity(iLuxEntity* apEntity, const tSt
 //-----------------------------------------------------------------------
 
 #define BEGIN_SET_PROPERTY(aType, aSubType)\
-	tLuxEntityList lstEntities;\
+	std::vector<iLuxEntity*> lstEntities;\
 	if(GetEntities(asName, lstEntities,aType, aSubType)==false) return;\
-	for(tLuxEntityListIt it = lstEntities.begin(); it != lstEntities.end(); ++it)\
+	for(iLuxEntity *pEntity : lstEntities)\
 	{\
-	iLuxEntity *pEntity = *it;
 
 #define END_SET_PROPERTY }
 
@@ -2081,10 +2078,8 @@ void __stdcall cLuxScriptHandler::DestroyParticleSystem(std::string& asName)
 
 	bool bFound = false;
 
-	cParticleSystemIterator it = pMap->GetWorld()->GetParticleSystemIterator();
-	while(it.HasNext())
+	for (cParticleSystem* pPS : pMap->GetWorld()->GetParticleSystems())
 	{
-		cParticleSystem *pPS = it.Next();
 		if(pPS->GetName() == asName)
 		{
 			pPS->Kill();
@@ -2180,10 +2175,8 @@ void __stdcall cLuxScriptHandler::StopSound(std::string& asSoundName, float afFa
 	float fFadeSpeed = afFadeTime ==0 ? 0 : 1.0f/afFadeTime;
 	bool bFound = false;
 
-	cSoundEntityIterator it = pMap->GetWorld()->GetSoundEntityIterator();
-    while(it.HasNext())
+	for (cSoundEntity* pSound : pMap->GetWorld()->GetSoundEntities())
 	{
-		cSoundEntity *pSound = it.Next();
         if(pSound->GetName() == asSoundName)
 		{
 			if(fFadeSpeed <=0)	pSound->Stop(true);

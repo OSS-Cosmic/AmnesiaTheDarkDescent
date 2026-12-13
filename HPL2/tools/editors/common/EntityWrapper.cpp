@@ -407,7 +407,7 @@ iEntityWrapperType::iEntityWrapperType(int alID, const tWString& asName, const t
 iEntityWrapperType::~iEntityWrapperType()
 {
 	for(int i=0;i<(int)mvProperties.size();++i)
-		STLDeleteAll(mvProperties[i]);
+		{ for (auto* p : mvProperties[i]) hplDelete(p); mvProperties[i].clear(); }
 }
 
 //------------------------------------------------------------------
@@ -673,7 +673,7 @@ iEntityWrapperData::iEntityWrapperData(iEntityWrapperType *apType)
 iEntityWrapperData::~iEntityWrapperData()
 {
 	for(int i=0;i<(int)mvValues.size();++i)
-		STLDeleteAll(mvValues[i]);
+		{ for (auto* p : mvValues[i]) hplDelete(p); mvValues[i].clear(); }
 
 	mpType->GetWorld()->DestroyDataCallback(this);
 }
@@ -2424,7 +2424,8 @@ iEntityWrapperDataAggregate::iEntityWrapperDataAggregate(iEntityWrapperType* apT
 
 iEntityWrapperDataAggregate::~iEntityWrapperDataAggregate()
 {
-	STLDeleteAll(mvComponentsData);
+	for (auto* p : mvComponentsData) hplDelete(p);
+	mvComponentsData.clear();
 }
 
 //-------------------------------------------------------------------

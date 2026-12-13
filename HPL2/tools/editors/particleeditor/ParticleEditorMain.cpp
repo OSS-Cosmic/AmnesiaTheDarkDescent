@@ -18,7 +18,6 @@
  */
 
 #include "ParticleEditor.h"
-#include "BuildID_ParticleEditor.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -68,7 +67,7 @@ int hplMain(const tString& asCommandLine)
 			pEditor->SetReloadNotifyEndpoint(lPort, sToken);
 	}
 
-	pEditor->Init(NULL, "ParticleEditor", GetBuildID_ParticleEditor());
+	pEditor->Init(NULL, "ParticleEditor", HPL_GIT_HASH);
 
 	pEditor->OpenStartupFile();
 

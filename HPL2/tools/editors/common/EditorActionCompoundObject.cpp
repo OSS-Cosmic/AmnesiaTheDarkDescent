@@ -91,7 +91,8 @@ cEditorActionCompoundObjectRemoveEntities::cEditorActionCompoundObjectRemoveEnti
 /*
 cEditorActionCompoundObjectRemoveEntities::~cEditorActionCompoundObjectRemoveEntities()
 {
-	STLDeleteAll(mvOldCompoundData);
+	for (auto* p : mvOldCompoundData) hplDelete(p);
+	mvOldCompoundData.clear();
 }
 */
 //---------------------------------------------------------------------

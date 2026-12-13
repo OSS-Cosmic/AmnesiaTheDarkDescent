@@ -40,7 +40,6 @@ namespace hpl {
 	typedef tPhysicsControllerMap::iterator tPhysicsControllerMapIt;
 
 	 
-	typedef cSTLMapIterator<iPhysicsController*, tPhysicsControllerMap, tPhysicsControllerMapIt> cPhysicsControllerIterator;
 
 	//-----------------------------------
 
@@ -178,7 +177,7 @@ namespace hpl {
 		void AddController(iPhysicsController *apController);
 		iPhysicsController* GetController(const tString &asName);
 		bool ChangeController(const tString &asName);
-		cPhysicsControllerIterator GetControllerIterator();
+		const tPhysicsControllerMap& GetControllers();
 
 		void SetAllControllersPaused(bool abX);
 

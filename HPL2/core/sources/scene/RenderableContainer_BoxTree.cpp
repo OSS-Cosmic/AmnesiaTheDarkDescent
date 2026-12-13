@@ -42,7 +42,8 @@ namespace hpl {
 
 	cRCNode_BoxTree::~cRCNode_BoxTree()
 	{
-		STLDeleteAll(mlstChildNodes);
+		for (auto* p : mlstChildNodes) hplDelete(p);
+		mlstChildNodes.clear();
 	}
 
 	//-----------------------------------------------------------------------
@@ -95,7 +96,7 @@ namespace hpl {
 
 	void cRenderableContainer_BoxTree::Remove(iRenderable *apRenderable)
 	{
-		STLFindAndRemove(m_mlstTempObjects, apRenderable);
+		if (auto it = std::ranges::find(m_mlstTempObjects, apRenderable); it != m_mlstTempObjects.end()) { m_mlstTempObjects.erase(it); }
 	}
 
 	//-----------------------------------------------------------------------
@@ -523,7 +524,8 @@ namespace hpl {
 			//If not all objects where moved, then do not delete node.
 			if(bSkippedMoving ==false)
 			{
-				STLFindAndDelete(apNode->mlstChildren, pIntersectChild);
+				if (auto it = std::ranges::find(apNode->mlstChildren, pIntersectChild); it != apNode->mlstChildren.end()) { apNode->mlstChildren.erase(it); }
+				hplDelete(pIntersectChild);
 				pIntersectChild = NULL;
 			}
 		}
@@ -532,7 +534,8 @@ namespace hpl {
 		{
 			if(bLog) Log("%s moving high to intersected!\n",GetSpaces(alLevel));
 			pIntersectChild->mlstObjects.insert(pIntersectChild->mlstObjects.begin(),pHighChild->mlstObjects.begin(),pHighChild->mlstObjects.end());
-			STLFindAndDelete(apNode->mlstChildren, pHighChild);
+			if (auto it = std::ranges::find(apNode->mlstChildren, pHighChild); it != apNode->mlstChildren.end()) { apNode->mlstChildren.erase(it); }
+			hplDelete(pHighChild);
 			pHighChild = NULL;
 			bMovedObjects = true;
 		}
@@ -541,7 +544,8 @@ namespace hpl {
 		{
 			if(bLog) Log("%s moving low to intersected!\n",GetSpaces(alLevel));
 			pIntersectChild->mlstObjects.insert(pIntersectChild->mlstObjects.begin(),pLowChild->mlstObjects.begin(),pLowChild->mlstObjects.end());
-			STLFindAndDelete(apNode->mlstChildren, pLowChild);
+			if (auto it = std::ranges::find(apNode->mlstChildren, pLowChild); it != apNode->mlstChildren.end()) { apNode->mlstChildren.erase(it); }
+			hplDelete(pLowChild);
 			pLowChild = NULL;
 			bMovedObjects = true;
 		}
@@ -563,7 +567,8 @@ namespace hpl {
 		{
 			if(bLog) Log("%s==================================\n",GetSpaces(alLevel));
 
-			STLDeleteAll(apNode->mlstChildren);
+			for (auto* p : apNode->mlstChildren) hplDelete(p);
+			apNode->mlstChildren.clear();
 			
 			//If not all split directions have been tried, try another.
 			apNode->mlSplitAxisCount++;

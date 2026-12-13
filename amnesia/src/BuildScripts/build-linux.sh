@@ -40,7 +40,6 @@ root=`mock -r $ROOT --print-root-path`/builddir
 
 cat > $root/$dst_root/build.sh <<EOSCRIPT
 cd /builddir/$dst_root
-rm -f core/sources/BuildID_HPL_2_0_Linux.cpp
 mkdir -p build
 cd build
 cmake $cmake_path -DCMAKE_BUILD_TYPE=Release $cmake_options

@@ -373,7 +373,7 @@ void cLuxEnemyPathfinder::UpdateMoving(float afTimeStep)
 		mlstPathNodeDistances.pop_front();
 		float fNodeDistAvg=0;
 
-		std::list<float>::iterator it = mlstPathNodeDistances.begin();
+		auto it = mlstPathNodeDistances.begin();
 		float fPreviousDistance = *it;
 		++it;
 		for(; it != mlstPathNodeDistances.end();++it)

@@ -47,20 +47,16 @@ void cLuxModelCache::Create()
 
 	///////////////////////////////
 	// Textures
-	cResourceBaseIterator texIt = gpBase->mpEngine->GetResources()->GetTextureManager()->GetResourceBaseIterator();
-	while(texIt.HasNext())
+	for (iResourceBase* pTex : gpBase->mpEngine->GetResources()->GetTextureManager()->GetResourceBases() | std::views::values)
 	{
-		iResourceBase *pTex = texIt.Next();
         pTex->AddReference();
 		mlstTextureCache.push_back(pTex);
 	}
 
 	///////////////////////////////
 	// Meshes and animations
-	cLuxEntityIterator entIt = gpBase->mpMapHandler->GetCurrentMap()->GetEntityIterator();
-	while(entIt.HasNext())
+	for (iLuxEntity* pEntity : gpBase->mpMapHandler->GetCurrentMap()->GetEntities())
 	{
-		iLuxEntity *pEntity = entIt.Next();
 
 		//Add mesh to list and increase user count.
 		if(pEntity->GetMeshEntity())
@@ -88,17 +84,17 @@ void cLuxModelCache::Create()
 
 void cLuxModelCache::Destroy()
 {
-	for(std::list<cMesh*>::iterator it = mlstMeshCache.begin(); it != mlstMeshCache.end(); ++it)
+	for(std::vector<cMesh*>::iterator it = mlstMeshCache.begin(); it != mlstMeshCache.end(); ++it)
 	{
 		gpBase->mpEngine->GetResources()->GetMeshManager()->Destroy(*it);
 	}
     
-	for(std::list<cAnimation*>::iterator it = mlstAnimationCache.begin(); it != mlstAnimationCache.end(); ++it)
+	for(std::vector<cAnimation*>::iterator it = mlstAnimationCache.begin(); it != mlstAnimationCache.end(); ++it)
 	{
 		gpBase->mpEngine->GetResources()->GetAnimationManager()->Destroy(*it);
 	}
 
-	for(std::list<iResourceBase*>::iterator it = mlstTextureCache.begin(); it != mlstTextureCache.end(); ++it)
+	for(std::vector<iResourceBase*>::iterator it = mlstTextureCache.begin(); it != mlstTextureCache.end(); ++it)
 	{
 		gpBase->mpEngine->GetResources()->GetTextureManager()->Destroy(*it);
 	}

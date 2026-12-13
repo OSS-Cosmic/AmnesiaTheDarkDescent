@@ -238,7 +238,7 @@ namespace hpl {
 
 	void iEntity3D::RemoveCallback(iEntityCallback *apCallback)
 	{
-		STLFindAndRemove(mlstCallbacks, apCallback);
+		if (auto it = std::ranges::find(mlstCallbacks, apCallback); it != mlstCallbacks.end()) { mlstCallbacks.erase(it); }
 	}
 
 	//-----------------------------------------------------------------------
@@ -289,9 +289,9 @@ namespace hpl {
 		return mpParent;
 	}
 
-	cEntity3DIterator iEntity3D::GetChildIterator()
+	std::span<iEntity3D* const> iEntity3D::GetChildren()
 	{
-		return cEntity3DIterator(&mlstChildren);
+		return mlstChildren;
 	}
 	
 	//-----------------------------------------------------------------------

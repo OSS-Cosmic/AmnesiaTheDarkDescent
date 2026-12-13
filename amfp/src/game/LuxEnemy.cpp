@@ -1408,15 +1408,17 @@ void iLuxEnemy::UpdateStateMachine(float afTimeStep)
 
 	//////////////////
 	// Check messages
-	for(tLuxStateMessageListIt it = mlstMessages.begin(); it != mlstMessages.end(); )
+	// Index loop: a message handler may send new messages (push_back), which would
+	// invalidate iterators and references. Copy and remove a due message before dispatch.
+	for(size_t i = 0; i < mlstMessages.size(); )
 	{
-		cLuxStateMessage& message = *it;
+		cLuxStateMessage& message = mlstMessages[i];
 		
 		////////////////////////////
 		//Check if the scope is right else remove
 		if(message.mState != eLuxEnemyState_LastEnum && message.mState != mCurrentState)
 		{
-			it = mlstMessages.erase(it);
+			mlstMessages.erase(mlstMessages.begin() + i);
 			continue;
 		}
 		
@@ -1425,14 +1427,13 @@ void iLuxEnemy::UpdateStateMachine(float afTimeStep)
 		message.mfCount -= afTimeStep;
 		if(message.mfCount <= 0)
 		{
-			StateEvent(mCurrentState, eLuxEnemyStateEvent_Message, &message);
-			it = mlstMessages.erase(it);
+			cLuxStateMessage dueMessage = message;
+			mlstMessages.erase(mlstMessages.begin() + i);
+			StateEvent(mCurrentState, eLuxEnemyStateEvent_Message, &dueMessage);
 			continue;
 		}
 
-		////////////////////////////
-		//Inc iterator
-		++it;
+		++i;
 	}
 
 	CheckStateChange();
@@ -1851,10 +1852,8 @@ void iLuxEnemy::UpdateCheckStuckAtDoor(float afTimeStep)
 
 	//////////////////////
 	// Iterate entities and look for a door overlapping
-    cLuxEntityIterator entIt = mpMap->GetEntityIterator();
-	while(entIt.HasNext())
-	{
-		iLuxEntity *pEntity = entIt.Next();
+    for (iLuxEntity* pEntity : mpMap->GetEntities())
+    {
 		if(pEntity->GetEntityType() != eLuxEntityType_Prop) continue;
 		if(pEntity->GetDestroyMe()) continue;
 
@@ -2062,7 +2061,7 @@ void iLuxEnemy::UpdateAlignEntityWithGroundRay(float afTimeStep)
 	///////////////////////////////////
 	// Calculate avg dist.
 	float fFinalDist =0;
-	for(tFloatListIt it = mlstGroundCheckDists.begin(); it != mlstGroundCheckDists.end(); ++it)
+	for(auto it = mlstGroundCheckDists.begin(); it != mlstGroundCheckDists.end(); ++it)
 	{
 		fFinalDist += *it;
 	}
@@ -2326,12 +2325,11 @@ cLuxProp_Object* iLuxEnemy::GetClosestFood(float afMaxDist, float afMaxHeightDis
 	cLuxProp_Object *pOutputFood=NULL;
 	float fShortestDist=-1;
 
-	cLuxEntityIterator it = mpMap->GetEntityIterator();
-	while(it.HasNext())
+	for (auto* pItem : mpMap->GetEntities())
 	{
 		///////////////////////////////////////////
 		// Check so type is correct
-		iLuxEntity *pEntity = it.Next();
+		iLuxEntity *pEntity = pItem;
         if(pEntity->GetEntityType() != eLuxEntityType_Prop) continue;
 		
 		iLuxProp *pProp = static_cast<iLuxProp*>(pEntity);

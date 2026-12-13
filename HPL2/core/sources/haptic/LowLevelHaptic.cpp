@@ -225,7 +225,8 @@ namespace hpl {
 
 	void iLowLevelHaptic::DestroyShape(iHapticShape* apShape)
 	{
-		STLFindAndDelete(mlstShapes, apShape);
+		if (auto it = std::ranges::find(mlstShapes, apShape); it != mlstShapes.end()) { mlstShapes.erase(it); }
+		hplDelete(apShape);
 	}
 
 	bool iLowLevelHaptic::ShapeExists(iHapticShape* apShape)
@@ -240,16 +241,17 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cHapticShapeIterator iLowLevelHaptic::GetShapeIterator()
+	std::span<iHapticShape* const> iLowLevelHaptic::GetShapes()
 	{
-		return cHapticShapeIterator(&mlstShapes);
+		return mlstShapes;
 	}
 
 	//-----------------------------------------------------------------------
 
 	void iLowLevelHaptic::DestroyForce(iHapticForce* apForce)
 	{
-		STLFindAndDelete(mlstForces, apForce);
+		if (auto it = std::ranges::find(mlstForces, apForce); it != mlstForces.end()) { mlstForces.erase(it); }
+		hplDelete(apForce);
 	}
 
 	//-----------------------------------------------------------------------
@@ -268,16 +270,20 @@ namespace hpl {
 
 	void iLowLevelHaptic::DestroyAllShapes()
 	{
-		STLDeleteAll(mlstShapes);
+		for (auto* p : mlstShapes) hplDelete(p);
+		mlstShapes.clear();
 
 		//Log("Destroying all shapes!\n");
 	}
 
 	void iLowLevelHaptic::DestroyAll()
 	{
-		STLMapDeleteAll(m_mapSurfaces);
-		STLDeleteAll(mlstForces);
-		STLDeleteAll(mlstShapes);
+		for (auto* p : m_mapSurfaces | std::views::values) hplDelete(p);
+		m_mapSurfaces.clear();
+		for (auto* p : mlstForces) hplDelete(p);
+		mlstForces.clear();
+		for (auto* p : mlstShapes) hplDelete(p);
+		mlstShapes.clear();
 	}
 	
 	//-----------------------------------------------------------------------

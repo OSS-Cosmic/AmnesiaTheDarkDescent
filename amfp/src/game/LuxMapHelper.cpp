@@ -556,10 +556,8 @@ float cLuxMapHelper::GetLightLevelAtPos(const cVector3f& avPos, std::vector<iLig
 	////////////////////////////
 	// Get lights from the current world list.  The old render-container tree
 	// was only an acceleration structure and is not exposed by current HPL2.
-	cLightListIterator lightIt = pWorld->GetLightIterator();
-	while(lightIt.HasNext())
+	for (iLight* pLight : pWorld->GetLights())
 	{
-		iLight *pLight = lightIt.Next();
 		if(pLight->IsVisible() == false) continue;
 
 		const float fReach = pLight->GetAnimatedValue();

@@ -773,10 +773,8 @@ void cLuxProp_Object::UpdateFoodEnemyAttraction(float afTimeStep)
 
 	///////////////////////////////////////
 	// Iterate enemies and see if any is close to be attracted
-	cLuxEnemyIterator enemyIt = mpMap->GetEnemyIterator();
-	while(enemyIt.HasNext())
+	for (iLuxEnemy* pEnemy : mpMap->GetEnemies())
 	{
-		iLuxEnemy *pEnemy = enemyIt.Next();
 		if(pEnemy->IsActive()==false || pEnemy->GetHealth() <= 0) continue;
 
         if(pEnemy->InRangeOfFood(mvBodies[0])==false) continue;

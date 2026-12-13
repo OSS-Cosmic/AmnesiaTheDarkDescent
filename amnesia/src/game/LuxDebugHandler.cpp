@@ -527,10 +527,8 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 	if(mbShowEntityInfo)
 	{
 		cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
-		cLuxEntityIterator entIt = pMap->GetEntityIterator();
-		while(entIt.HasNext())
+		for (iLuxEntity* pEntity : pMap->GetEntities())
 		{
-			iLuxEntity *pEntity = entIt.Next();
 
 			if(pEntity->IsActive())
 				fY = pEntity->DrawDebug(gpBase->mpGameDebugSet,gpBase->mpDefaultFont.Get(), fY);

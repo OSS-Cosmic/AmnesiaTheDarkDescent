@@ -51,37 +51,34 @@ namespace hpl {
 	class cWorld;
 	class cBoundingVolume;
 	
-	typedef std::list<iCollideShape*> tCollideShapeList;
+	typedef std::vector<iCollideShape*> tCollideShapeList;
 	typedef tCollideShapeList::iterator tCollideShapeListIt;
 
 	typedef std::vector<iCollideShape*> tCollideShapeVec;
 	typedef tCollideShapeVec::iterator tCollideShapeVecIt;
 
-	typedef std::list<iPhysicsBody*> tPhysicsBodyList;
+	typedef std::vector<iPhysicsBody*> tPhysicsBodyList;
 	typedef tPhysicsBodyList::iterator tPhysicsBodyListIt;
 
 	typedef std::set<iPhysicsBody*> tPhysicsBodySet;
 	typedef tPhysicsBodySet::iterator tPhysicsBodySetIt;
 
-	typedef std::list<iPhysicsJoint*> tPhysicsJointList;
+	typedef std::vector<iPhysicsJoint*> tPhysicsJointList;
 	typedef tPhysicsJointList::iterator tPhysicsJointListIt;
 
-	typedef std::list<iPhysicsController*> tPhysicsControllerList;
+	typedef std::vector<iPhysicsController*> tPhysicsControllerList;
 	typedef tPhysicsControllerList::iterator tPhysicsControllerListIt;
 
-	typedef std::list<iCharacterBody*> tCharacterBodyList;
+	typedef std::vector<iCharacterBody*> tCharacterBodyList;
 	typedef tCharacterBodyList::iterator tCharacterBodyListIt;
 
-	typedef std::list<iPhysicsRope*> tPhysicsRopeList;
+	typedef std::vector<iPhysicsRope*> tPhysicsRopeList;
 	typedef tPhysicsRopeList::iterator tPhysicsRopeListIt;
 
 	typedef std::map<tString, iPhysicsMaterial*> tPhysicsMaterialMap;
 	typedef tPhysicsMaterialMap::iterator tPhysicsMaterialMapIt;
 		
-	typedef cSTLMapIterator<iPhysicsMaterial*, tPhysicsMaterialMap, tPhysicsMaterialMapIt> cPhysicsMaterialIterator;
 	
-	typedef cSTLIterator<iPhysicsBody*, tPhysicsBodyList, tPhysicsBodyListIt> cPhysicsBodyIterator;
-	typedef cSTLIterator<iPhysicsJoint*, tPhysicsJointList, tPhysicsJointListIt> cPhysicsJointIterator;
 
 	//----------------------------------------------------
 
@@ -164,7 +161,7 @@ namespace hpl {
 		void DestroyJoint(iPhysicsJoint* apJoint);
 		iPhysicsJoint *GetJoint(const tString &asName);
 		bool JointExists(iPhysicsJoint* apJoint);
-		cPhysicsJointIterator GetJointIterator();
+		std::span<iPhysicsJoint* const> GetJoints();
 		
 		//! @}
 		
@@ -175,7 +172,7 @@ namespace hpl {
 
 		virtual iPhysicsMaterial* CreateMaterial(const tString &asName)=0;
 		iPhysicsMaterial* GetMaterialFromName(const tString &asName);
-		cPhysicsMaterialIterator GetMaterialIterator();
+		const tPhysicsMaterialMap& GetMaterials();
 
 		//! @}
 		
@@ -187,7 +184,7 @@ namespace hpl {
 		virtual iPhysicsBody* CreateBody(const tString &asName,iCollideShape *apShape)=0;
 		void DestroyBody(iPhysicsBody* apBody);
 		iPhysicsBody *GetBody(const tString &asName);
-		cPhysicsBodyIterator GetBodyIterator();
+		std::span<iPhysicsBody* const> GetBodies();
 
 		virtual iCharacterBody *CreateCharacterBody(const tString &asName, const cVector3f &avSize)=0;
 		void DestroyCharacterBody(iCharacterBody* apBody);

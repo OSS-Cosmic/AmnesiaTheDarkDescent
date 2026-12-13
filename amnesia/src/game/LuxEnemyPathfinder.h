@@ -90,7 +90,7 @@ private:
 	cVector3f mvMoveGoalPos;
 
 	tAINodeList mlstPathNodes;
-	std::list<float> mlstPathNodeDistances;
+	std::deque<float> mlstPathNodeDistances;
 };
 
 //----------------------------------------------

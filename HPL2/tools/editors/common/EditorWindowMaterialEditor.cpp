@@ -1255,7 +1255,8 @@ cEditorWindowMaterialEditor::~cEditorWindowMaterialEditor()
 {
 	UpdatePreview(NULL);
 	hplDelete(mpMaterial);
-	STLDeleteAll(mvUnitPanels);
+	for (auto* p : mvUnitPanels) hplDelete(p);
+	mvUnitPanels.clear();
 
 	mpEditor->GetEngine()->GetScene()->DestroyWorld(mpMatWorld);
 }
@@ -1672,10 +1673,8 @@ void cEditorWindowMaterialEditor::OnInitLayout()
 		// Physisc material
 		mpInpPhysicsMat = CreateInputEnum(vPos, _W("Physics Material"), "", tWStringList(), pGroup);
 		// Populate physics material data
-		cSurfaceDataIterator it = mpEditor->GetEngine()->GetPhysics()->GetSurfaceDataIterator();
-		while(it.HasNext())
+		for (cSurfaceData* pData : mpEditor->GetEngine()->GetPhysics()->GetSurfaceData() | std::views::values)
 		{
-			cSurfaceData* pData = it.Next();
 			mpInpPhysicsMat->AddValue(cString::To16Char(pData->GetName()));
 		}
 

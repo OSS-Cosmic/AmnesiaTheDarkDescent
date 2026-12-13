@@ -149,13 +149,11 @@ namespace hpl {
 		
 		/////////////////////////////////
 		// Get the size of the world
-		cPhysicsBodyIterator it = pPhysicsWorld->GetBodyIterator();
 		cVector3f vWorldMax(-100000,-100000,-100000);
 		cVector3f vWorldMin( 100000, 100000, 100000);
 
-		while(it.HasNext())
+		for (iPhysicsBody* pBody : pPhysicsWorld->GetBodies())
 		{
-			iPhysicsBody *pBody = it.Next();
 
 			cVector3f vMin = pBody->GetBoundingVolume()->GetMin();
 			cVector3f vMax = pBody->GetBoundingVolume()->GetMax();

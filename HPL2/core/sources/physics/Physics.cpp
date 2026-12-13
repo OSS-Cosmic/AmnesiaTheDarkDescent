@@ -56,8 +56,10 @@ namespace hpl {
 		Log("Exiting Physics Module\n");
 		Log("--------------------------------------------------------\n");
 
-		STLDeleteAll(mlstWorlds);
-		STLMapDeleteAll(m_mapSurfaceData);
+		for (auto* p : mlstWorlds) hplDelete(p);
+		mlstWorlds.clear();
+		for (auto* p : m_mapSurfaceData | std::views::values) hplDelete(p);
+		m_mapSurfaceData.clear();
 
 		Log("--------------------------------------------------------\n\n");
 	}
@@ -106,7 +108,8 @@ namespace hpl {
 
 	void cPhysics::DestroyWorld(iPhysicsWorld* apWorld)
 	{
-		STLFindAndDelete(mlstWorlds, apWorld);
+		if (auto it = std::ranges::find(mlstWorlds, apWorld); it != mlstWorlds.end()) { mlstWorlds.erase(it); }
+		hplDelete(apWorld);
 	}
 
 	//-----------------------------------------------------------------------

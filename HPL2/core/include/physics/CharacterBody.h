@@ -479,7 +479,7 @@ namespace hpl {
 
 		bool mbEntitySmoothYPos;
 		int mlEntitySmoothYPosNum;
-		tFloatList mlstEntityYPositions;
+		std::deque<float> mlstEntityYPositions;
 
 		float mfGroundFriction;
 		float mfAirFriction;

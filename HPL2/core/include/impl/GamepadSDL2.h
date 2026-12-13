@@ -21,7 +21,7 @@
 #define HPL_GAMEPAD_SDL2_H
 
 #include <vector>
-#include <list>
+#include <vector>
 #include "system/SystemTypes.h"
 #include "input/Gamepad.h"
 //#include "input/InputTypes.h"
@@ -95,12 +95,12 @@ namespace hpl {
 		std::vector<eGamepadAxisRange>	mvAxisRange;
 		std::vector<bool>				mvButtonArray;
 
-		std::list<cGamepadInputData> mlstInputUpdates;
+		std::deque<cGamepadInputData> mlstInputUpdates;
 
-		std::list<cGamepadInputData> mlstButtonsPressed;
-		std::list<cGamepadInputData> mlstButtonsReleased;
+		std::deque<cGamepadInputData> mlstButtonsPressed;
+		std::deque<cGamepadInputData> mlstButtonsReleased;
 
-		std::list<cGamepadInputData> mlstAxisChanges;
+		std::deque<cGamepadInputData> mlstAxisChanges;
 
 		SDL_GameController	*mpHandle;
 		SDL_JoystickID      mlInstance;

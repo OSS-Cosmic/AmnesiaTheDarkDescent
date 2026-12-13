@@ -193,7 +193,7 @@ class iPropVal
 public:
 	iPropVal(iProp*);
 	// Virtual: values are typed subclasses (cPropValInt/Float/...) deleted
-	// through this base (STLDeleteAll in ~iEntityWrapperData) — a non-virtual
+	// through this base (the delete loop in ~iEntityWrapperData) — a non-virtual
 	// dtor here made every entity-data teardown a wrong-sized delete that
 	// corrupts the glibc heap under sized deallocation.
 	virtual ~iPropVal() {}
@@ -233,10 +233,10 @@ protected:
 
 //-----------------------------------------------------------------------
 
-typedef std::list<iProp*> tPropList;
+typedef std::vector<iProp*> tPropList;
 typedef tPropList::iterator tPropListIt;
 
-typedef std::list<iPropVal*> tPropValList;
+typedef std::vector<iPropVal*> tPropValList;
 typedef tPropValList::iterator tPropValListIt;
 
 //-----------------------------------------------------------------------

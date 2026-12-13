@@ -20,7 +20,7 @@
 #ifndef HPL_GUI_SET_H
 #define HPL_GUI_SET_H
 
-#include <list>
+#include <vector>
 #include <optional>
 #include "gui/GuiTypes.h"
 #include "graphics/GraphicsTypes.h"
@@ -74,7 +74,7 @@ namespace hpl {
 
 	//---------------------------------------------
 	
-	typedef std::list<iGuiPopUp*> tGuiPopUpList;
+	typedef std::vector<iGuiPopUp*> tGuiPopUpList;
 	typedef tGuiPopUpList::iterator tGuiPopUpListIt;
     
 	//---------------------------------------------
@@ -109,7 +109,7 @@ namespace hpl {
 
 	//-----------------------------------------------
 		
-	typedef std::list<cGuiClipRegion*> tGuiClipRegionList;
+	typedef std::vector<cGuiClipRegion*> tGuiClipRegionList;
 	typedef tGuiClipRegionList::iterator tGuiClipRegionListIt;
 	
 	class cGuiClipRegion
@@ -156,7 +156,7 @@ namespace hpl {
 	typedef std::vector<cGuiGlobalShortcut*> tShortcutVec;
 	typedef tShortcutVec::iterator tShortcutVecIt;
 
-	typedef std::list<cGuiGlobalShortcut*> tShortcutList;
+	typedef std::vector<cGuiGlobalShortcut*> tShortcutList;
 	typedef tShortcutList::iterator tShortcutListIt;
 
 	//-----------------------------------------------

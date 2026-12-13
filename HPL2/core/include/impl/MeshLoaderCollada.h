@@ -162,7 +162,7 @@ namespace hpl {
 		}
 	};
 
-	typedef std::list<cColladaExtraVtx> tColladaExtraVtxList;
+	typedef std::vector<cColladaExtraVtx> tColladaExtraVtxList;
 	typedef tColladaExtraVtxList::iterator tColladaExtraVtxListIt;
 
 	typedef std::vector<tColladaExtraVtxList> tColladaExtraVtxListVec;
@@ -230,7 +230,7 @@ namespace hpl {
 		int mlWeight;
 	};
 
-	typedef std::list<cColladaJointPair> tColladaJointPairList;
+	typedef std::vector<cColladaJointPair> tColladaJointPairList;
 	typedef tColladaJointPairList::iterator tColladaJointPairListIt;
 
 	typedef std::vector<tColladaJointPairList> tColladaJointPairListVec;
@@ -330,12 +330,12 @@ namespace hpl {
 		tFloatVec mvValues;
 	};
 
-	typedef std::list<cColladaTransform> tColladaTransformList;
+	typedef std::vector<cColladaTransform> tColladaTransformList;
 	typedef tColladaTransformList::iterator tColladaTransformListIt;
 
 
 	class cColladaNode;
-	typedef std::list<cColladaNode*> tColladaNodeList;
+	typedef std::vector<cColladaNode*> tColladaNodeList;
 	typedef tColladaNodeList::iterator tColladaNodeListIt;
 
 	class cColladaNode
@@ -368,7 +368,8 @@ namespace hpl {
 
 		/*void DeleteChildren()
 		{
-			STLDeleteAll(mlstChildren);
+			for (auto* p : mlstChildren) hplDelete(p);
+			mlstChildren.clear();
 		}*/
 
 		cColladaNode* CreateChild()
@@ -408,12 +409,14 @@ namespace hpl {
 		~cColladaScene()
 		{
 			//mRoot.DeleteChildren();
-			STLDeleteAll(mlstNodes);
+			for (auto* p : mlstNodes) hplDelete(p);
+			mlstNodes.clear();
 		}
 
 		void ResetNodes()
 		{
-			STLDeleteAll(mlstNodes);
+			for (auto* p : mlstNodes) hplDelete(p);
+			mlstNodes.clear();
 			mRoot.mlstChildren.clear();
 		}
 

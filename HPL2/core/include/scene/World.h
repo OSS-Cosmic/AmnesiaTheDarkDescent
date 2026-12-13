@@ -95,7 +95,7 @@ namespace hpl {
 	struct SceneConstants; // per-frame UBO (SceneTypes.slang); PrepareFrame fills the *Count fields
 
 	
-	typedef std::list<cEntFile*> tEntFileList;
+	typedef std::vector<cEntFile*> tEntFileList;
 	typedef tEntFileList::iterator tEntFileListIt;
 
 	class cTempAiNode
@@ -107,8 +107,8 @@ namespace hpl {
 		int mlID;
 	};
 	
-	typedef std::list<cTempAiNode> tTempAiNodeList;
-	typedef std::list<cTempAiNode>::iterator tTempAiNodeListIt;
+	typedef std::vector<cTempAiNode> tTempAiNodeList;
+	typedef std::vector<cTempAiNode>::iterator tTempAiNodeListIt;
 
 	class cTempNodeContainer
 	{
@@ -154,8 +154,8 @@ namespace hpl {
 		tString msName;
 	};
 	
-	typedef std::list<cStartPosEntity*> tStartPosEntityList;
-	typedef std::list<cStartPosEntity*>::iterator tStartPosEntityListIt;
+	typedef std::vector<cStartPosEntity*> tStartPosEntityList;
+	typedef std::vector<cStartPosEntity*>::iterator tStartPosEntityListIt;
 
 	//-------------------------------------------------------------------
 
@@ -367,8 +367,8 @@ namespace hpl {
 		void MarkDecalAssociationsDirty() { mbDecalAssociationsDirty = true; }
 		cMeshEntity* GetDynamicMeshEntity(const tString& asName);
 		
-		cMeshEntityIterator GetDynamicMeshEntityIterator();
-		cMeshEntityIterator GetStaticMeshEntityIterator();
+		std::span<cMeshEntity* const> GetDynamicMeshEntities();
+		std::span<cMeshEntity* const> GetStaticMeshEntities();
 		
 		void DrawMeshBoundingBoxes(const cColor& aColor, bool abStatic) {} // STUB
 		
@@ -401,7 +401,7 @@ namespace hpl {
 
 		tLightList * GetLightList(){ return &mlstLights;}
 
-		cLightListIterator GetLightIterator(){ return cLightListIterator(&mlstLights);}
+		std::span<iLight* const> GetLights(){ return mlstLights;}
 
 		///// BILLBOARD METHODS ////////////////////
 
@@ -409,7 +409,7 @@ namespace hpl {
 		void DestroyBillboard(cBillboard* apObject);
 		cBillboard* GetBillboard(const tString& asName);
 		cBillboard* GetBillboardFromUniqueID(int alID);
-		cBillboardIterator GetBillboardIterator();
+		std::span<cBillboard* const> GetBillboards();
 
 		///// BEAM METHODS ////////////////////
 
@@ -417,7 +417,7 @@ namespace hpl {
 		void DestroyBeam(cBeam* apObject);
 		cBeam* GetBeam(const tString& asName);
 		cBeam* GetBeamFromUniqueID(int alID);
-		cBeamIterator GetBeamIterator();
+		std::span<cBeam* const> GetBeams();
 
 		///// PARTICLE METHODS ////////////////////
 
@@ -430,7 +430,7 @@ namespace hpl {
 
 		void DestroyAllParticleSystems();
 
-		cParticleSystemIterator GetParticleSystemIterator(){ return cParticleSystemIterator(&mlstParticleSystems);}
+		std::span<cParticleSystem* const> GetParticleSystems(){ return mlstParticleSystems;}
 
 		///// GUISET ENTITY METHODS ////////////////////
 		
@@ -438,7 +438,7 @@ namespace hpl {
 		void DestroyGuiSetEntity(cGuiSetEntity* apObject);
 		cGuiSetEntity* GetGuiSetEntity(const tString& asName);
 		cGuiSetEntity* GetGuiSetEntityFromUniqueID(int alID);
-		cGuiSetEntityIterator GetGuiSetEntityIterator();
+		std::span<cGuiSetEntity* const> GetGuiSetEntities();
 
 		///// ROPE ENTITY METHODS ////////////////////
 		
@@ -446,14 +446,14 @@ namespace hpl {
 		void DestroyRopeEntity(cRopeEntity* apRope);
 		cRopeEntity* GetRopeEntity(const tString& asName);
 		cRopeEntity* GetRopeEntityFromUniqueID(int alID);
-		cRopeEntityIterator GetRopeEntityIterator();
+		std::span<cRopeEntity* const> GetRopeEntities();
 
 		///// FOG AREA METHODS ////////////////////
 		cFogArea* CreateFogArea(const tString& asName, bool abStatic=false);
 		void DestroyFogArea(cFogArea* apRope);
 		cFogArea* GetFogArea(const tString& asName);
 		cFogArea* GetFogAreaFromUniqueID(int alID);
-		cFogAreaIterator GetFogAreaIterator();
+		std::span<cFogArea* const> GetFogAreas();
 
 		///// SOUND ENTITY METHODS ////////////////////
 
@@ -465,7 +465,7 @@ namespace hpl {
 		void DestroyAllSoundEntities();
 		bool SoundEntityExists(cSoundEntity* apEntity, int alCreationID);
 
-		cSoundEntityIterator GetSoundEntityIterator(){ return cSoundEntityIterator(&mlstSoundEntities);}
+		std::span<cSoundEntity* const> GetSoundEntities(){ return mlstSoundEntities;}
 
 		///// START POS ENTITY METHODS ////////////////
 		
@@ -500,7 +500,7 @@ namespace hpl {
 		void DestroyDummyRenderable(cDummyRenderable* apDummy);
 		cDummyRenderable* GetDummyRenderable(const tString& asName);
 		cDummyRenderable* GetDummyRenderableFromUniqueID(int alID);
-		cDummyRenderableIterator GetDummyRenderableIterator();
+		std::span<cDummyRenderable* const> GetDummyRenderables();
 
 
 	private:

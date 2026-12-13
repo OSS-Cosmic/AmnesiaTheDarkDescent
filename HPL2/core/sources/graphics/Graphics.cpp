@@ -178,9 +178,11 @@ void cGraphics::DestroyRenderObjects() {
     iMaterialType *pType = it->second;
     pType->DestroyData();
   }
-  STLMapDeleteAll(m_mapMaterialTypes);
+  for (auto* p : m_mapMaterialTypes | std::views::values) hplDelete(p);
+  m_mapMaterialTypes.clear();
 
-  STLDeleteAll(mvPostEffectTypes);
+  for (auto* p : mvPostEffectTypes) hplDelete(p);
+  mvPostEffectTypes.clear();
 
   // mvOwnedRenderers owns them; mvRenderers only points at them.
   for (size_t i = 0; i < mvOwnedRenderers.size(); ++i) {
@@ -214,8 +216,10 @@ void cGraphics::DestroyRenderObjects() {
   // its layout). Idempotent.
   ShutdownGlobalManagedSets(&device);
 
-  STLDeleteAll(mlstPostEffectComposites);
-  STLDeleteAll(mlstPostEffects);
+  for (auto* p : mlstPostEffectComposites) hplDelete(p);
+  mlstPostEffectComposites.clear();
+  for (auto* p : mlstPostEffects) hplDelete(p);
+  mlstPostEffects.clear();
 
   if (mpMeshCreator) {
     hplDelete(mpMeshCreator);
@@ -1062,7 +1066,8 @@ cPostEffectComposite *cGraphics::CreatePostEffectComposite() {
 }
 
 void cGraphics::DestroyPostEffectComposite(cPostEffectComposite *apComposite) {
-  STLFindAndDelete(mlstPostEffectComposites, apComposite);
+  if (auto it = std::ranges::find(mlstPostEffectComposites, apComposite); it != mlstPostEffectComposites.end()) { mlstPostEffectComposites.erase(it); }
+  hplDelete(apComposite);
 }
 
 //-----------------------------------------------------------------------
@@ -1074,8 +1079,9 @@ void cGraphics::AddPostEffectType(iPostEffectType *apPostEffectBase) {
 //-----------------------------------------------------------------------
 
 iPostEffect *cGraphics::CreatePostEffect(iPostEffectParams *apParams) {
+  auto itFound = std::ranges::find_if(mvPostEffectTypes, [&](auto* p) { return p->GetName() == apParams->GetName(); });
   iPostEffectType *pType =
-      (iPostEffectType *)STLFindByName(mvPostEffectTypes, apParams->GetName());
+      (itFound != mvPostEffectTypes.end() ? *itFound : nullptr);
   if (pType == NULL) {
     Error("Could not find post effect type %s\n", apParams->GetName().c_str());
     return NULL;
@@ -1092,7 +1098,8 @@ iPostEffect *cGraphics::CreatePostEffect(iPostEffectParams *apParams) {
 //-----------------------------------------------------------------------
 
 void cGraphics::DestroyPostEffect(iPostEffect *apPostEffect) {
-  STLFindAndDelete(mlstPostEffects, apPostEffect);
+  if (auto it = std::ranges::find(mlstPostEffects, apPostEffect); it != mlstPostEffects.end()) { mlstPostEffects.erase(it); }
+  hplDelete(apPostEffect);
 }
 
 //-----------------------------------------------------------------------

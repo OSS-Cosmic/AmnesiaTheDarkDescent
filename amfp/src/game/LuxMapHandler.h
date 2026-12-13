@@ -32,7 +32,7 @@ class cLuxModelCache;
 
 namespace hpl { struct WorldDrawCtx; }
 
-typedef std::list<cLuxMap*> tLuxMapList;
+typedef std::vector<cLuxMap*> tLuxMapList;
 typedef tLuxMapList::iterator tLuxMapListIt;
 
 //----------------------------------------------

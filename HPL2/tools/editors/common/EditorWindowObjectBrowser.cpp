@@ -226,7 +226,8 @@ cEditorWindowObjectBrowser::~cEditorWindowObjectBrowser()
 	if(mpPreviewEntity)
 		mpEditor->GetEditorWorld()->GetWorld()->DestroyMeshEntity(mpPreviewEntity);
 
-	STLMapDeleteAll(mmapObjectIndices);
+	for (auto* p : mmapObjectIndices | std::views::values) hplDelete(p);
+	mmapObjectIndices.clear();
 }
 
 //-------------------------------------------------------------------

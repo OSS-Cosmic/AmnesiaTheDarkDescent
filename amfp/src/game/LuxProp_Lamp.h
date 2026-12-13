@@ -65,7 +65,7 @@ public:
 	bool mbUseLightSpec;
 };
 
-typedef std::list<cLuxLampLightConnection_Lamp*> tLuxLampLightConnection_LampList;
+typedef std::vector<cLuxLampLightConnection_Lamp*> tLuxLampLightConnection_LampList;
 typedef tLuxLampLightConnection_LampList::iterator tLuxLampLightConnection_LampListIt;
 
 class cLuxLampLightConnection

@@ -21,7 +21,7 @@
 #define HPL_COLOR_H
 
 #include <cmath>
-#include <list>
+#include <vector>
 #include <vector>
 
 #include "system/SystemTypes.h"
@@ -79,7 +79,7 @@ namespace hpl {
 					  sRGBToLinear(aCol.b), aCol.a);
 	}
 
-	typedef std::list<cColor> tColorList;
+	typedef std::vector<cColor> tColorList;
 	typedef tColorList::iterator tColorListIt;
 
 	typedef std::vector<cColor> tColorVec;

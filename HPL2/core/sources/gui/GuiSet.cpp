@@ -177,7 +177,8 @@ namespace hpl {
 
 	void cGuiClipRegion::Clear()
 	{
-		STLDeleteAll(mlstChildren);
+		for (auto* p : mlstChildren) hplDelete(p);
+		mlstChildren.clear();
 	}
 
 	cGuiClipRegion* cGuiClipRegion::CreateChild(const cVector3f &avPos, const cVector2f &avSize)
@@ -371,8 +372,10 @@ namespace hpl {
 	{
 		mbDestroyingSet = true;
 		{
-			STLDeleteAll(mlstPopUps);
-			STLDeleteAll(mlstWidgets);
+			for (auto* p : mlstPopUps) hplDelete(p);
+			mlstPopUps.clear();
+			for (auto* p : mlstWidgets) hplDelete(p);
+			mlstWidgets.clear();
 			hplDelete(mpWidgetRoot);
 		}
 		mbDestroyingSet = false;
@@ -394,15 +397,16 @@ namespace hpl {
 		// Popups
 		if(mlstPopUps.empty()==false)
 		{
-			STLDeleteAll(mlstPopUps);
+			for (auto* p : mlstPopUps) hplDelete(p);
+			mlstPopUps.clear();
 		}
 
 		/////////////////////////////
 		// Update widgets
-		tWidgetListIt it = mlstWidgets.begin();
-		for(; it != mlstWidgets.end(); ++it)
+		// Index loop: widget callbacks may add or destroy widgets.
+		for(size_t i = 0; i < mlstWidgets.size(); ++i)
 		{
-			iWidget *pWidget = *it;
+			iWidget *pWidget = mlstWidgets[i];
 			pWidget->Update(afTimeStep);       
 		}
 
@@ -434,7 +438,7 @@ namespace hpl {
 		if(mbSortWidgets)
 		{
 			mbSortWidgets = false;
-			mlstWidgets.sort(SortWidget_Z);
+			std::ranges::stable_sort(mlstWidgets, SortWidget_Z);
 		}
 
 		switch(aMessage)
@@ -494,7 +498,8 @@ namespace hpl {
 
 	void cGuiSet::ClearGlobalShortcuts()
 	{
-		STLDeleteAll(mlstShortcuts);
+		for (auto* p : mlstShortcuts) hplDelete(p);
+		mlstShortcuts.clear();
 	}
 
 	//-----------------------------------------------------------------------
@@ -503,8 +508,10 @@ namespace hpl {
 	{
 		mbDestroyingSet = true;
 
-		STLDeleteAll(mlstPopUps);
-		STLDeleteAll(mlstWidgets);
+		for (auto* p : mlstPopUps) hplDelete(p);
+		mlstPopUps.clear();
+		for (auto* p : mlstWidgets) hplDelete(p);
+		mlstWidgets.clear();
 		mpWidgetRoot->mlstChildren.clear();
 
 		mpFocusedWidget = NULL;
@@ -521,10 +528,10 @@ namespace hpl {
 
 	void cGuiSet::ResetMouseOver()
 	{
-		tWidgetListIt it = mlstWidgets.begin();
-		for(; it != mlstWidgets.end(); ++it)
+		// Index loop: widget callbacks may add or destroy widgets.
+		for(size_t i = 0; i < mlstWidgets.size(); ++i)
 		{
-			iWidget *pWidget = *it;
+			iWidget *pWidget = mlstWidgets[i];
 			pWidget->SetMouseIsOver(false);
 		}
 	}
@@ -1411,7 +1418,8 @@ namespace hpl {
 
 	iWidget * cGuiSet::GetWidgetFromName(const tString& asName)
 	{
-		return (iWidget*)STLFindByName(mlstWidgets, asName);
+		auto itFound = std::ranges::find_if(mlstWidgets, [&](auto* p) { return p->GetName() == asName; });
+		return (itFound != mlstWidgets.end() ? *itFound : nullptr);
 	}	
 
 	//-----------------------------------------------------------------------
@@ -1419,7 +1427,7 @@ namespace hpl {
 	void cGuiSet::DestroyWidget(iWidget *apWidget, bool abDestroyChildren)
 	{
 		if(apWidget == mpFocusedWidget) mpFocusedWidget = NULL;
-		mlstTabOrderWidgets.remove(apWidget);
+		std::erase(mlstTabOrderWidgets, apWidget);
 		mpTabOrderWidget = NULL;
 		
 		if(apWidget==mpCurrentToolTipWidget)
@@ -1449,7 +1457,8 @@ namespace hpl {
 			}
 		}
 
-		STLFindAndDelete(mlstWidgets, apWidget);
+		if (auto it = std::ranges::find(mlstWidgets, apWidget); it != mlstWidgets.end()) { mlstWidgets.erase(it); }
+		hplDelete(apWidget);
 
 		if(mpTopMostDestroyingWidget==apWidget)
 		{
@@ -1546,7 +1555,7 @@ namespace hpl {
 	void cGuiSet::DestroyPopUp(iGuiPopUp *apPopUp)
 	{
 		//mlstPopUps.push_back(apPopUp);
-		mlstPopUps.push_front(apPopUp);
+		mlstPopUps.insert(mlstPopUps.begin(), apPopUp);
 	}
 
 	//-----------------------------------------------------------------------
@@ -1595,7 +1604,7 @@ namespace hpl {
 
 	void cGuiSet::RemoveWindow(cWidgetWindow* apWin)
 	{
-		mlstWindows.remove(apWin);
+		std::erase(mlstWindows, apWin);
 	}
 
 	void cGuiSet::SetLastWindowZ(float afX)
@@ -1912,7 +1921,7 @@ namespace hpl {
 
 	void cGuiSet::AddWidget(iWidget *apWidget,iWidget *apParent)
 	{
-		mlstWidgets.push_front(apWidget);
+		mlstWidgets.insert(mlstWidgets.begin(), apWidget);
 
 		if(apParent)
 			apParent->AttachChild(apWidget);
@@ -1954,10 +1963,10 @@ namespace hpl {
 
 		///////////////////////////
 		// Widgets should be sorted by z value, so the first check must be the widget that is right under the mouse
-		tWidgetListIt it = mlstWidgets.begin();
-		for(; it != mlstWidgets.end(); ++it)
+		// Index loop: widget callbacks may add or destroy widgets.
+		for(size_t i = 0; i < mlstWidgets.size(); ++i)
 		{
-			iWidget *pWidget = *it;
+			iWidget *pWidget = mlstWidgets[i];
 			if(pWidget->IsVisible()==false)
 				continue;	
 			
@@ -2093,10 +2102,10 @@ namespace hpl {
 		//Call widgets
 		bool bRet = false;
 
-		tWidgetListIt it = mlstWidgets.begin();
-		for(; it != mlstWidgets.end(); ++it)
+		// Index loop: widget callbacks may add or destroy widgets.
+		for(size_t i = 0; i < mlstWidgets.size(); ++i)
 		{
-			iWidget *pWidget = *it;
+			iWidget *pWidget = mlstWidgets[i];
 
 			//If widget is not visible, skip it
 			if(pWidget->IsVisible()==false)
@@ -2170,10 +2179,10 @@ namespace hpl {
 
 		if(bRet == false)
 		{
-			tWidgetListIt it = mlstWidgets.begin();
-			for(; it != mlstWidgets.end(); ++it)
+			// Index loop: widget callbacks may add or destroy widgets.
+			for(size_t i = 0; i < mlstWidgets.size(); ++i)
 			{
-				iWidget *pWidget = *it;
+				iWidget *pWidget = mlstWidgets[i];
 
 				//If these is an attention set, do send clicks to any other widgets
 				if(mpAttentionWidget && pWidget->IsConnectedTo(mpAttentionWidget)==false) 
@@ -2207,10 +2216,10 @@ namespace hpl {
 		///////////////////////////
 		//Call widgets
         bool bRet = false;
-		tWidgetListIt it = mlstWidgets.begin();
-		for(; it != mlstWidgets.end(); ++it)
+		// Index loop: widget callbacks may add or destroy widgets.
+		for(size_t i = 0; i < mlstWidgets.size(); ++i)
 		{
-			iWidget *pWidget = *it;
+			iWidget *pWidget = mlstWidgets[i];
 
 			//If these is an attention set, do send clicks to any other widgets
 			if(mpAttentionWidget && pWidget->IsConnectedTo(mpAttentionWidget)==false) 
@@ -2323,10 +2332,10 @@ namespace hpl {
 		
 		if(bRet==false)
 		{
-			tWidgetListIt it = mlstWidgets.begin();
-			for(; it != mlstWidgets.end(); ++it)
+			// Index loop: widget callbacks may add or destroy widgets.
+			for(size_t i = 0; i < mlstWidgets.size(); ++i)
 			{
-				iWidget *pWidget = *it;
+				iWidget *pWidget = mlstWidgets[i];
 
 				//If these is an attention set, do send clicks to any other widgets
 				if(mpAttentionWidget && pWidget->IsConnectedTo(mpAttentionWidget)==false) 
@@ -2376,10 +2385,10 @@ namespace hpl {
 		
 		if(bRet==false)
 		{
-			tWidgetListIt it = mlstWidgets.begin();
-			for(; it != mlstWidgets.end(); ++it)
+			// Index loop: widget callbacks may add or destroy widgets.
+			for(size_t i = 0; i < mlstWidgets.size(); ++i)
 			{
-				iWidget *pWidget = *it;
+				iWidget *pWidget = mlstWidgets[i];
 
 				//If these is an attention set, do send clicks to any other widgets
 				if(mpAttentionWidget && pWidget->IsConnectedTo(mpAttentionWidget)==false) 
@@ -2420,10 +2429,10 @@ namespace hpl {
 		
 		if(bRet==false)
 		{
-			tWidgetListIt it = mlstWidgets.begin();
-			for(; it != mlstWidgets.end(); ++it)
+			// Index loop: widget callbacks may add or destroy widgets.
+			for(size_t i = 0; i < mlstWidgets.size(); ++i)
 			{
-				iWidget *pWidget = *it;
+				iWidget *pWidget = mlstWidgets[i];
 
 				//If these is an attention set, do send clicks to any other widgets
 				if(mpAttentionWidget && pWidget->IsConnectedTo(mpAttentionWidget)==false) 
@@ -2501,10 +2510,10 @@ namespace hpl {
 		// If we still haven't consumed the input, check for global listeners
 		if(bRet==false)
 		{
-			tWidgetListIt it = mlstWidgets.begin();
-			for(; it != mlstWidgets.end(); ++it)
+			// Index loop: widget callbacks may add or destroy widgets.
+			for(size_t i = 0; i < mlstWidgets.size(); ++i)
 			{
-				iWidget *pWidget = *it;
+				iWidget *pWidget = mlstWidgets[i];
 
 				// If widget is not eligible for input check, skip it (or if it's the focused one, we already checked that)
 				if(pWidget->IsGlobalUIInputListener()==false || pWidget==mpFocusedWidget || pWidget->IsVisible()==false)
@@ -2552,10 +2561,10 @@ namespace hpl {
 
 		if(bRet==false)
 		{
-			tWidgetListIt it = mlstWidgets.begin();
-			for(; it != mlstWidgets.end(); ++it)
+			// Index loop: widget callbacks may add or destroy widgets.
+			for(size_t i = 0; i < mlstWidgets.size(); ++i)
 			{
-				iWidget *pWidget = *it;
+				iWidget *pWidget = mlstWidgets[i];
 
 				// If widget is not eligible for input check, skip it (or if it's the focused one, we already checked that)
 				if(pWidget->IsGlobalUIInputListener()==false || pWidget==mpFocusedWidget || pWidget->IsVisible()==false)
@@ -2588,10 +2597,10 @@ namespace hpl {
 
 		if(bRet==false)
 		{
-			tWidgetListIt it = mlstWidgets.begin();
-			for(; it != mlstWidgets.end(); ++it)
+			// Index loop: widget callbacks may add or destroy widgets.
+			for(size_t i = 0; i < mlstWidgets.size(); ++i)
 			{
-				iWidget *pWidget = *it;
+				iWidget *pWidget = mlstWidgets[i];
 
 				// If widget is not eligible for input check, skip it (or if it's the focused one, we already checked that)
 				if(pWidget->IsGlobalUIInputListener()==false || pWidget==mpFocusedWidget || pWidget->IsVisible()==false)

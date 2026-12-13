@@ -205,7 +205,8 @@ cLuxMapHandler::~cLuxMapHandler()
 	hplDelete(mpSavedGame);
 	hplDelete(mpSavedGameMutex);
 	hplDelete(mpSoundCallback);
-	STLDeleteAll(mlstMaps);
+	for (auto* p : mlstMaps) hplDelete(p);
+	mlstMaps.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -287,7 +288,8 @@ void cLuxMapHandler::Reset()
 	cSound *pSound = gpBase->mpEngine->GetSound();
 	pSound->GetSoundHandler()->StopAll(eSoundEntryType_All);
 
-	STLDeleteAll(mlstMaps);
+	for (auto* p : mlstMaps) hplDelete(p);
+	mlstMaps.clear();
 	mpCurrentMap = NULL;
 
 	ResumeSoundsAndMusic(); //Make sure that all sounds and music are resumed!
@@ -352,10 +354,8 @@ void cLuxMapHandler::SetShowCommentary(bool abX)
 
 	if(mpCurrentMap == NULL) return;
 
-	cLuxEntityIterator entIt = mpCurrentMap->GetEntityIterator();
-	while(entIt.HasNext())
+	for (iLuxEntity* pEntity : mpCurrentMap->GetEntities())
 	{
-		iLuxEntity *pEntity = entIt.Next();
 		if(pEntity->GetEntityType() != eLuxEntityType_CommentaryIcon) continue;
 
 		cLuxCommentaryIcon *pIcon = static_cast<cLuxCommentaryIcon*>(pEntity);
@@ -460,7 +460,8 @@ void cLuxMapHandler::DestroyMap(cLuxMap* apMap, bool abLoadingSaveGame)
 	//If the map do me destroyed is current, make sure it is not current
 	if(mpCurrentMap == apMap) SetCurrentMap(NULL, abLoadingSaveGame, false,"");
 
-    STLFindAndDelete(mlstMaps,apMap);
+    if (auto it = std::ranges::find(mlstMaps, apMap); it != mlstMaps.end()) { mlstMaps.erase(it); }
+    hplDelete(apMap);
 }
 
 //-----------------------------------------------------------------------

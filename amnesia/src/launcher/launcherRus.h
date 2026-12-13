@@ -210,7 +210,7 @@ public:
   void CheckEqualsPreset();
 private:
   bool mbSettingPreset; 
-  std::list<tString> mlstLabels; 
+  std::vector<tString> mlstLabels; 
   tString msTestString; 
   tSoundDeviceVec mvSoundDevices; 
   iSoundDeviceIdentifier* mpCurSndDev; 

@@ -445,10 +445,8 @@ void cLuxSaveHandler::LoadSaveGameData(cLuxSaveGame_SaveData *apSave)
 		pCurrentMap->DestroyAllEntities();
 		
 		//Destroy all to be destroyed particle systems
-		cParticleSystemIterator partIt = pCurrentMap->GetWorld()->GetParticleSystemIterator();
-		while(partIt.HasNext())
+		for (cParticleSystem* pPS : pCurrentMap->GetWorld()->GetParticleSystems())
 		{
-			cParticleSystem *pPS = partIt.Next();
             if(pPS->IsDying()) pPS->KillInstantly();		
 		}
 

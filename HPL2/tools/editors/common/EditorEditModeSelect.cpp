@@ -747,7 +747,7 @@ void cEditorEditModeSelect::EndCurrentCompoundAction()
 
 void cEditorEditModeSelect::AddEntityFilter(eEditorEntityType aType)
 {
-    mlstEntityFilters.remove(aType);
+    std::erase(mlstEntityFilters, aType);
 	mlstEntityFilters.push_back(aType);
 
 	mpFilter->SetTypeFilter(aType, false);

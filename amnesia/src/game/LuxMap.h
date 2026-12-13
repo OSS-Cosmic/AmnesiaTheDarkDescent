@@ -38,10 +38,10 @@ typedef tLuxPosNodeMap::iterator tLuxPosNodeMapIt;
 typedef std::multimap<tString,cLuxNode_PlayerStart*> tLuxPlayerStartMap;
 typedef tLuxPlayerStartMap::iterator tLuxPlayerStartMapIt;
 
-typedef std::list<cLuxArea_Sticky*> tLuxArea_StickyList;
+typedef std::vector<cLuxArea_Sticky*> tLuxArea_StickyList;
 typedef tLuxArea_StickyList::iterator tLuxArea_StickyListIt;
 
-typedef std::list<cLuxLampLightConnection*> tLuxLampLightConnectionList;
+typedef std::vector<cLuxLampLightConnection*> tLuxLampLightConnectionList;
 typedef tLuxLampLightConnectionList::iterator tLuxLampLightConnectionListIt;
 
 //----------------------------------------------
@@ -59,7 +59,7 @@ public:
 	float mfAlpha;
 };
 
-typedef std::list<cLuxDissolveEntity*> tLuxDissolveEntityList;
+typedef std::vector<cLuxDissolveEntity*> tLuxDissolveEntityList;
 typedef tLuxDissolveEntityList::iterator tLuxDissolveEntityListIt;
 
 //----------------------------------------------
@@ -118,8 +118,8 @@ public:
 	iLuxEntity *GetLatestEntity(){ return mpLatestAddedEntity;}
 	void ResetLatestEntity(){ mpLatestAddedEntity=NULL;}
 	bool EntityExists(iLuxEntity *apEntity);
-	cLuxEntityIterator GetEntityIterator();
-	cLuxEnemyIterator GetEnemyIterator();
+	std::span<iLuxEntity* const> GetEntities();
+	std::span<iLuxEnemy* const> GetEnemies();
 
 	void BroadcastEnemyMessage(eLuxEnemyMessage aType, bool abHasPosition, const cVector3f& avPos, float afRadius,
 								float afTime=0, bool abLocalScope=false, const cVector3f& avX=0,float afX=0, int alX=0);
@@ -238,11 +238,11 @@ private:
 
 	tLuxScriptVarMap m_mapVars;
 	
-	tLuxEntityNameMap m_mapEntitiesByName;
-	tLuxEntityIDMap m_mapEntitiesByID;
-	tLuxEntityList mlstEntities;
-	tLuxEnemyList mlstEnemies;
-	tLuxEntityList mlstToBeDestroyedEntities;
+	std::multimap<tString, iLuxEntity*> m_mapEntitiesByName;
+	std::multimap<int, iLuxEntity*> m_mapEntitiesByID;
+	std::vector<iLuxEntity*> mlstEntities;
+	std::vector<iLuxEnemy*> mlstEnemies;
+	std::vector<iLuxEntity*> mlstToBeDestroyedEntities;
 	iLuxEntity *mpLatestAddedEntity;
 	tLuxArea_StickyList mlstStickyAreas;
 

@@ -33,7 +33,7 @@ public:
 	float mfCount;
 };
 
-typedef std::list<cLuxDebugMessage> tLuxDebugMessageList;
+typedef std::deque<cLuxDebugMessage> tLuxDebugMessageList;
 typedef tLuxDebugMessageList::iterator tLuxDebugMessageListIt;
 
 //----------------------------------------------
@@ -197,7 +197,7 @@ private:
 
 	bool mbFirstUpdateOnMap;
 
-	tStringList m_lstBatchMaps;
+	std::deque<tString> m_lstBatchMaps;
 
 	tWStringVec mvPickedFiles;
 	tWString msCurrentFilePath;
@@ -212,7 +212,7 @@ private:
     float mfPropOffsetPosY;
     float mfPropOffsetPosZ;
 
-	tStringList m_lstAiLogStrings;
+	std::deque<tString> m_lstAiLogStrings;
 
 };
 

@@ -235,7 +235,8 @@ cLuxPostEffectHandler::cLuxPostEffectHandler() : iLuxUpdateable("LuxPostEffectHa
 
 cLuxPostEffectHandler::~cLuxPostEffectHandler()
 {
-	STLDeleteAll(mvPostEffects);
+	for (auto* p : mvPostEffects) hplDelete(p);
+	mvPostEffects.clear();
 }
 
 //-----------------------------------------------------------------------

@@ -48,7 +48,7 @@ namespace hpl {
 
 	//---------------------------------------------------------------
 
-	typedef std::list<cUIKey>		tUIKeyList;
+	typedef std::deque<cUIKey>		tUIKeyList; // deque: widgets keep pointers to keys (SetUserData)
 	typedef tUIKeyList::iterator	tUIKeyListIt;
 
 	//---------------------------------------------------------------

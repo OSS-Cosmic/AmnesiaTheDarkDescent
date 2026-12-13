@@ -204,16 +204,16 @@ namespace hpl {
 		case eGamepadInputType_Button:
 			{
 				if(input.mfInputValue==0.0f)
-					mlstButtonsReleased.remove(input);
+					std::erase(mlstButtonsReleased, input);
 				else
-					mlstButtonsPressed.remove(input);
+					std::erase(mlstButtonsPressed, input);
 			}
 			break;
 		case eGamepadInputType_Hat:
-			mlstHatStateChanges.remove(input);
+			std::erase(mlstHatStateChanges, input);
 			break;
 		case eGamepadInputType_Axis:
-			mlstAxisChanges.remove(input);
+			std::erase(mlstAxisChanges, input);
 			break;
 		}
 
@@ -234,7 +234,7 @@ namespace hpl {
 	{
 		cGamepadInputData button = mlstButtonsPressed.front();
 		mlstButtonsPressed.pop_front();
-		mlstInputUpdates.remove(button);
+		std::erase(mlstInputUpdates, button);
 
 		return button;
 	}
@@ -252,7 +252,7 @@ namespace hpl {
 	{
 		cGamepadInputData button = mlstButtonsReleased.front();
 		mlstButtonsReleased.pop_front();
-		mlstInputUpdates.remove(button);
+		std::erase(mlstInputUpdates, button);
 
 		return button;
 	}
@@ -285,7 +285,7 @@ namespace hpl {
 	{
 		cGamepadInputData axis = mlstAxisChanges.front();
 		mlstAxisChanges.pop_front();
-		mlstInputUpdates.remove(axis);
+		std::erase(mlstInputUpdates, axis);
 
 		return axis;
 	}

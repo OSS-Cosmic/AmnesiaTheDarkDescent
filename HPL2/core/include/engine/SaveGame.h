@@ -177,7 +177,6 @@ namespace hpl {
 	typedef std::multimap<int, iSaveObject*> tSaveObjectMap;
 	typedef tSaveObjectMap::iterator tSaveObjectMapIt;
 
-	typedef cSTLMapIterator<iSaveObject*,tSaveObjectMap,tSaveObjectMapIt> cSaveObjectIterator;
 
 	/**
 	* This store all the SaveObjects created at load time.
@@ -193,7 +192,7 @@ namespace hpl {
 
 		iSaveObject* Get(int alId);
 
-		cSaveObjectIterator GetIterator();
+		const tSaveObjectMap& GetSaveObjects();
 
 		void SetUpAll(cEngine *apGame);
 
@@ -210,7 +209,6 @@ namespace hpl {
 	typedef std::multimap<int, iSaveData*> tSaveDataMap;
 	typedef tSaveDataMap::iterator tSaveDataMapIt;
 
-	typedef cSTLMapIterator<iSaveData*,tSaveDataMap,tSaveDataMapIt> cSaveDataIterator;
 
 	/**
 	* Used to keep track of save data.
@@ -223,7 +221,7 @@ namespace hpl {
 
 		void Add(iSaveData *pData);
 
-		cSaveDataIterator GetIterator();
+		const tSaveDataMap& GetSaveData();
 
 		void Clear();
 		size_t Size();

@@ -62,7 +62,7 @@ namespace hpl {
 		cGraphics* mpGraphics;
 		cResources *mpResources;
 
-		std::list<cParticleSystem*> mlstSystems;
+		std::vector<cParticleSystem*> mlstSystems;
 	};
 
 };

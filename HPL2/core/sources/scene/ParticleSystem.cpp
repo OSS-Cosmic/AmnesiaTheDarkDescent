@@ -55,7 +55,8 @@ namespace hpl {
 
 	cParticleSystemData::~cParticleSystemData()
 	{
-		STLDeleteAll(mvEmitterData);
+		for (auto* p : mvEmitterData) hplDelete(p);
+		mvEmitterData.clear();
 	}
 
 	//-----------------------------------------------------------------------

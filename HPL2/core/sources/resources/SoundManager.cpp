@@ -50,7 +50,8 @@ namespace hpl {
 		if(pData->IsStream())
 		{
 			// Streams live only in the stream list (added with abAddToSet=false).
-			STLFindAndDelete(mlstStreamData, pData);
+			if (auto it = std::ranges::find(mlstStreamData, pData); it != mlstStreamData.end()) { mlstStreamData.erase(it); }
+			hplDelete(pData);
 		}
 		else
 		{

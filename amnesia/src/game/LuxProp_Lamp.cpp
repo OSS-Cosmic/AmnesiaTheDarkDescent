@@ -110,7 +110,8 @@ cLuxLampLightConnection::~cLuxLampLightConnection()
 		pLampConnection->mpLamp->mpLightConnection = NULL;
 	}
 
-	STLDeleteAll(mlstLamps);
+	for (auto* p : mlstLamps) hplDelete(p);
+	mlstLamps.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -340,10 +341,8 @@ void cLuxProp_Lamp::SetupLampLightConnection()
 	{
 		iLight *pConnectionLight = NULL;
 		//Iterate all lights and get light with name and with NO parent (otherwise a light connected to an entity is gotten).
-		cLightListIterator lightIt = mpWorld->GetLightIterator();
-		while(lightIt.HasNext())
+		for (iLight* pLight : mpWorld->GetLights())
 		{
-			iLight *pLight = lightIt.Next();
             if(pLight->GetEntityParent() == NULL && pLight->GetName() == msConnectionLight)
 			{
 				pConnectionLight = pLight;

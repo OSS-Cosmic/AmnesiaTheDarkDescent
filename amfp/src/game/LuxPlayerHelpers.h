@@ -184,7 +184,7 @@ private:
 
 	bool mbSwayActive;
 
-	tVector2fList mlstPrevAdd;
+	std::deque<cVector2f> mlstPrevAdd;
 	cVector2f mvSwayAdd;
 	int mlMaxPositions;
 
@@ -298,7 +298,7 @@ public:
 	tString msCallback;
 };
 
-typedef std::list<cLuxFlashbackData> tLuxFlashbackDataList;
+typedef std::deque<cLuxFlashbackData> tLuxFlashbackDataList;
 typedef tLuxFlashbackDataList::iterator tLuxFlashbackDataListIt;
 
 //----------------------------------------------
@@ -663,7 +663,7 @@ public:
 	float mfAlphaMoveStart;
 };
 
-typedef std::list<cLuxPlayerHudEffect_Splash> cLuxPlayerHudEffect_SplashList;
+typedef std::vector<cLuxPlayerHudEffect_Splash> cLuxPlayerHudEffect_SplashList;
 typedef cLuxPlayerHudEffect_SplashList::iterator cLuxPlayerHudEffect_SplashListIt;
 
 class cLuxPlayerHudEffect : public iLuxPlayerHelper

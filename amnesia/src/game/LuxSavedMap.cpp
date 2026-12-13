@@ -102,10 +102,8 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Lights
 	{
-		cLightListIterator lightIt = pWorld->GetLightIterator();
-		while(lightIt.HasNext())
+		for (iLight* pLight : pWorld->GetLights())
 		{
-			iLight *pLight = lightIt.Next();
 
 			if(pLight->IsSaved() && pLight->GetEntityParent() == NULL && pLight->GetParent()==NULL)
 			{
@@ -120,10 +118,8 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Sounds
 	{
-		cSoundEntityIterator soundIt = pWorld->GetSoundEntityIterator();
-		while(soundIt.HasNext())
+		for (cSoundEntity* pSound : pWorld->GetSoundEntities())
 		{
-			cSoundEntity *pSound = soundIt.Next();
 
 			if(	pSound->IsSaved() && pSound->GetEntityParent() == NULL && pSound->GetParent()==NULL && pSound->GetData()->GetLoop() )
 			{
@@ -138,10 +134,8 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Particle systems
 	{
-		cParticleSystemIterator psIt = pWorld->GetParticleSystemIterator();
-		while(psIt.HasNext())
+		for (cParticleSystem* pPS : pWorld->GetParticleSystems())
 		{
-			cParticleSystem *pPS = psIt.Next();
 
 			if(	pPS->IsSaved() && pPS->GetEntityParent() == NULL && pPS->GetParent()==NULL && pPS->IsDying()==false)
 			{
@@ -155,10 +149,8 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 
 	/////////////////////////////////
 	// Entities
-    cLuxEntityIterator entityIt = apMap->GetEntityIterator();
-	while(entityIt.HasNext())
-	{
-		iLuxEntity *pEntity = entityIt.Next();
+    for (iLuxEntity* pEntity : apMap->GetEntities())
+    {
         if(pEntity->IsSaved() && pEntity->GetDestroyMe()==false)
 		{
 			iLuxEntity_SaveData *pSaveData = pEntity->CreateSaveData();
@@ -192,10 +184,8 @@ void cLuxSavedMap::FromMap(cLuxMap *apMap)
 	/////////////////////////////////
 	// Ropes
 	{
-		cRopeEntityIterator ropeIt = apMap->GetWorld()->GetRopeEntityIterator();
-		while(ropeIt.HasNext())
+		for (cRopeEntity* pRope : apMap->GetWorld()->GetRopeEntities())
 		{
-			cRopeEntity *pRope = ropeIt.Next();
 			
 			cEngineRope_SaveData saveRope;
             saveRope.FromRope(pRope);
@@ -329,7 +319,7 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 
 	/////////////////////////////////
 	// Entities
-	tLuxEntityList lstEntities;
+	std::vector<iLuxEntity*> lstEntities;
 	{
 		gpBase->mpCurrentMapLoading = apMap;	
 
@@ -382,7 +372,8 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 	/////////////////////
 	//Timers
 	{
-		STLDeleteAll(apMap->mlstTimers);
+		for (auto* p : apMap->mlstTimers) hplDelete(p);
+		apMap->mlstTimers.clear();
 		cContainerListIterator<cLuxEventTimer> it = mlstTimers.GetIterator();
 		while(it.HasNext())
 		{
@@ -401,9 +392,8 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 	{
 		gpBase->mpCurrentMapLoading = apMap;
 
-		for(tLuxEntityListIt it = lstEntities.begin(); it != lstEntities.end(); ++it)
+		for(iLuxEntity *pEntity : lstEntities)
 		{
-			iLuxEntity *pEntity = *it;
 
 			pEntity->SetupSaveData(pEntity->GetSaveData());
 			if(pEntity->IsActive())
@@ -417,7 +407,8 @@ void cLuxSavedMap::ToMap(cLuxMap *apMap)
 	// Use Item callbacks
 	//Log("---Checking callbacks!\n");
 	{
-		STLDeleteAll(apMap->mlstUseItemCallbacks);
+		for (auto* p : apMap->mlstUseItemCallbacks) hplDelete(p);
+		apMap->mlstUseItemCallbacks.clear();
 		for(size_t i=0; i<mvUseItemCallbacks.Size(); ++i)
 		{
 			cLuxUseItemCallback *pCallback = hplNew(cLuxUseItemCallback, ());

@@ -77,7 +77,8 @@ cLuxEffectHandler::cLuxEffectHandler() : iLuxUpdateable("LuxEffectHandler")
 
 cLuxEffectHandler::~cLuxEffectHandler()
 {
-	STLDeleteAll(mvEffects);
+	for (auto* p : mvEffects) hplDelete(p);
+	mvEffects.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -878,7 +879,7 @@ void cLuxEffect_ColorGrading::FadeFromTo( tString asFromTexture, tString asToTex
 
 void cLuxEffect_ColorGrading::LeaveLUTEnvironment(tString asEnvironmentLUT)
 {
-    tStringListIt second = msEnvironmentLUTs.begin();
+    auto second = msEnvironmentLUTs.begin();
     if ( msEnvironmentLUTs.size() > 1 ) second++;
 
     if ( mbIsCrossFading 
@@ -887,10 +888,10 @@ void cLuxEffect_ColorGrading::LeaveLUTEnvironment(tString asEnvironmentLUT)
        || ( msEnvironmentLUTs.size() > 1 && *second == asEnvironmentLUT )
        )
     {
-        tFloatListIt fadeTimeIt = msEnvironmentLUTFadeTimes.begin();
+        auto fadeTimeIt = msEnvironmentLUTFadeTimes.begin();
 
         // just remove the first occurrence of this map
-        for(tStringListIt it = msEnvironmentLUTs.begin(); it != msEnvironmentLUTs.end(); ++it)
+        for(auto it = msEnvironmentLUTs.begin(); it != msEnvironmentLUTs.end(); ++it)
         {
             if ( *it == asEnvironmentLUT )
             {
@@ -1024,7 +1025,7 @@ void cLuxEffect_ShakeScreen::Update(float afTimeStep)
 {
 	float fLargest = 0;
 
-	std::list<cLuxEffect_ShakeScreen_Shake>::iterator it = mlstShakes.begin();
+	std::vector<cLuxEffect_ShakeScreen_Shake>::iterator it = mlstShakes.begin();
 	for(; it != mlstShakes.end(); )
 	{
 		cLuxEffect_ShakeScreen_Shake &shake = *it;
@@ -1760,7 +1761,7 @@ void cLuxEffect_PlayVoice::Update(float afTimeStep)
 
 	////////////
 	// Sort the priorities
-	mlstVoices.sort(SortVoiceData);
+	std::ranges::stable_sort(mlstVoices, SortVoiceData);
 
     cLuxVoiceData& voiceData = mlstVoices.front();
 	

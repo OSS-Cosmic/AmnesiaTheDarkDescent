@@ -494,10 +494,8 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 	if(mbShowEntityInfo)
 	{
 		cLuxMap *pMap = gpBase->mpMapHandler->GetCurrentMap();
-		cLuxEntityIterator entIt = pMap->GetEntityIterator();
-		while(entIt.HasNext())
+		for (iLuxEntity* pEntity : pMap->GetEntities())
 		{
-			iLuxEntity *pEntity = entIt.Next();
 
 			if(pEntity->IsActive())
 				fY = pEntity->DrawDebug(gpBase->mpGameDebugSet,gpBase->mpDefaultFont, fY);
@@ -622,7 +620,7 @@ void cLuxDebugHandler::OnDraw(float afFrameTime)
 
         int size_limiter = LOCAL_MaxAiLogsize;
 
-        tStringListIt aiLogIt = m_lstAiLogStrings.begin();
+        auto aiLogIt = m_lstAiLogStrings.begin();
 
         for(; aiLogIt != m_lstAiLogStrings.end() && size_limiter > 0; )
         {

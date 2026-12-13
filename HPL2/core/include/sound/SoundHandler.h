@@ -20,7 +20,7 @@
 #ifndef HPL_SOUNDHANDLER_H
 #define HPL_SOUNDHANDLER_H
 
-#include <list>
+#include <vector>
 
 #include "system/SystemTypes.h"
 #include "math/MathTypes.h"
@@ -158,9 +158,8 @@ namespace hpl {
 	
 	//----------------------------------------
 
-	typedef std::list<cSoundEntry*> tSoundEntryList;
+	typedef std::vector<cSoundEntry*> tSoundEntryList;
 	typedef tSoundEntryList::iterator tSoundEntryListIt;
-	typedef cSTLIterator<cSoundEntry,tSoundEntryList,tSoundEntryListIt> tSoundEntryIterator;
 
 	class cResources;
 

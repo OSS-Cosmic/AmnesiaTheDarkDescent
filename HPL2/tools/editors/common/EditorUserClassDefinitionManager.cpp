@@ -65,7 +65,7 @@ cEditorUserClass::cEditorUserClass(cEditorUserClassDefinition* apDefinition)
 cEditorUserClass::~cEditorUserClass()
 {
 	for(int i=0;i<eEditorVarCategory_LastEnum;++i)
-		STLDeleteAll(mvVariables[i]);
+		{ for (auto* p : mvVariables[i]) hplDelete(p); mvVariables[i].clear(); }
 }
 
 //------------------------------------------------------------------------------
@@ -211,7 +211,8 @@ cEditorUserClassType::cEditorUserClassType(cEditorUserClassDefinition* apDefinit
 
 cEditorUserClassType::~cEditorUserClassType()
 {
-	STLDeleteAll(mvSubTypes);
+	for (auto* p : mvSubTypes) hplDelete(p);
+	mvSubTypes.clear();
 }
 
 //------------------------------------------------------------------------------
@@ -485,9 +486,12 @@ cEditorUserClassDefinition::cEditorUserClassDefinition(cEditorUserClassDefinitio
 
 cEditorUserClassDefinition::~cEditorUserClassDefinition()
 {
-	STLDeleteAll(mvBaseClasses);
-	STLDeleteAll(mvTypes);
-	STLDeleteAll(mvGroups);
+	for (auto* p : mvBaseClasses) hplDelete(p);
+	mvBaseClasses.clear();
+	for (auto* p : mvTypes) hplDelete(p);
+	mvTypes.clear();
+	for (auto* p : mvGroups) hplDelete(p);
+	mvGroups.clear();
 }
 
 //------------------------------------------------------------------------------
@@ -622,7 +626,8 @@ cEditorVarGroup* cEditorUserClassDefinition::GetGroup(int alIdx)
 
 cEditorVarGroup* cEditorUserClassDefinition::GetGroup(const tString& asName)
 {
-	cEditorVarGroup* pGroup = (cEditorVarGroup*) STLFindByName(mvGroups, asName);
+	auto itFound = std::ranges::find_if(mvGroups, [&](auto* p) { return p->GetName() == asName; });
+	cEditorVarGroup* pGroup = (itFound != mvGroups.end() ? *itFound : nullptr);
 
 	if(pGroup==NULL)
 	{
@@ -655,7 +660,8 @@ cEditorUserClassDefinitionManager::cEditorUserClassDefinitionManager(iEditorBase
 
 cEditorUserClassDefinitionManager::~cEditorUserClassDefinitionManager()
 {
-	STLDeleteAll(mvDefinitions);
+	for (auto* p : mvDefinitions) hplDelete(p);
+	mvDefinitions.clear();
 }
 
 //------------------------------------------------------------------------------

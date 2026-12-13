@@ -33,7 +33,8 @@ namespace hpl {
 	
 	iResourceLoaderHandler::~iResourceLoaderHandler()
 	{
-		STLDeleteAll(mlstLoaders);
+		for (auto* p : mlstLoaders) hplDelete(p);
+		mlstLoaders.clear();
 	}
 	//-----------------------------------------------------------------------
 

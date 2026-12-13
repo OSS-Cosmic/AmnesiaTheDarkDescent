@@ -49,7 +49,7 @@ namespace hpl {
 
 	cBone::~cBone()
 	{
-		//STLDeleteAll(mlstChildren);
+		//for (auto* p : mlstChildren) hplDelete(p); mlstChildren.clear();
 		tBoneListIt it = mlstChildren.begin();
 		for(;it != mlstChildren.end(); it++)
 		{
@@ -186,9 +186,9 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	cBoneIterator cBone::GetChildIterator()
+	std::span<cBone* const> cBone::GetChildren()
 	{
-		return cBoneIterator(&mlstChildren);
+		return mlstChildren;
 	}
 
 	//-----------------------------------------------------------------------

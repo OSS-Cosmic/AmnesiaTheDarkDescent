@@ -120,7 +120,7 @@ cLevelEditorEntFileSession::cLevelEditorEntFileSession(cLevelEditor* apEditor, c
 cLevelEditorEntFileSession::~cLevelEditorEntFileSession()
 {
 	// Modes first (they hold non-owning type pointers), then the world (which owns
-	// and frees the registered types via STLDeleteAll(mlstEntityTypes)).
+	// and frees the registered types via its delete loop over mlstEntityTypes).
 	for(size_t i=0; i<mvEditModes.size(); ++i)
 		hplDelete(mvEditModes[i]);
 	mvEditModes.clear();

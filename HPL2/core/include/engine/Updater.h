@@ -21,7 +21,7 @@
 #define HPL_UPDATER_H
 
 #include <map>
-#include <list>
+#include <vector>
 
 #include "engine/EngineTypes.h"
 #include "system/SystemTypes.h"
@@ -31,7 +31,7 @@ namespace hpl {
 	class iUpdateable;
 	class iLowLevelSystem;
 
-	typedef std::list<iUpdateable*> tUpdateableList;
+	typedef std::vector<iUpdateable*> tUpdateableList;
 	typedef tUpdateableList::iterator tUpdateableListIt;
 
 	typedef std::map<tString, tUpdateableList> tUpdateContainerMap;

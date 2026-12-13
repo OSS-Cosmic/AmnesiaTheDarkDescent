@@ -1924,7 +1924,7 @@ void ReleaseViewportAttachmentTexture(RISharedPointer<RITexture> *tex,
 	}
 	void cViewport::RemoveGuiSet(cGuiSet *apSet)
 	{
-		STLFindAndRemove(m_guiSets, apSet);
+		if (auto it = std::ranges::find(m_guiSets, apSet); it != m_guiSets.end()) { m_guiSets.erase(it); }
 	}
 
 	//-----------------------------------------------------------------------

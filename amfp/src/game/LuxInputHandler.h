@@ -178,12 +178,12 @@ private:
 
 	int mlMaxSmoothMousePos;
 	float mfPrevSmoothMousePosMul;
-	tVector2fList mlstSmoothMousePos;
+	std::deque<cVector2f> mlstSmoothMousePos;
 	float mfSensitivityDropAtMaxLevel;
 
 	int mlMaxSluggishMousePos;
 	float mfPrevSluggishMousePosMul;
-	tVector2fList mlstSluggishMousePos;
+	std::deque<cVector2f> mlstSluggishMousePos;
 
 	cVector2l mvLastAbsMousePos;
 

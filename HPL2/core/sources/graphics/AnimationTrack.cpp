@@ -48,7 +48,8 @@ namespace hpl {
 
 	cAnimationTrack::~cAnimationTrack()
 	{
-		STLDeleteAll(mvKeyFrames);
+		for (auto* p : mvKeyFrames) hplDelete(p);
+		mvKeyFrames.clear();
 	}
 
 	//-----------------------------------------------------------------------
@@ -97,7 +98,8 @@ namespace hpl {
 
 	void cAnimationTrack::ClearKeyFrames()
 	{
-		STLDeleteAll(mvKeyFrames);
+		for (auto* p : mvKeyFrames) hplDelete(p);
+		mvKeyFrames.clear();
 		mvKeyFrames.clear();
 	}
 
@@ -398,7 +400,8 @@ namespace hpl {
 
 		/////////////////////////////////
 		// Delete temp key frames
-		STLDeleteAll(vTempKeyFrames);*/
+		for (auto* p : vTempKeyFrames) hplDelete(p);
+		vTempKeyFrames.clear();*/
 	}
 
 	//-----------------------------------------------------------------------

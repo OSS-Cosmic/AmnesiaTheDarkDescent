@@ -215,27 +215,42 @@ cWorld::~cWorld() {
 
 void cWorld::DestroyAllEntities(tWorldDestroyAllFlag aFlags) {
   if ((aFlags & eWorldDestroyAllFlag_SkipStaticEntities) == 0) {
-    STLDeleteAll(mlstStaticMeshEntities);
+    for (auto* p : mlstStaticMeshEntities) hplDelete(p);
+    mlstStaticMeshEntities.clear();
 
     // Decals are static. Each cDecal owns its material via a
     // SharedResourceHandle, released automatically when the decal is deleted.
-    STLDeleteAll(mvDecals);
+    for (auto* p : mvDecals) hplDelete(p);
+    mvDecals.clear();
   }
 
-  STLDeleteAll(mlstDynamicMeshEntities);
-  STLDeleteAll(mlstLights);
-  STLDeleteAll(mlstBillboards);
-  STLDeleteAll(mlstBeams);
-  STLDeleteAll(mlstParticleSystems);
-  STLDeleteAll(mlstGuiSetEntities);
-  STLDeleteAll(mlstRopeEntities);
-  STLDeleteAll(mlstFogAreas);
-  STLDeleteAll(mlstStartPosEntities);
-  STLMapDeleteAll(m_mapAreaEntities);
+  for (auto* p : mlstDynamicMeshEntities) hplDelete(p);
+  mlstDynamicMeshEntities.clear();
+  for (auto* p : mlstLights) hplDelete(p);
+  mlstLights.clear();
+  for (auto* p : mlstBillboards) hplDelete(p);
+  mlstBillboards.clear();
+  for (auto* p : mlstBeams) hplDelete(p);
+  mlstBeams.clear();
+  for (auto* p : mlstParticleSystems) hplDelete(p);
+  mlstParticleSystems.clear();
+  for (auto* p : mlstGuiSetEntities) hplDelete(p);
+  mlstGuiSetEntities.clear();
+  for (auto* p : mlstRopeEntities) hplDelete(p);
+  mlstRopeEntities.clear();
+  for (auto* p : mlstFogAreas) hplDelete(p);
+  mlstFogAreas.clear();
+  for (auto* p : mlstStartPosEntities) hplDelete(p);
+  mlstStartPosEntities.clear();
+  for (auto* p : m_mapAreaEntities | std::views::values) hplDelete(p);
+  m_mapAreaEntities.clear();
 
-  STLDeleteAll(mlstAINodeContainers);
-  STLDeleteAll(mlstAStarHandlers);
-  STLMapDeleteAll(m_mapTempNodes);
+  for (auto* p : mlstAINodeContainers) hplDelete(p);
+  mlstAINodeContainers.clear();
+  for (auto* p : mlstAStarHandlers) hplDelete(p);
+  mlstAStarHandlers.clear();
+  for (auto* p : m_mapTempNodes | std::views::values) hplDelete(p);
+  m_mapTempNodes.clear();
 
   if ((aFlags & eWorldDestroyAllFlag_SkipPhysics) == 0) {
     if (mpPhysicsWorld && mbAutoDeletePhysicsWorld)
@@ -243,7 +258,8 @@ void cWorld::DestroyAllEntities(tWorldDestroyAllFlag aFlags) {
   }
 
   // So that bodies can stop sound entities on destruction.
-  STLDeleteAll(mlstSoundEntities);
+  for (auto* p : mlstSoundEntities) hplDelete(p);
+  mlstSoundEntities.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -355,9 +371,8 @@ void cWorld::Compile(bool abCalcPhysicsWorldSize) {
     // Renderable bounds don't cover collision: static physics bodies (e.g. combined static
     // meshes) can extend well past them, and anything outside the world box is dropped from
     // the Newton broadphase, so the player falls through it. Fold every body in.
-    cPhysicsBodyIterator bodyIt = mpPhysicsWorld->GetBodyIterator();
-    while (bodyIt.HasNext()) {
-      iPhysicsBody *pBody = bodyIt.Next();
+    for (iPhysicsBody* pBody : mpPhysicsWorld->GetBodies())
+    {
       const cVector3f vBodyMin = pBody->GetBoundingVolume()->GetMin();
       const cVector3f vBodyMax = pBody->GetBoundingVolume()->GetMax();
       if (bHasBounds) {
@@ -1512,7 +1527,8 @@ void cWorld::DestroyDecal(cDecal *apDecal) {
     return;
 
   RemoveRenderableFromContainer(apDecal);
-  STLFindAndDelete(mvDecals, apDecal);
+  if (auto it = std::ranges::find(mvDecals, apDecal); it != mvDecals.end()) { mvDecals.erase(it); }
+  hplDelete(apDecal);
 
   // Membership changed → re-bake the GPU buffers and rebuild receiver
   // associations at the next PrepareFrame (coalesced with other decal edits).
@@ -1531,25 +1547,26 @@ void cWorld::DestroyMeshEntity(cMeshEntity *apMesh) {
   }
 
   if (apMesh->IsStatic())
-    STLFindAndDelete(mlstStaticMeshEntities, apMesh);
+    { if (auto it = std::ranges::find(mlstStaticMeshEntities, apMesh); it != mlstStaticMeshEntities.end()) { mlstStaticMeshEntities.erase(it); } hplDelete(apMesh); }
   else
-    STLFindAndDelete(mlstDynamicMeshEntities, apMesh);
+    { if (auto it = std::ranges::find(mlstDynamicMeshEntities, apMesh); it != mlstDynamicMeshEntities.end()) { mlstDynamicMeshEntities.erase(it); } hplDelete(apMesh); }
 }
 
 //-----------------------------------------------------------------------
 
 cMeshEntity *cWorld::GetDynamicMeshEntity(const tString &asName) {
-  return (cMeshEntity *)STLFindByName(mlstDynamicMeshEntities, asName);
+  auto itFound = std::ranges::find_if(mlstDynamicMeshEntities, [&](auto* p) { return p->GetName() == asName; });
+  return (itFound != mlstDynamicMeshEntities.end() ? *itFound : nullptr);
 }
 
 //-----------------------------------------------------------------------
 
-cMeshEntityIterator cWorld::GetDynamicMeshEntityIterator() {
-  return cMeshEntityIterator(&mlstDynamicMeshEntities);
+std::span<cMeshEntity* const> cWorld::GetDynamicMeshEntities() {
+  return mlstDynamicMeshEntities;
 }
 
-cMeshEntityIterator cWorld::GetStaticMeshEntityIterator() {
-  return cMeshEntityIterator(&mlstStaticMeshEntities);
+std::span<cMeshEntity* const> cWorld::GetStaticMeshEntities() {
+  return mlstStaticMeshEntities;
 }
 
 //-----------------------------------------------------------------------
@@ -1662,7 +1679,8 @@ void cWorld::DestroyLight(iLight *apLight) {
     if (apLight->GetGpuLightSlot() != UINT32_MAX)
       pool->returnId(apLight->GetGpuLightSlot());
 
-  STLFindAndDelete(mlstLights, apLight);
+  if (auto it = std::ranges::find(mlstLights, apLight); it != mlstLights.end()) { mlstLights.erase(it); }
+  hplDelete(apLight);
   MarkLightBuffersDirty(); // membership changed → re-bake the light buffers
 }
 
@@ -1737,13 +1755,15 @@ cBillboard *cWorld::CreateBillboard(const tString &asName,
 void cWorld::DestroyBillboard(cBillboard *apObject) {
   RemoveRenderableFromContainer(apObject);
 
-  STLFindAndDelete(mlstBillboards, apObject);
+  if (auto it = std::ranges::find(mlstBillboards, apObject); it != mlstBillboards.end()) { mlstBillboards.erase(it); }
+  hplDelete(apObject);
 }
 
 //-----------------------------------------------------------------------
 
 cBillboard *cWorld::GetBillboard(const tString &asName) {
-  return (cBillboard *)STLFindByName(mlstBillboards, asName);
+  auto itFound = std::ranges::find_if(mlstBillboards, [&](auto* p) { return p->GetName() == asName; });
+  return (itFound != mlstBillboards.end() ? *itFound : nullptr);
 }
 
 cBillboard *cWorld::GetBillboardFromUniqueID(int alID) {
@@ -1758,8 +1778,8 @@ cBillboard *cWorld::GetBillboardFromUniqueID(int alID) {
 
 //-----------------------------------------------------------------------
 
-cBillboardIterator cWorld::GetBillboardIterator() {
-  return cBillboardIterator(&mlstBillboards);
+std::span<cBillboard* const> cWorld::GetBillboards() {
+  return mlstBillboards;
 }
 
 //-----------------------------------------------------------------------
@@ -1778,13 +1798,15 @@ cBeam *cWorld::CreateBeam(const tString &asName, bool abStatic) {
 void cWorld::DestroyBeam(cBeam *apObject) {
   RemoveRenderableFromContainer(apObject);
 
-  STLFindAndDelete(mlstBeams, apObject);
+  if (auto it = std::ranges::find(mlstBeams, apObject); it != mlstBeams.end()) { mlstBeams.erase(it); }
+  hplDelete(apObject);
 }
 
 //-----------------------------------------------------------------------
 
 cBeam *cWorld::GetBeam(const tString &asName) {
-  return (cBeam *)STLFindByName(mlstBeams, asName);
+  auto itFound = std::ranges::find_if(mlstBeams, [&](auto* p) { return p->GetName() == asName; });
+  return (itFound != mlstBeams.end() ? *itFound : nullptr);
 }
 
 cBeam *cWorld::GetBeamFromUniqueID(int alID) {
@@ -1798,7 +1820,7 @@ cBeam *cWorld::GetBeamFromUniqueID(int alID) {
 
 //-----------------------------------------------------------------------
 
-cBeamIterator cWorld::GetBeamIterator() { return cBeamIterator(&mlstBeams); }
+std::span<cBeam* const> cWorld::GetBeams() { return mlstBeams; }
 
 //-----------------------------------------------------------------------
 
@@ -1889,13 +1911,15 @@ void cWorld::DestroyParticleSystem(cParticleSystem *apPS) {
     RemoveRenderableFromContainer(pPE);
   }
 
-  STLFindAndDelete(mlstParticleSystems, apPS);
+  if (auto it = std::ranges::find(mlstParticleSystems, apPS); it != mlstParticleSystems.end()) { mlstParticleSystems.erase(it); }
+  hplDelete(apPS);
 }
 
 //-----------------------------------------------------------------------
 
 cParticleSystem *cWorld::GetParticleSystem(const tString &asName) {
-  return (cParticleSystem *)STLFindByName(mlstParticleSystems, asName);
+  auto itFound = std::ranges::find_if(mlstParticleSystems, [&](auto* p) { return p->GetName() == asName; });
+  return (itFound != mlstParticleSystems.end() ? *itFound : nullptr);
 }
 
 cParticleSystem *cWorld::GetParticleSystemFromUniqueID(int alID) {
@@ -1949,12 +1973,13 @@ cGuiSetEntity *cWorld::CreateGuiSetEntity(const tString &asName, cGuiSet *apSet,
 void cWorld::DestroyGuiSetEntity(cGuiSetEntity *apObject) {
   // TODO...RemoveRenderableFromContainer(...), etc
 
-  STLFindAndDelete(mlstGuiSetEntities, apObject);
+  if (auto it = std::ranges::find(mlstGuiSetEntities, apObject); it != mlstGuiSetEntities.end()) { mlstGuiSetEntities.erase(it); }
+  hplDelete(apObject);
 }
 
 cGuiSetEntity *cWorld::GetGuiSetEntity(const tString &asName) {
-  return static_cast<cGuiSetEntity *>(
-      STLFindByName(mlstGuiSetEntities, asName));
+  auto itFound = std::ranges::find_if(mlstGuiSetEntities, [&](auto* p) { return p->GetName() == asName; });
+  return (itFound != mlstGuiSetEntities.end() ? *itFound : nullptr);
 }
 
 cGuiSetEntity *cWorld::GetGuiSetEntityFromUniqueID(int alID) {
@@ -1966,8 +1991,8 @@ cGuiSetEntity *cWorld::GetGuiSetEntityFromUniqueID(int alID) {
   return NULL;
 }
 
-cGuiSetEntityIterator cWorld::GetGuiSetEntityIterator() {
-  return cGuiSetEntityIterator(&mlstGuiSetEntities);
+std::span<cGuiSetEntity* const> cWorld::GetGuiSetEntities() {
+  return mlstGuiSetEntities;
 }
 
 //-----------------------------------------------------------------------
@@ -1986,11 +2011,13 @@ cRopeEntity *cWorld::CreateRopeEntity(const tString &asName,
 void cWorld::DestroyRopeEntity(cRopeEntity *apRope) {
   RemoveRenderableFromContainer(apRope);
 
-  STLFindAndDelete(mlstRopeEntities, apRope);
+  if (auto it = std::ranges::find(mlstRopeEntities, apRope); it != mlstRopeEntities.end()) { mlstRopeEntities.erase(it); }
+  hplDelete(apRope);
 }
 
 cRopeEntity *cWorld::GetRopeEntity(const tString &asName) {
-  return static_cast<cRopeEntity *>(STLFindByName(mlstRopeEntities, asName));
+  auto itFound = std::ranges::find_if(mlstRopeEntities, [&](auto* p) { return p->GetName() == asName; });
+  return (itFound != mlstRopeEntities.end() ? *itFound : nullptr);
 }
 
 cRopeEntity *cWorld::GetRopeEntityFromUniqueID(int alID) {
@@ -2002,8 +2029,8 @@ cRopeEntity *cWorld::GetRopeEntityFromUniqueID(int alID) {
   return NULL;
 }
 
-cRopeEntityIterator cWorld::GetRopeEntityIterator() {
-  return cRopeEntityIterator(&mlstRopeEntities);
+std::span<cRopeEntity* const> cWorld::GetRopeEntities() {
+  return mlstRopeEntities;
 }
 
 //-----------------------------------------------------------------------
@@ -2022,12 +2049,14 @@ cFogArea *cWorld::CreateFogArea(const tString &asName, bool abStatic) {
 void cWorld::DestroyFogArea(cFogArea *apRope) {
   RemoveRenderableFromContainer(apRope);
 
-  STLFindAndDelete(mlstFogAreas, apRope);
+  if (auto it = std::ranges::find(mlstFogAreas, apRope); it != mlstFogAreas.end()) { mlstFogAreas.erase(it); }
+  hplDelete(apRope);
   MarkFogBufferDirty(); // membership changed → re-bake the fog buffer
 }
 
 cFogArea *cWorld::GetFogArea(const tString &asName) {
-  return static_cast<cFogArea *>(STLFindByName(mlstFogAreas, asName));
+  auto itFound = std::ranges::find_if(mlstFogAreas, [&](auto* p) { return p->GetName() == asName; });
+  return (itFound != mlstFogAreas.end() ? *itFound : nullptr);
 }
 
 cFogArea *cWorld::GetFogAreaFromUniqueID(int alID) {
@@ -2039,8 +2068,8 @@ cFogArea *cWorld::GetFogAreaFromUniqueID(int alID) {
   return NULL;
 }
 
-cFogAreaIterator cWorld::GetFogAreaIterator() {
-  return cFogAreaIterator(&mlstFogAreas);
+std::span<cFogArea* const> cWorld::GetFogAreas() {
+  return mlstFogAreas;
 }
 
 //-----------------------------------------------------------------------
@@ -2080,7 +2109,6 @@ cSoundEntity *cWorld::CreateSoundEntity(const tString &asName,
 }
 
 void cWorld::DestroySoundEntity(cSoundEntity *apEntity) {
-  // STLFindAndDelete(mlstSoundEntities,apEntity);
 
   // Only delete if found! (as it is possible that the sound entity is not
   // longer a valid pointer!
@@ -2099,27 +2127,27 @@ void cWorld::DestroySoundEntity(cSoundEntity *apEntity) {
 void cWorld::DestroyAllSoundEntities() {
   // Make sure no body has any sound entity
   if (mpPhysicsWorld) {
-    cPhysicsBodyIterator bodyIt = mpPhysicsWorld->GetBodyIterator();
-    while (bodyIt.HasNext()) {
-      iPhysicsBody *pBody = bodyIt.Next();
+    for (iPhysicsBody* pBody : mpPhysicsWorld->GetBodies())
+    {
       pBody->SetScrapeSoundEntity(NULL);
       pBody->SetRollSoundEntity(NULL);
     }
 
-    cPhysicsJointIterator jointIt = mpPhysicsWorld->GetJointIterator();
-    while (jointIt.HasNext()) {
-      iPhysicsJoint *pJoint = jointIt.Next();
+    for (iPhysicsJoint* pJoint : mpPhysicsWorld->GetJoints())
+    {
       pJoint->SetSound(NULL);
     }
   }
 
   // Destroy all sound entities
-  STLDeleteAll(mlstSoundEntities);
+  for (auto* p : mlstSoundEntities) hplDelete(p);
+  mlstSoundEntities.clear();
   mlstSoundEntities.clear();
 }
 
 cSoundEntity *cWorld::GetSoundEntity(const tString &asName) {
-  return (cSoundEntity *)STLFindByName(mlstSoundEntities, asName);
+  auto itFound = std::ranges::find_if(mlstSoundEntities, [&](auto* p) { return p->GetName() == asName; });
+  return (itFound != mlstSoundEntities.end() ? *itFound : nullptr);
 }
 
 cSoundEntity *cWorld::GetSoundEntityFromUniqueID(int alID) {
@@ -2158,7 +2186,8 @@ cStartPosEntity *cWorld::CreateStartPos(const tString &asName) {
 }
 
 cStartPosEntity *cWorld::GetStartPosEntity(const tString &asName) {
-  return (cStartPosEntity *)STLFindByName(mlstStartPosEntities, asName);
+  auto itFound = std::ranges::find_if(mlstStartPosEntities, [&](auto* p) { return p->GetName() == asName; });
+  return (itFound != mlstStartPosEntities.end() ? *itFound : nullptr);
 }
 
 cStartPosEntity *cWorld::GetFirstStartPosEntity() {
@@ -2277,7 +2306,8 @@ cAStarHandler *cWorld::CreateAStarHandler(cAINodeContainer *apContainer) {
 }
 
 void cWorld::DestroyAStarHandler(cAStarHandler *apHandler) {
-  STLFindAndDelete(mlstAStarHandlers, apHandler);
+  if (auto it = std::ranges::find(mlstAStarHandlers, apHandler); it != mlstAStarHandlers.end()) { mlstAStarHandlers.erase(it); }
+  hplDelete(apHandler);
 }
 
 //-----------------------------------------------------------------------
@@ -2337,12 +2367,13 @@ cDummyRenderable *cWorld::CreateDummyRenderable(const tString &asName,
 void cWorld::DestroyDummyRenderable(cDummyRenderable *apDummy) {
   RemoveRenderableFromContainer(apDummy);
 
-  STLFindAndDelete(mlstDummyRenderables, apDummy);
+  if (auto it = std::ranges::find(mlstDummyRenderables, apDummy); it != mlstDummyRenderables.end()) { mlstDummyRenderables.erase(it); }
+  hplDelete(apDummy);
 }
 
 cDummyRenderable *cWorld::GetDummyRenderable(const tString &asName) {
-  return static_cast<cDummyRenderable *>(
-      STLFindByName(mlstDummyRenderables, asName));
+  auto itFound = std::ranges::find_if(mlstDummyRenderables, [&](auto* p) { return p->GetName() == asName; });
+  return (itFound != mlstDummyRenderables.end() ? *itFound : nullptr);
 }
 
 cDummyRenderable *cWorld::GetDummyRenderableFromUniqueID(int alID) {
@@ -2354,8 +2385,8 @@ cDummyRenderable *cWorld::GetDummyRenderableFromUniqueID(int alID) {
   return NULL;
 }
 
-cDummyRenderableIterator cWorld::GetDummyRenderableIterator() {
-  return cDummyRenderableIterator(&mlstDummyRenderables);
+std::span<cDummyRenderable* const> cWorld::GetDummyRenderables() {
+  return mlstDummyRenderables;
 }
 
 //-----------------------------------------------------------------------

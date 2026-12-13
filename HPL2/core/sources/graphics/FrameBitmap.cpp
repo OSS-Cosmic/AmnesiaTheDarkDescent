@@ -75,7 +75,8 @@ namespace hpl {
 
 	cFrameBitmap::~cFrameBitmap()
 	{
-		STLDeleteAll(mlstImages);
+		for (auto* p : mlstImages) hplDelete(p);
+		mlstImages.clear();
 		hplDelete(mpBitmap);
 		mpBitmap = NULL;
 	}
@@ -362,7 +363,7 @@ namespace hpl {
 	typedef std::multiset<cBitmapSubImageComb*,cFrameBitmapCompare> tFrameBitmapSortSet;
 	typedef tFrameBitmapSortSet::iterator tFrameBitmapSortSetIt;
 
-	typedef std::list<cBitmapSubImageComb*> tFrameBitmapCombList;
+	typedef std::vector<cBitmapSubImageComb*> tFrameBitmapCombList;
 	typedef tFrameBitmapCombList::iterator tFrameBitmapCombListIt;
 
 	//-----------------------------------------------------------------------
@@ -461,7 +462,8 @@ namespace hpl {
 		
 		///////////////////////////////////////
 		//Clean up and exit
-		STLDeleteAll(lstBitmaps);
+		for (auto* p : lstBitmaps) hplDelete(p);
+		lstBitmaps.clear();
 		
 		mlAdditionsSinceReorganization =0;
 		//Set as updated!
@@ -505,7 +507,8 @@ namespace hpl {
 		mpBitmap->Clear(cColor(1,0,1,0),0,0);
 
 		mlPicCount =0;
-		STLDeleteAll(mlstImages);
+		for (auto* p : mlstImages) hplDelete(p);
+		mlstImages.clear();
 		mlstImages.clear();
 
 		//Clear entire tree

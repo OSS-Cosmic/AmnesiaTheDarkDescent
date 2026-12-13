@@ -53,7 +53,8 @@ cLuxPreMenuSection::cLuxPreMenuSection()
 
 cLuxPreMenuSection::~cLuxPreMenuSection()
 {
-	STLDeleteAll(mlstTextElements);
+	for (auto* p : mlstTextElements) hplDelete(p);
+	mlstTextElements.clear();
 }
 
 //-----------------------------------------------------------------------
@@ -309,7 +310,8 @@ cLuxPreMenu::cLuxPreMenu() : iLuxUpdateable("LuxPreMenu")
 cLuxPreMenu::~cLuxPreMenu()
 {
 	//Destroy data
-	STLDeleteAll(mvSections);
+	for (auto* p : mvSections) hplDelete(p);
+	mvSections.clear();
 }
 
 //-----------------------------------------------------------------------

@@ -36,7 +36,7 @@ namespace hpl {
 
 	//--------------------------------------
 
-	typedef std::list<cAINode*> tAINodeList;
+	typedef std::vector<cAINode*> tAINodeList;
 	typedef tAINodeList::iterator tAINodeListIt;
 
 	//--------------------------------------

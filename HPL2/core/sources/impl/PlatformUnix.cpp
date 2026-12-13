@@ -284,7 +284,7 @@ namespace hpl {
 			alstStrings.push_back(fileentry);
 		}
 		closedir(dirhandle);
-		alstStrings.sort();
+		std::ranges::stable_sort(alstStrings);
 	}
 
 	//-----------------------------------------------------------------------
@@ -327,7 +327,7 @@ namespace hpl {
 			alstStrings.push_back(fileentry);
 		}
 		closedir(dirhandle);
-		alstStrings.sort();
+		std::ranges::stable_sort(alstStrings);
 	}
 
 	//-----------------------------------------------------------------------
