@@ -8348,36 +8348,20 @@
     <Modify Category="Entities" ID="3" Name="BoxLight_1">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="1153" Name="PointLight_9">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="-3.10747 1.5708 -3.10747" />
-    </Modify>
-    <Modify Category="Entities" ID="1167" Name="PointLight_12">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1153" Name="PointLight_9" />
+    <Remove Category="Entities" ID="1167" Name="PointLight_12" />
     <Modify Category="Entities" ID="1168" Name="SpotLight_1">
         <SetAttr FalloffMap="" />
     </Modify>
     <Modify Category="Entities" ID="1246" Name="SpotLight_13">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="1279" Name="PointLight_14">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1555" Name="PointLight_7">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1558" Name="PointLight_15">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1599" Name="PointLight_17">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1603" Name="PointLight_20">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1625" Name="PointLight_5">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1279" Name="PointLight_14" />
+    <Remove Category="Entities" ID="1555" Name="PointLight_7" />
+    <Remove Category="Entities" ID="1558" Name="PointLight_15" />
+    <Remove Category="Entities" ID="1599" Name="PointLight_17" />
+    <Remove Category="Entities" ID="1603" Name="PointLight_20" />
+    <Remove Category="Entities" ID="1625" Name="PointLight_5" />
     <Modify Category="Entities" ID="1627" Name="SpotLight_2">
         <SetAttr FalloffMap="" />
     </Modify>
@@ -8387,108 +8371,52 @@
     <Modify Category="Entities" ID="1639" Name="PointLight_23">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="2822" Name="PointLight_29">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="3421" Name="PointLight_45">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="2822" Name="PointLight_29" />
+    <Remove Category="Entities" ID="3421" Name="PointLight_45" />
     <Modify Category="Entities" ID="3422" Name="SpotLight_16">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="4583" Name="PointLight_42">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="4586" Name="PointLight_52">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="4587" Name="PointLight_53">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="4588" Name="PointLight_54">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="5416" Name="PointLight_22">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="2.97449 -1.5708 -2.97449" />
-    </Modify>
-    <Modify Category="Entities" ID="5422" Name="PointLight_38">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="2.97449 -1.5708 -2.97449" />
-    </Modify>
-    <Modify Category="Entities" ID="5426" Name="PointLight_41">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="-1.70528 1.5708 -1.70528" />
-    </Modify>
-    <Modify Category="Entities" ID="5435" Name="PointLight_55">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="5437" Name="PointLight_37">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="5442" Name="PointLight_56">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="5445" Name="PointLight_57">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="5448" Name="PointLight_58">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="5452" Name="PointLight_59">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="5563" Name="PointLight_60">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="5567" Name="PointLight_61">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="5571" Name="PointLight_62">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="5575" Name="PointLight_63">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="5700" Name="PointLight_68">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="5704" Name="PointLight_69">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="5707" Name="PointLight_70">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6319" Name="PointLight_71">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6339" Name="PointLight_72">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="4583" Name="PointLight_42" />
+    <Remove Category="Entities" ID="4586" Name="PointLight_52" />
+    <Remove Category="Entities" ID="4587" Name="PointLight_53" />
+    <Remove Category="Entities" ID="4588" Name="PointLight_54" />
+    <Remove Category="Entities" ID="5416" Name="PointLight_22" />
+    <Remove Category="Entities" ID="5422" Name="PointLight_38" />
+    <Remove Category="Entities" ID="5426" Name="PointLight_41" />
+    <Remove Category="Entities" ID="5435" Name="PointLight_55" />
+    <Remove Category="Entities" ID="5437" Name="PointLight_37" />
+    <Remove Category="Entities" ID="5442" Name="PointLight_56" />
+    <Remove Category="Entities" ID="5445" Name="PointLight_57" />
+    <Remove Category="Entities" ID="5448" Name="PointLight_58" />
+    <Remove Category="Entities" ID="5452" Name="PointLight_59" />
+    <Remove Category="Entities" ID="5563" Name="PointLight_60" />
+    <Remove Category="Entities" ID="5567" Name="PointLight_61" />
+    <Remove Category="Entities" ID="5571" Name="PointLight_62" />
+    <Remove Category="Entities" ID="5575" Name="PointLight_63" />
+    <Remove Category="Entities" ID="5700" Name="PointLight_68" />
+    <Remove Category="Entities" ID="5704" Name="PointLight_69" />
+    <Remove Category="Entities" ID="5707" Name="PointLight_70" />
+    <Remove Category="Entities" ID="6319" Name="PointLight_71" />
+    <Remove Category="Entities" ID="6339" Name="PointLight_72" />
     <Modify Category="Entities" ID="6342" Name="SpotLight_41">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="6361" Name="PointLight_75">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="6361" Name="PointLight_75" />
     <Modify Category="Entities" ID="6364" Name="SpotLight_47">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="6366" Name="PointLight_76">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="6366" Name="PointLight_76" />
     <Modify Category="Entities" ID="6367" Name="SpotLight_48">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="6371" Name="PointLight_77">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="6371" Name="PointLight_77" />
     <Modify Category="Entities" ID="6372" Name="SpotLight_50">
         <SetAttr FalloffMap="" />
     </Modify>
     <Modify Category="Entities" ID="6374" Name="SpotLight_51">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="6375" Name="PointLight_78">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="6375" Name="PointLight_78" />
     <Modify Category="Entities" ID="6376" Name="SpotLight_52">
         <SetAttr FalloffMap="" />
     </Modify>
@@ -8498,180 +8426,100 @@
     <Modify Category="Entities" ID="6426" Name="SpotLight_54">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="6486" Name="PointLight_74">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="6486" Name="PointLight_74" />
     <Modify Category="Entities" ID="6487" Name="SpotLight_45">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="6550" Name="PointLight_48">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6551" Name="PointLight_39">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6552" Name="PointLight_79">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6553" Name="PointLight_46">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6554" Name="PointLight_80">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6555" Name="PointLight_81">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6556" Name="PointLight_82">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6557" Name="PointLight_83">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6558" Name="PointLight_84">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6559" Name="PointLight_85">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="6550" Name="PointLight_48" />
+    <Remove Category="Entities" ID="6551" Name="PointLight_39" />
+    <Remove Category="Entities" ID="6552" Name="PointLight_79" />
+    <Remove Category="Entities" ID="6553" Name="PointLight_46" />
+    <Remove Category="Entities" ID="6554" Name="PointLight_80" />
+    <Remove Category="Entities" ID="6555" Name="PointLight_81" />
+    <Remove Category="Entities" ID="6556" Name="PointLight_82" />
+    <Remove Category="Entities" ID="6557" Name="PointLight_83" />
+    <Remove Category="Entities" ID="6558" Name="PointLight_84" />
+    <Remove Category="Entities" ID="6559" Name="PointLight_85" />
     <Modify Category="Entities" ID="6560" Name="SpotLight_55">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="6561" Name="PointLight_86">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="6561" Name="PointLight_86" />
     <Modify Category="Entities" ID="6586" Name="SpotLight_42">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="6587" Name="PointLight_73">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="0.0544826 -1.5708 -0.0544826" />
-    </Modify>
+    <Remove Category="Entities" ID="6587" Name="PointLight_73" />
     <Modify Category="Entities" ID="6588" Name="SpotLight_43">
         <SetAttr FalloffMap="" Rotation="0.0290226 1.5708 -1.54177" />
     </Modify>
     <Modify Category="Entities" ID="6685" Name="SpotLight_46">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="6686" Name="PointLight_87">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="6686" Name="PointLight_87" />
     <Modify Category="Entities" ID="6687" Name="SpotLight_56">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="6690" Name="PointLight_88">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="6690" Name="PointLight_88" />
     <Modify Category="Entities" ID="6729" Name="SpotLight_57">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="6730" Name="PointLight_89">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6737" Name="PointLight_91">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6841" Name="PointLight_30">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6842" Name="PointLight_47">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="6843" Name="PointLight_49">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7328" Name="PointLight_95">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7338" Name="PointLight_97">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7353" Name="PointLight_100">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7358" Name="PointLight_101">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="-0.00492255 1.5708 -0.00492261" />
-    </Modify>
+    <Remove Category="Entities" ID="6730" Name="PointLight_89" />
+    <Remove Category="Entities" ID="6737" Name="PointLight_91" />
+    <Remove Category="Entities" ID="6841" Name="PointLight_30" />
+    <Remove Category="Entities" ID="6842" Name="PointLight_47" />
+    <Remove Category="Entities" ID="6843" Name="PointLight_49" />
+    <Remove Category="Entities" ID="7328" Name="PointLight_95" />
+    <Remove Category="Entities" ID="7338" Name="PointLight_97" />
+    <Remove Category="Entities" ID="7353" Name="PointLight_100" />
+    <Remove Category="Entities" ID="7358" Name="PointLight_101" />
     <Modify Category="Entities" ID="7359" Name="SpotLight_81">
         <SetAttr FalloffMap="" />
     </Modify>
     <Modify Category="Entities" ID="7361" Name="streetlight_ground_fog_40">
         <SetAttr Rotation="-0.00492255 1.5708 -0.00492261" />
     </Modify>
-    <Modify Category="Entities" ID="7363" Name="PointLight_102">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7363" Name="PointLight_102" />
     <Modify Category="Entities" ID="7364" Name="SpotLight_83">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="7368" Name="PointLight_103">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7368" Name="PointLight_103" />
     <Modify Category="Entities" ID="7369" Name="SpotLight_85">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="7378" Name="PointLight_105">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7378" Name="PointLight_105" />
     <Modify Category="Entities" ID="7379" Name="SpotLight_89">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="7383" Name="PointLight_106">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7383" Name="PointLight_106" />
     <Modify Category="Entities" ID="7384" Name="SpotLight_91">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="7388" Name="PointLight_107">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7388" Name="PointLight_107" />
     <Modify Category="Entities" ID="7389" Name="SpotLight_93">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="7413" Name="PointLight_112">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7413" Name="PointLight_112" />
     <Modify Category="Entities" ID="7414" Name="SpotLight_103">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="7418" Name="PointLight_113">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7418" Name="PointLight_113" />
     <Modify Category="Entities" ID="7419" Name="SpotLight_105">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="7423" Name="PointLight_50">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7424" Name="PointLight_51">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7425" Name="PointLight_92">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7428" Name="PointLight_104">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7433" Name="PointLight_114">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7530" Name="PointLight_115">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7423" Name="PointLight_50" />
+    <Remove Category="Entities" ID="7424" Name="PointLight_51" />
+    <Remove Category="Entities" ID="7425" Name="PointLight_92" />
+    <Remove Category="Entities" ID="7428" Name="PointLight_104" />
+    <Remove Category="Entities" ID="7433" Name="PointLight_114" />
+    <Remove Category="Entities" ID="7530" Name="PointLight_115" />
     <Modify Category="Entities" ID="7531" Name="SpotLight_109">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="7535" Name="PointLight_116">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7535" Name="PointLight_116" />
     <Modify Category="Entities" ID="7536" Name="SpotLight_111">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="7630" Name="PointLight_93">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7631" Name="PointLight_94">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7630" Name="PointLight_93" />
+    <Remove Category="Entities" ID="7631" Name="PointLight_94" />
     <Modify Category="Entities" ID="7694" Name="PointLight_96">
         <SetAttr FalloffMap="" />
     </Modify>
@@ -8690,193 +8538,87 @@
     <Modify Category="Entities" ID="7719" Name="SpotLight_4">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="7720" Name="PointLight_119">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7796" Name="PointLight_120">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7797" Name="PointLight_121">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="7867" Name="PointLight_111">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="7720" Name="PointLight_119" />
+    <Remove Category="Entities" ID="7796" Name="PointLight_120" />
+    <Remove Category="Entities" ID="7797" Name="PointLight_121" />
+    <Remove Category="Entities" ID="7867" Name="PointLight_111" />
     <Modify Category="Entities" ID="7868" Name="SpotLight_101">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="8051" Name="PointLight_133">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8080" Name="PointLight_144">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8088" Name="PointLight_148">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8090" Name="PointLight_150">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8091" Name="PointLight_147">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8092" Name="PointLight_151">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8093" Name="PointLight_152">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8094" Name="PointLight_153">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="-1.58803 -1.5708 1.58803" />
-    </Modify>
-    <Modify Category="Entities" ID="8095" Name="PointLight_154">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="-1.58803 -1.5708 1.58803" />
-    </Modify>
-    <Modify Category="Entities" ID="8097" Name="PointLight_155">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="1.55356 -1.5708 -1.55355" />
-    </Modify>
-    <Modify Category="Entities" ID="8098" Name="PointLight_156">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="1.55356 -1.5708 -1.55355" />
-    </Modify>
-    <Modify Category="Entities" ID="8100" Name="PointLight_157">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="-1.58803 -1.5708 1.58803" />
-    </Modify>
-    <Modify Category="Entities" ID="8101" Name="PointLight_158">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="-1.58803 -1.5708 1.58803" />
-    </Modify>
-    <Modify Category="Entities" ID="8104" Name="PointLight_159">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="1.55356 -1.5708 -1.55355" />
-    </Modify>
-    <Modify Category="Entities" ID="8105" Name="PointLight_160">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="1.55356 -1.5708 -1.55355" />
-    </Modify>
-    <Modify Category="Entities" ID="8107" Name="PointLight_161">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8108" Name="PointLight_162">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8110" Name="PointLight_163">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="1.55356 1.5708 1.55355" />
-    </Modify>
-    <Modify Category="Entities" ID="8111" Name="PointLight_164">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="1.55356 1.5708 1.55355" />
-    </Modify>
-    <Modify Category="Entities" ID="8116" Name="PointLight_167">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8117" Name="PointLight_168">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8119" Name="PointLight_169">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="-1.58803 1.5708 -1.58803" />
-    </Modify>
-    <Modify Category="Entities" ID="8120" Name="PointLight_170">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="-1.58803 1.5708 -1.58803" />
-    </Modify>
-    <Modify Category="Entities" ID="8122" Name="PointLight_171">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="1.55356 1.5708 1.55355" />
-    </Modify>
-    <Modify Category="Entities" ID="8123" Name="PointLight_172">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="1.55356 1.5708 1.55355" />
-    </Modify>
-    <Modify Category="Entities" ID="8210" Name="PointLight_13">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8223" Name="PointLight_173">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8227" Name="PointLight_175">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="8051" Name="PointLight_133" />
+    <Remove Category="Entities" ID="8080" Name="PointLight_144" />
+    <Remove Category="Entities" ID="8088" Name="PointLight_148" />
+    <Remove Category="Entities" ID="8090" Name="PointLight_150" />
+    <Remove Category="Entities" ID="8091" Name="PointLight_147" />
+    <Remove Category="Entities" ID="8092" Name="PointLight_151" />
+    <Remove Category="Entities" ID="8093" Name="PointLight_152" />
+    <Remove Category="Entities" ID="8094" Name="PointLight_153" />
+    <Remove Category="Entities" ID="8095" Name="PointLight_154" />
+    <Remove Category="Entities" ID="8097" Name="PointLight_155" />
+    <Remove Category="Entities" ID="8098" Name="PointLight_156" />
+    <Remove Category="Entities" ID="8100" Name="PointLight_157" />
+    <Remove Category="Entities" ID="8101" Name="PointLight_158" />
+    <Remove Category="Entities" ID="8104" Name="PointLight_159" />
+    <Remove Category="Entities" ID="8105" Name="PointLight_160" />
+    <Remove Category="Entities" ID="8107" Name="PointLight_161" />
+    <Remove Category="Entities" ID="8108" Name="PointLight_162" />
+    <Remove Category="Entities" ID="8110" Name="PointLight_163" />
+    <Remove Category="Entities" ID="8111" Name="PointLight_164" />
+    <Remove Category="Entities" ID="8116" Name="PointLight_167" />
+    <Remove Category="Entities" ID="8117" Name="PointLight_168" />
+    <Remove Category="Entities" ID="8119" Name="PointLight_169" />
+    <Remove Category="Entities" ID="8120" Name="PointLight_170" />
+    <Remove Category="Entities" ID="8122" Name="PointLight_171" />
+    <Remove Category="Entities" ID="8123" Name="PointLight_172" />
+    <Remove Category="Entities" ID="8210" Name="PointLight_13" />
+    <Remove Category="Entities" ID="8223" Name="PointLight_173" />
+    <Remove Category="Entities" ID="8227" Name="PointLight_175" />
     <Modify Category="Entities" ID="8264" Name="SpotLight_17">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="8265" Name="PointLight_108">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="8265" Name="PointLight_108" />
     <Modify Category="Entities" ID="8297" Name="SpotLight_63">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="8298" Name="PointLight_109">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8317" Name="PointLight_110">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8513" Name="PointLight_122">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="8298" Name="PointLight_109" />
+    <Remove Category="Entities" ID="8317" Name="PointLight_110" />
+    <Remove Category="Entities" ID="8513" Name="PointLight_122" />
     <Modify Category="Entities" ID="8514" Name="SpotLight_113">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="8518" Name="PointLight_123">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="8518" Name="PointLight_123" />
     <Modify Category="Entities" ID="8519" Name="SpotLight_115">
         <SetAttr FalloffMap="" />
     </Modify>
     <Modify Category="Entities" ID="8731" Name="SpotLight_18">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="8732" Name="PointLight_124">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8733" Name="PointLight_125">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="8734" Name="PointLight_126">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="9420" Name="PointLight_127">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="9527" Name="PointLight_1">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="8732" Name="PointLight_124" />
+    <Remove Category="Entities" ID="8733" Name="PointLight_125" />
+    <Remove Category="Entities" ID="8734" Name="PointLight_126" />
+    <Remove Category="Entities" ID="9420" Name="PointLight_127" />
+    <Remove Category="Entities" ID="9527" Name="PointLight_1" />
     <Modify Category="Entities" ID="9600" Name="SpotLight_5">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="9605" Name="PointLight_16">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="9658" Name="PointLight_128">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="9659" Name="PointLight_129">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="9660" Name="PointLight_130">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="9742" Name="PointLight_64">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="9748" Name="PointLight_65">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="9773" Name="PointLight_3">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="9811" Name="PointLight_131">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="9963" Name="PointLight_132">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="9965" Name="PointLight_66">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="9605" Name="PointLight_16" />
+    <Remove Category="Entities" ID="9658" Name="PointLight_128" />
+    <Remove Category="Entities" ID="9659" Name="PointLight_129" />
+    <Remove Category="Entities" ID="9660" Name="PointLight_130" />
+    <Remove Category="Entities" ID="9742" Name="PointLight_64" />
+    <Remove Category="Entities" ID="9748" Name="PointLight_65" />
+    <Remove Category="Entities" ID="9773" Name="PointLight_3" />
+    <Remove Category="Entities" ID="9811" Name="PointLight_131" />
+    <Remove Category="Entities" ID="9963" Name="PointLight_132" />
+    <Remove Category="Entities" ID="9965" Name="PointLight_66" />
     <Modify Category="Entities" ID="10204" Name="PointLight_134">
         <SetAttr FalloffMap="" />
     </Modify>
     <Modify Category="Entities" ID="10267" Name="PointLight_135">
         <SetAttr FalloffMap="" />
     </Modify>
-    <Modify Category="Entities" ID="10350" Name="PointLight_67">
-        <SetAttr FalloffMap="" RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="10350" Name="PointLight_67" />
     <Add Category="Entities">
-        <DirectionalLight Name="DirectionalLight_1" WorldPos="-10.75 7.75 -31" Rotation="-0.790682 1.00909 0" Scale="1 1 1" RendererMask="2" Tag="" Active="true" CastShadows="false" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="0.2" Radius="1" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.638672 0.805222 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" AngularRadius="0.00465" />
+        <DirectionalLight Name="DirectionalLight_1" WorldPos="-10.75 7.75 -31" Rotation="-0.790682 1.00909 0" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="0.2" Radius="1" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.638672 0.805222 1 1" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" AngularRadius="0.00465" />
     </Add>
 </MapDelta>

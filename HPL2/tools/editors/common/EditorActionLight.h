@@ -88,7 +88,6 @@ enum eLightStringProperty
 	eLightStringProperty_FlickerOffSound,
 	eLightStringProperty_FlickerOnPS,
 	eLightStringProperty_FlickerOffPS,
-	eLightStringProperty_ShadowResolution,
 
 	eLightStringProperty_LastEnum,
 };

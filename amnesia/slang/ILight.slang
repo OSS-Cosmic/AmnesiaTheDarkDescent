@@ -32,6 +32,9 @@ import RayCone;              // projected-light texture footprint helpers
 public interface ILight
 {
     public float3 getColor();
+    // Legacy per-light specular amount (authored diffuse alpha); scales only
+    // the specular lobe of shading that honours it (the Standard resolve).
+    public float getSpecularScale();
     public float3 getPosition();
     public float getRadius();         // light-grid bin reach (world units); 0 => skip
     public bool sample(float3 shadingPosW, float surfaceFootprintW, out LightSample ls);
@@ -148,6 +151,7 @@ BarnRect barnClipRect(float3 dLocal, float hw, float hh, float barnDoorAngle, fl
 public extension PointLight : ILight
 {
     public float3 getColor()    { return color; }
+    public float getSpecularScale() { return specularScale; }
     public float3 getPosition() { return position; }
     public float getRadius()       { return radius; }
     public bool castsShadow()   { return shadowEnabled != 0u; }
@@ -193,6 +197,7 @@ public extension PointLight : ILight
 public extension SpotLight : ILight
 {
     public float3 getColor()    { return color; }
+    public float getSpecularScale() { return specularScale; }
     public float3 getPosition() { return position; }
     public float getRadius()       { return radius; }
     public bool castsShadow()   { return shadowEnabled != 0u; }
@@ -247,6 +252,7 @@ public extension SpotLight : ILight
 public extension RectLight : ILight
 {
     public float3 getColor()    { return color; }
+    public float getSpecularScale() { return specularScale; }
     public float3 getPosition() { return position; }
     public float getRadius()       { return radius; }
     public bool castsShadow()   { return shadowEnabled != 0u; }
@@ -358,6 +364,7 @@ public extension RectLight : ILight
 public extension DirectionalLight : ILight
 {
     public float3 getColor()    { return color; }
+    public float getSpecularScale() { return specularScale; }
     public float3 getPosition() { return -direction * kDirectionalLightReach; }
     public float getRadius()    { return radius; }
     public bool castsShadow()   { return shadowEnabled != 0u; }

@@ -32,10 +32,7 @@ public:
               std::span<iRenderable *> translucents, cWorld *world,
               uint32_t viewportSalt,
               RIProgram::DescriptorBinding *frameBinding,
-              const RIProgram::DescriptorBinding &fogBinding,
-              RISharedPointer<RIBuffer> pointLights,
-              RISharedPointer<RIBuffer> spotLights,
-              uint32_t pointLightCount, uint32_t spotLightCount);
+              const RIProgram::DescriptorBinding &fogBinding);
 
 private:
   cGraphics *mpGraphics;

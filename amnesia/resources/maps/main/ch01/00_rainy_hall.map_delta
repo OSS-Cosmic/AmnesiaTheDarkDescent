@@ -14,9 +14,7 @@
     <Modify Category="Entities" ID="203" Name="spotthunder_1">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="4" Re_Radius="15.9558" Re_SourceRadius="0.1" />
     </Modify>
-    <Modify Category="Entities" ID="204" Name="pointthunder_1">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="204" Name="pointthunder_1" />
     <Modify Category="Entities" ID="205" Name="ambthunder_1">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="5" Re_Radius="10.0116" Re_SourceRadius="0" />
     </Modify>
@@ -38,48 +36,22 @@
     <Modify Category="Entities" ID="358" Name="ambthunder_3">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="9" Re_Radius="13.4394" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="391" Name="PointLight_8">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="413" Name="PointLight_10">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="460" Name="PointLight_11">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="461" Name="PointLight_12">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="391" Name="PointLight_8" />
+    <Remove Category="Entities" ID="413" Name="PointLight_10" />
+    <Remove Category="Entities" ID="460" Name="PointLight_11" />
+    <Remove Category="Entities" ID="461" Name="PointLight_12" />
     <Modify Category="Entities" ID="701" Name="PointLight_13">
-        <SetAttr Re_CastShadows="true" Re_DiffuseColor="0.75 0.75 0.75 0" Re_Intensity="0.35" Re_Radius="6" Re_SourceRadius="1" RendererMask="3" />
+        <SetAttr Re_CastShadows="true" Re_DiffuseColor="0.75 0.75 0.75 0" Re_Intensity="0.35" Re_Radius="6" Re_SourceRadius="1" />
     </Modify>
-    <Modify Category="Entities" ID="702" Name="PointLight_14">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="704" Name="PointLight_15">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="705" Name="PointLight_16">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="706" Name="PointLight_17">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="707" Name="PointLight_18">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="785" Name="PointLight_19">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="786" Name="PointLight_20">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="886" Name="SpotLight_2">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="890" Name="PointLight_21">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="702" Name="PointLight_14" />
+    <Remove Category="Entities" ID="704" Name="PointLight_15" />
+    <Remove Category="Entities" ID="705" Name="PointLight_16" />
+    <Remove Category="Entities" ID="706" Name="PointLight_17" />
+    <Remove Category="Entities" ID="707" Name="PointLight_18" />
+    <Remove Category="Entities" ID="785" Name="PointLight_19" />
+    <Remove Category="Entities" ID="786" Name="PointLight_20" />
+    <Remove Category="Entities" ID="886" Name="SpotLight_2" />
+    <Remove Category="Entities" ID="890" Name="PointLight_21" />
     <Modify Category="Entities" ID="891" Name="SpotLight_3">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="15" Re_Radius="15.4164" Re_SourceRadius="0.12" />
     </Modify>
@@ -89,9 +61,7 @@
     <Modify Category="Entities" ID="893" Name="PointLight_23">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="3" Re_Radius="11.9373" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="1122" Name="PointLight_24">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1122" Name="PointLight_24" />
     <Modify Category="Entities" ID="1123" Name="PointLight_25">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="5" Re_Radius="11.516" Re_SourceRadius="0" />
     </Modify>
@@ -107,18 +77,12 @@
     <Modify Category="Entities" ID="1279" Name="spotthunder_4">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="15" Re_Radius="17.8409" Re_SourceRadius="0.1" />
     </Modify>
-    <Modify Category="Entities" ID="1281" Name="PointLight_26">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1305" Name="PointLight_27">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1281" Name="PointLight_26" />
+    <Remove Category="Entities" ID="1305" Name="PointLight_27" />
     <Modify Category="Entities" ID="1634" Name="PointLight_28">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="5" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="1635" Name="PointLight_29">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1635" Name="PointLight_29" />
     <Modify Category="Entities" ID="2010" Name="pointthunder_6">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="1.5" Re_Radius="9.76289" Re_SourceRadius="0" />
     </Modify>
@@ -131,16 +95,10 @@
     <Modify Category="Entities" ID="2013" Name="pointthunder_9">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="2" Re_Radius="11.2769" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="2189" Name="PointLight_1">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2190" Name="PointLight_2">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2207" Name="PointLight_30">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="2189" Name="PointLight_1" />
+    <Remove Category="Entities" ID="2190" Name="PointLight_2" />
+    <Remove Category="Entities" ID="2207" Name="PointLight_30" />
     <Add Category="Entities">
-        <PointLight Active="true" CastShadows="false" DiffuseColor="0.32 0.35 0.4 0.2" FalloffMap="lights/light_falloff_short_fade.tga" FlickerActive="false" FlickerFade="false" FlickerOffColor="0 0 0 1" FlickerOffFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffMaxLength="0" FlickerOffMinLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOnFadeMaxLength="0" FlickerOnFadeMinLength="0" FlickerOnMaxLength="0" FlickerOnMinLength="0" FlickerOnPS="" FlickerOnSound="" Gobo="" GoboAnimFrameTime="0" GoboAnimMode="None" Name="pointthunder_1" Rotation="0 0 0" Scale="1 1 1" ShadowResolution="High" ShadowsAffectDynamic="true" ShadowsAffectStatic="true" Tag="" WorldPos="-4.5 2.5 9.5" RendererMask="2" Re_Intensity="2" Re_Radius="7.27306" Re_SourceRadius="0" Re_FlickerOffIntensity="0" />
+        <PointLight Active="true" CastShadows="false" DiffuseColor="0.32 0.35 0.4 0.2" FalloffMap="lights/light_falloff_short_fade.tga" FlickerActive="false" FlickerFade="false" FlickerOffColor="0 0 0 1" FlickerOffFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffMaxLength="0" FlickerOffMinLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOnFadeMaxLength="0" FlickerOnFadeMinLength="0" FlickerOnMaxLength="0" FlickerOnMinLength="0" FlickerOnPS="" FlickerOnSound="" Gobo="" GoboAnimFrameTime="0" GoboAnimMode="None" Name="pointthunder_1" Rotation="0 0 0" Scale="1 1 1" ShadowResolution="High" ShadowsAffectDynamic="true" ShadowsAffectStatic="true" Tag="" WorldPos="-4.5 2.5 9.5" Re_Intensity="2" Re_Radius="7.27306" Re_SourceRadius="0" Re_FlickerOffIntensity="0" />
     </Add>
 </MapDelta>

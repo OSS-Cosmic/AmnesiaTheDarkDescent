@@ -32,6 +32,22 @@ public struct DiffuseShading
     public float3 emission;
     public float  rough;    // perceptual diffuse-lobe roughness
     public float  surfaceFootprintW; // world-space footprint DIAMETER at the hit
+    // Direct specular lobe, as the Standard resolve sets it up
+    // (StandardLightResolve.h): F0 = 0.04 * spec-map intensity, GGX alpha from
+    // the spec-map gloss, the material's fresnel power. Not demodulated -- the
+    // composite adds it after the albedo multiply. hasSpecular false when the
+    // material has no spec map (cube-map-only materials included).
+    public float3 specF0;
+    public float  specAlpha;
+    public float  specFresnelPow;
+    public bool   hasSpecular;
+};
+
+// Diffuse (demodulated) and specular (radiance) parts of one light at a point.
+public struct DirectShade
+{
+    public float3 diffuse;
+    public float3 specular;
 };
 
 // emission = illumination-map texel (DiffuseMaterial slot 5) * per-object glow
@@ -92,6 +108,19 @@ public DiffuseShading prepareDiffuseShading(VertexData v, uint materialID,
 
     sd.rough = decodeRoughness ? decodeMaterialRoughness(m, v.texC, texLodBase)
                                : kDefaultDiffuseRoughness;
+
+    sd.hasSpecular = (m.materialConfig & kMaterialFlagEnableSpecular) != 0u &&
+                     m.tex[3] != kInvalidTextureIndex;
+    sd.specF0 = float3(0.f);
+    sd.specAlpha = 1.0f;
+    sd.specFresnelPow = max(m.frenselPow, 1.0f);
+    if (sd.hasSpecular)
+    {
+        float2 spec = sampleBindless2DCone(m.tex[3], v.texC, texLodBase).xy;
+        sd.specF0 = float3(0.04f * saturate(spec.x));
+        sd.specAlpha = clamp(glossToGGXAlpha(spec.y), kMinRough, 1.0f);
+        sd.hasSpecular = spec.x > 0.f;
+    }
     return sd;
 }
 
@@ -139,6 +168,84 @@ public float3 rtCubeMapFold(uint materialID, float3 albedoLinear, float3 posW,
 // Shared core: sample + back-face cull + demodulated contribution. Returns false
 // (contrib unset) when the sample fails or N·L ≤ 0. The three public variants
 // differ ONLY in the shadow ray.
+// Specular-only BRDF of a DiffuseShading (albedo 0), the Standard resolve's.
+SurfaceBRDF directSpecularBrdf(DiffuseShading sd)
+{
+    SurfaceBRDF s;
+    s.N = sd.normalW;
+    s.albedo = float3(0.f);
+    s.F0 = sd.specF0;
+    s.rough = sd.specAlpha;
+    s.fresnelPow = sd.specFresnelPow;
+    s.hasSpecular = sd.hasSpecular;
+    return s;
+}
+
+// Diffuse + specular of one light, unshadowed. False on sample fail/back face.
+bool sampleLightShadeSplit(uint lightIndex, DiffuseShading sd, float3 V,
+                           out LightSample ls, out DirectShade shade)
+{
+    shade.diffuse = float3(0.f);
+    shade.specular = float3(0.f);
+    if (!getLight(lightIndex).sample(sd.posW, sd.surfaceFootprintW, ls)) return false;
+    float NdotL = dot(sd.normalW, ls.dir);
+    if (NdotL <= 0.f) return false;
+    float3 LiNoL = ls.Li * NdotL;
+    shade.diffuse = LiNoL * evalDiffuseDemodulated(sd.normalW, V, ls.dir, sd.rough);
+    // Light highlights as the Standard resolve shades them: the light's legacy
+    // specular amount (authored diffuse alpha) and no Fresnel term.
+    float specularScale = getLight(lightIndex).getSpecularScale();
+    if (sd.hasSpecular && specularScale > 0.f)
+        shade.specular = LiNoL * (evalSpecularNoFresnel(directSpecularBrdf(sd), V, ls.dir) *
+                                  specularScale);
+    return true;
+}
+
+// Unshadowed diffuse + specular: the ReSTIR target (both lobes, so a glossy
+// highlight's light is picked as often as its share of what the eye sees).
+public DirectShade unshadowedDirectShade(DiffuseShading sd, float3 V, uint lightIndex)
+{
+    LightSample ls;
+    DirectShade shade;
+    sampleLightShadeSplit(lightIndex, sd, V, ls, shade);
+    return shade;
+}
+
+// Diffuse + specular with one hard shadow ray at the light centre (gobo lights).
+public DirectShade shadeDirectHard(DiffuseShading sd, float3 V, uint lightIndex, float3 origin)
+{
+    LightSample ls;
+    DirectShade shade;
+    if (!sampleLightShadeSplit(lightIndex, sd, V, ls, shade)) return shade;
+    if ((gPerFrame.allLightsCastShadows != 0u || getLight(lightIndex).castsShadow()) &&
+        !traceShadowRay(origin, ls.dir, ls.distance))
+    {
+        shade.diffuse = float3(0.f);
+        shade.specular = float3(0.f);
+    }
+    return shade;
+}
+
+// Diffuse + specular with one soft (jittered source point) shadow ray.
+public DirectShade shadeDirectSoft(DiffuseShading sd, float3 V, uint lightIndex,
+                                   float3 origin, inout RNG rng)
+{
+    LightSample ls;
+    DirectShade shade;
+    if (!sampleLightShadeSplit(lightIndex, sd, V, ls, shade)) return shade;
+    float3 target = getLight(lightIndex).sampleSourcePoint(sd.posW, ls.dir, rng.next_float2());
+    float3 toT  = target - origin;
+    float  sMax = length(toT);
+    float3 sDir = toT / max(sMax, 1.0e-6f);
+    if ((gPerFrame.allLightsCastShadows != 0u || getLight(lightIndex).castsShadow()) &&
+        !traceShadowRay(origin, sDir, sMax))
+    {
+        shade.diffuse = float3(0.f);
+        shade.specular = float3(0.f);
+    }
+    return shade;
+}
+
 bool sampleLightShade(uint lightIndex, float3 posW, float3 normalW,
                       float surfaceFootprintW, float3 V, float rough,
                       out LightSample ls, out float3 contrib)

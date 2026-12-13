@@ -52,6 +52,7 @@ namespace hpl {
 class WaterReflectionViewportState;
 struct StandardWaterReflectionState;
 struct StandardHaloQueryState;
+struct StandardRadianceCascadeTargets;
 }
 
 namespace std {
@@ -363,6 +364,10 @@ public:
     // directLightingInit initializes/clears on first use, re-armed on resize.
     RISharedPointer<RITexture> directLightingTexture;
     RISharedPointer<RITextureView> directLightingView;
+    // ReSTIR DI's resolved direct specular (outgoing radiance, .a = light
+    // distance), RELAX's specular input. Same lifecycle as directLighting.
+    RISharedPointer<RITexture> directSpecularTexture;
+    RISharedPointer<RITextureView> directSpecularView;
     // Surface-key history (viewZ, geometric normal) for reservoir reuse.
     RISharedPointer<RITexture> directKeyTexture[2];
     RISharedPointer<RITextureView> directKeyView[2];
@@ -617,6 +622,9 @@ public:
     std::shared_ptr<StandardWaterReflectionState> waterReflection;
     // Billboard halo occlusion queries, one pool per in-flight frame.
     std::shared_ptr<StandardHaloQueryState> haloQueries;
+    // Radiance-cascade storage (cStandardRadianceCascades); created on first
+    // use at the viewport's size, shared by its swapchain images.
+    std::shared_ptr<StandardRadianceCascadeTargets> radianceCascades;
     bool environmentInitialized[RI_MAX_SWAPCHAIN_IMAGES] = {};
     RISharedPointer<RITexture> aoPreparedDepthTexture[RI_MAX_SWAPCHAIN_IMAGES];
     RISharedPointer<RITextureView> aoPreparedDepthStorageView[RI_MAX_SWAPCHAIN_IMAGES];

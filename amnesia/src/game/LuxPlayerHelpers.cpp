@@ -1772,25 +1772,19 @@ void cLuxPlayerLantern::CreateWorldEntities(cLuxMap *apMap)
 
 	cCamera *pCam = mpPlayer->GetCamera();
 
-	// The lantern's Radius is the legacy light radius on Standard and both the
-	// reach and the intensity on the ray-traced backend (a light with no reach
-	// is dropped by the ray-traced light grid). The light carries both tunings,
-	// so it no longer forks on the backend: authoring the radius promotes the
-	// ray-traced tuning to the same numbers the fork produced.
+	// The lantern's Radius is both its reach and its intensity (a light with
+	// no reach is dropped by the light grid).
 	mpLight = pWorld->CreateLightPoint("PlayerLantern",msGobo,false);
 	{
 		cLightTuningState tuning;
 		tuning.mfReach = mfRadius;
 		tuning.mfOnValue = mfRadius;
-		// The retail radius doubles as the ray-traced intensity, as the
-		// backend-specific lantern did before the two tunings merged.
+		// The retail radius doubles as the intensity.
 		tuning.mfIntensity = mfRadius;
 		tuning.mbReachFollowsIntensity = false;
 		tuning.mDiffuseColor = cColor(0,0);
 		tuning.mDefaultDiffuseColor = tuning.mDiffuseColor;
-		tuning.mbAuthored = true;
-		mpLight->SetTuning(eLightModel_Legacy, tuning);
-		mpLight->SetTuning(eLightModel_RayTraced, tuning);
+		mpLight->SetTuning(tuning);
 	}
 	
 	mpLight->SetIsSaved(false);
@@ -2807,7 +2801,20 @@ void cLuxPlayerLightLevel::Update(float afTimeStep)
 
 		cLuxMap *pCurrentMap = gpBase->mpMapHandler->GetCurrentMap();
 		cWorld *pWorld = pCurrentMap ? pCurrentMap->GetWorld() : NULL;
-		if(pWorld && pWorld->GetRendererBackend() == eRendererBackend_Standard)
+		cGraphics *pGraphics = gpBase->mpEngine->GetGraphics();
+		bool bStandard = pWorld && pWorld->GetRendererBackend() == eRendererBackend_Standard;
+		// Standard with radiance cascades: read the GPU sensor (RcProbe.cs), so
+		// darkness follows the traced shadows and bounce light on screen. Until
+		// its first answer lands, fall through to the legacy CPU estimate.
+		bool bStandardProbe = false;
+		if(bStandard && pGraphics && pGraphics->standardProbeSensor)
+		{
+			std::vector<iLight*> vSkipLights;
+			vSkipLights.push_back(mpPlayer->GetHelperInDarkness()->GetAmbientLight());
+			bStandardProbe = UpdateFromProbe(vTestPos, lTestPos, vSkipLights);
+			mbUsingProbe = bStandardProbe;
+		}
+		if(bStandard && !bStandardProbe)
 		{
 			// The darkness ambient light follows the camera and brightens BECAUSE
 			// the player is in the dark. The lantern is a gameplay bonus, so neither
@@ -2826,7 +2833,7 @@ void cLuxPlayerLightLevel::Update(float afTimeStep)
 			mProbeBrightness.UpdateLegacy(fLegacyLightLevel);
 			mbUsingProbe = false;
 		}
-		else
+		else if(!bStandard)
 		{
 			//Get lights to skip.
 			//The darkness ambient light follows the camera and brightens BECAUSE the

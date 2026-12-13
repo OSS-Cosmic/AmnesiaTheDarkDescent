@@ -58,7 +58,6 @@ bool gbDrawDynContainerDebug=false;
 
 bool gbDrawParticles = true;
 bool gbDrawBillboards = true;
-bool gbDrawShadows = true;
 
 tVector3fVec gvStartPostions;
 
@@ -947,12 +946,6 @@ public:
 			pCheckBox->AddCallback(eGuiMessage_CheckChange,this, kGuiCallback(ChangeDrawBillboards));
 			vGroupPos.y += 22;
 
-			//Draw shadows
-			pCheckBox = pSet->CreateWidgetCheckBox(vGroupPos,vSize,_W("Draw Shadows"),pGroup);
-			pCheckBox->SetChecked(gbDrawShadows);
-			pCheckBox->AddCallback(eGuiMessage_CheckChange,this, kGuiCallback(ChangeDrawShadows));
-			vGroupPos.y += 22;
-
 			
 			/////////////////////////////
 			//SSAO settings
@@ -1278,16 +1271,6 @@ public:
 	}
 	kGuiCallbackFuncEnd(cSimpleUpdate,ChangeDrawBillboards)
 
-
-	bool ChangeDrawShadows(iWidget* apWidget,const cGuiMessageData& aData)
-	{
-		gbDrawShadows = aData.mlVal == 1;
-
-		gpSimpleCamera->GetViewport()->GetRenderSettings()->mbRenderShadows = gbDrawShadows;
-
-		return true;
-	}
-	kGuiCallbackFuncEnd(cSimpleUpdate,ChangeDrawShadows)
 
 		
 

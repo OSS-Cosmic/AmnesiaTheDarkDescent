@@ -2101,9 +2101,7 @@ void cLuxPlayerLantern::CreateWorldEntities(cLuxMap *apMap)
 		tuning.mbReachFollowsIntensity = false;
 		tuning.mDiffuseColor = cColor(0,0);
 		tuning.mDefaultDiffuseColor = tuning.mDiffuseColor;
-		tuning.mbAuthored = true;
-		mpLight->SetTuning(eLightModel_Legacy, tuning);
-		mpLight->SetTuning(eLightModel_RayTraced, tuning);
+		mpLight->SetTuning(tuning);
 	}
 	
 	mpLight->SetIsSaved(false);

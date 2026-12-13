@@ -133,6 +133,9 @@ cGraphics::cGraphics(cWindow *apWindow, iLowLevelResources *apLowLevelResources)
   mpTextureCreator = NULL;
   mpDecalCreator = NULL;
   mpDebugDraw = NULL;
+
+  const char *rcTracer = getenv("HPL_RC_TRACER");
+  rcSoftwareRays = rcTracer && strcmp(rcTracer, "software") == 0;
 }
 
 cGraphics::~cGraphics() {
@@ -1024,8 +1027,7 @@ void cGraphics::ApplyPendingBackendSwitch() {
   mRendererBackend = target;
   mvRenderers[eRenderer_Main] = pIncoming;
 
-  // Re-stamps viewports and every live world, which is what re-resolves the
-  // lights and publishes the active renderer mask.
+  // Re-stamps viewports and every live world, which re-resolves the lights.
   if (mBackendAdoptHandler)
     mBackendAdoptHandler(target);
 

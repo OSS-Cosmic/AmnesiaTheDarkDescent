@@ -354,6 +354,16 @@ public:
   // the debug checkbox for A/B comparison.
   bool allLightsCastShadows = true;
 
+  // Standard backend radiance cascades: trace shadow and bounce rays with the
+  // software BVH even when hardware ray query is available. Starts from
+  // HPL_RC_TRACER=software; the debug window toggles it at runtime.
+  bool rcSoftwareRays = false;
+
+  // Set each frame by the Standard renderer: true when its radiance-cascade
+  // light sensor (RcProbe.cs) answers cLightProbeQuery, so gameplay darkness
+  // reads traced shadows and bounce light instead of the legacy CPU estimate.
+  bool standardProbeSensor = false;
+
   // Ray-traced backend: multiplier on the legacy box lights' flat global fill
   // (MainCompositePass). 1 reproduces Standard's box-light term; 0 disables it.
   float boxFillScale = 1.0f;

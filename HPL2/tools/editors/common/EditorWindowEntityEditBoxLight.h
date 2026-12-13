@@ -98,12 +98,10 @@ protected:
 	// until the override is enabled, at which point the fields start out at the
 	// values the light would have been promoted to anyway.
 	cWidgetGroup* mpGroupRayTraced;
-	cEditorInputBool* mpInpReduxEnabled;
 	cEditorInputNumber* mpInpReduxIntensity;
 	cEditorInputNumber* mpInpReduxReach;
 	cEditorInputBool* mpInpReduxReachDerived;
 	cEditorInputNumber* mpInpReduxSourceRadius;
-	cEditorInputNumber* mpInpReduxFlickerOff;
 
 	cWidgetDummy* mpGroupGobo;
 	cEditorInputFile* mpInpGobo;
@@ -122,7 +120,6 @@ protected:
 
 	cWidgetDummy* mpGroupShadows;
 	cEditorInputBool* mpInpCastShadows;
-	cEditorInputEnum* mpInpShadowRes;
 	cEditorInputBool* mpInpShadowAffectStatic;
 	cEditorInputBool* mpInpShadowAffectDynamic;
 

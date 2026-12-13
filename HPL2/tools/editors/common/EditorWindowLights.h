@@ -48,6 +48,10 @@ protected:
 	// Layout stuff
 	cWidgetGroup* mpSelectionGroup;
 	cEditorInputEnum* mpInpLightType;
+	// Edit-mode type index of each entry in mpInpLightType. The box light stays
+	// registered so existing maps still load it, but it is not offered: it has
+	// no place in the single lighting model.
+	std::vector<int> mvLightTypeIndices;
 	cEditorInputBool* mpInpShowLights;
 };
 

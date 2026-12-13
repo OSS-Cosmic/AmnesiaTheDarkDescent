@@ -81,7 +81,6 @@ public:
   bool mbUseEdgeSmooth;
   tPlanefVec mvOcclusionPlanes;
   bool mbUseCallbacks;
-  eShadowMapResolution mMaxShadowMapResolution;
   bool mbUseScissorRect;
   cVector2l mvScissorRectPos;
   cVector2l mvScissorRectSize;
@@ -92,12 +91,6 @@ public:
   // context. The viewport turns it into an actual prepared provider later
   // in the frame.
   TemporalUpscalerSettings mTemporalUpscaler = {};
-
-  ////////////////////////////
-  // Shadow settings
-  bool mbRenderShadows;
-  float mfShadowMapBias;
-  float mfShadowMapSlopeScaleBias;
 
   ////////////////////////////
   // Light settings
@@ -133,8 +126,12 @@ public:
   static bool GetRefractionEnabled() { return mbRefractionEnabled; }
   static void SetRefractionEnabled(bool enabled) { mbRefractionEnabled = enabled; }
   // Legacy spotlight shadow filter: Low (single compare), Medium, High.
-  static eShadowMapQuality GetShadowMapQuality() { return mShadowMapQuality; }
-  static void SetShadowMapQuality(eShadowMapQuality quality) { mShadowMapQuality = quality; }
+  // Raster-tier indirect lighting (SDF probe GI): 0 off, 1 low, 2 medium,
+  // 3 high. The ray-traced tier computes its own indirect light and ignores it.
+  static int GetIndirectLightingQuality() { return mlIndirectLightingQuality; }
+  static void SetIndirectLightingQuality(int quality) {
+    mlIndirectLightingQuality = quality < 0 ? 0 : (quality > 3 ? 3 : quality);
+  }
 
   float GetTimeCount() { return mfTimeCount; }
 
@@ -164,7 +161,7 @@ protected:
   float mfTempAlpha;
   static int mlRenderFrameCount;
   static bool mbRefractionEnabled;
-  static eShadowMapQuality mShadowMapQuality;
+  static int mlIndirectLightingQuality;
   float mfTimeCount;
 
   // Static variables

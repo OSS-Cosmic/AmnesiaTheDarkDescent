@@ -44,6 +44,7 @@
 #include "scene/Scene.h"
 #include "scene/World.h"
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <cstring>

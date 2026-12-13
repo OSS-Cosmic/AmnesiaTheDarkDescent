@@ -33,6 +33,7 @@ import Reservoir;
 [vk::binding(2, 2)] Texture2D<float4>   gDirectKey;            // current surface key (viewZ, normal.xyz)
 [vk::binding(3, 2)] RWTexture2D<float4> gReservoirOut;         // output: final reservoir (next frame's history)
 [vk::binding(4, 2)] RWTexture2D<float4> gDirectLighting;       // output: resolved demodulated irradiance (rgb; .a unused)
+[vk::binding(5, 2)] RWTexture2D<float4> gDirectSpecular;       // output: resolved direct specular radiance (rgb; .a = light distance)
 
 [shader("compute")]
 [numthreads(16, 16, 1)]
@@ -56,6 +57,7 @@ void csMain(uint3 tid : SV_DispatchThreadID)
     {
         gReservoirOut[p]  = float4(0.f, 0.f, 0.f, 0.f);
         gDirectLighting[p] = float4(0.f, 0.f, 0.f, 0.f);
+        gDirectSpecular[p] = float4(0.f, 0.f, 0.f, 0.f);
         return;
     }
 
@@ -119,10 +121,23 @@ void csMain(uint3 tid : SV_DispatchThreadID)
     gReservoirOut[p] = packReservoir(R);   // next frame's temporal history
 
     // Resolve the chosen light with one soft (blue-noise disk) shadow ray.
-    float3 curResolved = resolveDirectReservoir(sd, R, rng);
+    DirectShade resolved = resolveDirectReservoirShade(sd, R, rng);
+    float3 curResolved = resolved.diffuse;
 
     // RELAX accumulates and spatially filters this signal downstream. Its diffuse
     // prepass is disabled, so diffuse hit distance (.a) is unused.
     // Sanitize before storing FP16, as for the other NRD radiance inputs.
     gDirectLighting[p] = RELAX_FrontEnd_PackRadianceAndHitDist(curResolved, 1.0f, true);
+    // Direct specular (Standard's per-light GGX highlight). RELAX's specular
+    // reprojection uses hit distance for the virtual (reflected) motion, so
+    // store the chosen light's distance; no light leaves it at 0.
+    float lightDistance = 0.0f;
+    if (!R.isEmpty())
+    {
+        LightSample ls;
+        if (getLight(R.y).sample(sd.posW, sd.surfaceFootprintW, ls))
+            lightDistance = ls.distance;
+    }
+    gDirectSpecular[p] = RELAX_FrontEnd_PackRadianceAndHitDist(resolved.specular,
+                                                              min(lightDistance, 1.0e4f), true);
 }

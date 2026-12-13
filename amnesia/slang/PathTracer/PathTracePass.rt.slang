@@ -244,8 +244,14 @@ void rayGen()
         // by scaling the whole float3, so hue survives where a per-channel clamp would
         // shift it. Note what is capped is DEMODULATED irradiance (diffuse has the
         // primary albedo divided out above), not final radiance. Threshold <= 0 disables.
+        // The threshold is compared against the sample with the lobe-selection
+        // boost (1/pLobe, up to 4x) taken back out: that boost is an unbiased
+        // estimator weight every sample of the lobe carries, not a firefly.
+        // Clamping it cut ordinary bounce light near every candle and lamp and
+        // left the whole frame's indirect evenly darker than Standard's RC.
         float3 sampleRadiance = payload.radiance;
-        float  sampleLum      = brdfLuminance(sampleRadiance);
+        float  pLobe          = sampledSpecular ? pSpecPrimary : 1.0f - pSpecPrimary;
+        float  sampleLum      = brdfLuminance(sampleRadiance) * max(pLobe, 1e-4f);
         if (gPerFrame.fireflyClampThreshold > 0.f && sampleLum > gPerFrame.fireflyClampThreshold)
             sampleRadiance *= gPerFrame.fireflyClampThreshold / sampleLum;
 

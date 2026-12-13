@@ -62,6 +62,11 @@ Texture2D<float4> gIndirectLighting;
 [vk::binding(3, 2)]
 Texture2D<float4> gDirectLighting;
 
+// RELAX-filtered ReSTIR DI specular: outgoing radiance (Standard's per-light
+// GGX highlight), added after the albedo multiply.
+[vk::binding(1, 2)]
+Texture2D<float4> gDirectSpecular;
+
 // Output: the post-effect pogo HDR target, bound as a storage image. The
 // renderer puts it in GENERAL for the dispatch and back to COLOR afterwards.
 [vk::binding(2, 2)]
@@ -328,14 +333,20 @@ void csMain(uint3 tid : SV_DispatchThreadID)
     // Hard gobo lights are excluded from primary ReSTIR DI. Evaluate each
     // deterministically here so NRD cannot blur their projected pattern.
     float3 goboDiffuse = float3(0.f);
+    float3 directSpecular = wantDirect
+        ? RELAX_BackEnd_UnpackRadiance(gDirectSpecular[pixelPos]).rgb : float3(0.f);
     if (wantDirect && gPushConstants.hasTlas != 0u)
-        goboDiffuse = evaluateDirectGoboLighting(sd);
+    {
+        DirectShade gobo = evaluateDirectGoboShade(sd);
+        goboDiffuse = gobo.diffuse;
+        directSpecular += gobo.specular;
+    }
     // Correct only the visible diffuse material response. The lighting buffers
     // and bounce reflectance retain their physical linear values; specular,
     // emission and fog are composed independently below.
     float3 finalGather = rtDiffuseColor(sd.albedo, direct + diffuse + goboDiffuse,
                                        gPushConstants.diffuseColorExposure)
-                       + indirectSpecular;
+                       + indirectSpecular + max(directSpecular, 0.0f);
 
     // Emissive (illumination-map) surfaces glow regardless of the indirect
     // toggle — added on top so glowing textures aren't dark. Primary-hit

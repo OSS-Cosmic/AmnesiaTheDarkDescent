@@ -598,26 +598,6 @@ namespace hpl {
 
 	//---------------------------------------
 
-	enum eShadowMapResolution
-	{
-		eShadowMapResolution_Low,
-		eShadowMapResolution_Medium,
-		eShadowMapResolution_High,
-		eShadowMapResolution_LastEnum,
-	};
-
-	//---------------------------------------
-
-	enum eShadowMapQuality
-	{
-		eShadowMapQuality_Low,
-		eShadowMapQuality_Medium,
-		eShadowMapQuality_High,
-		eShadowMapQuality_LastEnum,
-	};
-
-	//---------------------------------------
-
 	enum eParallaxQuality
 	{
 		eParallaxQuality_Low,

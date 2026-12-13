@@ -32,7 +32,7 @@ static const float kBrdfPi   = 3.14159265358979323846f;
 static const float kBrdfLobeProbMin = 0.05f;
 // Roughness floor — keeps the GGX lobe from collapsing to a delta (infinite
 // NDF spike / NaN throughput) for near-mirror surfaces.
-static const float kMinRough = 0.04f;
+public static const float kMinRough = 0.04f;
 // Normal-incidence specular reflectance for dielectrics (~0.04). Every HPL2
 // material is a non-metal (no metallic flag), so the spec-map lobe is anchored
 // here and only scaled by the artist's specular-map intensity.
@@ -116,7 +116,7 @@ public float evalDiffuseDemodulated(float3 N, float3 V, float3 L, float rough)
 // Legacy gloss channel (tex[3].y) -> GGX alpha: Blinn-Phong exponent
 // n = exp2(gloss·10)+1 (~2..1025), remapped alpha = sqrt(2/(n+2))
 // (deferred_light_frag.glsl:234 is the source).
-float glossToGGXAlpha(float gloss)
+public float glossToGGXAlpha(float gloss)
 {
     float n = exp2(gloss * 10.0f) + 1.0f;
     return sqrt(2.0f / (n + 2.0f));
@@ -178,6 +178,20 @@ public float3 evalBrdf(SurfaceBRDF s, float3 V, float3 L)
         spec = D * Vis * F;
     }
     return diffuse + spec;
+}
+
+// GGX specular lobe with constant reflectance F0 (no Fresnel), no N.L factor.
+// For raster light highlights that match legacy HPL2, whose light specular had
+// no Fresnel term: the Schlick rise toward 1 at grazing angles (about 25x the
+// 0.04 dielectric F0, sharper with frenselPow) made highlights far hotter than
+// authored. Cubemap/environment reflection keeps its Fresnel elsewhere.
+public float3 evalSpecularNoFresnel(SurfaceBRDF s, float3 V, float3 L)
+{
+    float NoL = dot(s.N, L);
+    float NoV = dot(s.N, V);
+    if (!s.hasSpecular || NoL <= 0.0f || NoV <= 0.0f) return float3(0.0f);
+    float NoH = saturate(dot(s.N, normalize(V + L)));
+    return distGGX(NoH, s.rough) * visSmithGGX(NoV, NoL, s.rough) * s.F0;
 }
 
 public float brdfSpecularProbability(SurfaceBRDF s, float3 V, float minProb)

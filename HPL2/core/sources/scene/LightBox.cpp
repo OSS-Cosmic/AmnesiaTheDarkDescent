@@ -37,8 +37,6 @@ namespace hpl {
 
 	cLightBoxLegacy::cLightBoxLegacy(tString asName, cResources *apResources) : iLight(asName,apResources)
 	{
-		// No ray-traced box light exists, so this shape has only a Standard tuning.
-		mState.Tuning(eLightModel_RayTraced).mbPresent = false;
 		mLightType = eLightType_Box;
 
 		mvSize = 1;

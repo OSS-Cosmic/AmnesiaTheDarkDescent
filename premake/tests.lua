@@ -95,7 +95,7 @@ project "TemporalCameraTests"
 
 -- The merged light element: one object carries the retail attributes plus the
 -- ray-traced "Re_" overrides. LightParameters.cpp links nothing (no engine, no
--- GPU), so the element table, the class choice and the three parameter
+-- GPU), so the element table and the three parameter
 -- resolvers get their own headless project.
 project "LightParametersTests"
     kind "ConsoleApp"

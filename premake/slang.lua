@@ -606,7 +606,7 @@ newoption {
 -- Metal ray tracing), so these sources are not compiled to MSL.
 local SLANG_METAL_SKIP_DIRS = {
     "PathTracer", "DirectLighting", "Probe", "VBuffer", "Composite",
-    "Translucent", "Water", "Particle",
+    "Translucent", "Water", "Particle", "RC/RayQuery",
 }
 -- Ray-tracing file suffixes and entry stages, likewise skipped.
 local SLANG_METAL_SKIP_SUFFIXES = {

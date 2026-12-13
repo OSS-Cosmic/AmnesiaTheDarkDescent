@@ -560,7 +560,6 @@ float cLuxMapHelper::GetLightLevelAtPos(const cVector3f& avPos, std::vector<iLig
 	while(lightIt.HasNext())
 	{
 		iLight *pLight = lightIt.Next();
-		if(pLight->IsRendererEnabled(pWorld->GetRendererMaskBit()) == false) continue;
 		if(pLight->IsVisible() == false) continue;
 
 		const float fReach = pLight->GetAnimatedValue();

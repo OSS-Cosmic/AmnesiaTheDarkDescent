@@ -20,7 +20,6 @@
 #include "resources/XmlDelta.h"
 
 #include "resources/XmlHelper.h"
-#include "scene/LightParameters.h"
 #include "system/LowLevelSystem.h"
 #include "system/Platform.h"
 #include "system/String.h"
@@ -110,18 +109,6 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	// Renderers an object loads for: its RendererMask attribute, else the light
-	// element default (ray-traced lights load only on that backend), else all.
-	static unsigned int GetElementRendererMask(const tinyxml2::XMLElement* apElement)
-	{
-		if(apElement->Attribute("RendererMask"))
-			return SanitizeRendererMask(static_cast<unsigned int>(apElement->IntAttribute("RendererMask", 0)));
-		const cLightElementInfo info = GetLightElementInfo(apElement->Value());
-		return info.mbValid ? GetDefaultLightRendererMask(info) : kRendererMaskAll;
-	}
-
-	//-----------------------------------------------------------------------
-
 	// Lazily-built lookup over the base document, so a delta with a handful of
 	// operations does not rescan a 3 MB map for every one of them.
 	class cXmlDeltaContext
@@ -159,8 +146,7 @@ namespace hpl {
 
 		//////////////////////////////////////
 		// Keep the lazy index in step with what we mutate.
-		// Call before the element is deleted. Builds the name index first so the
-		// base name counts are taken before anything is removed.
+		// Call before the element is deleted.
 		void OnObjectRemoved(const tString& asCategory, int alID, tinyxml2::XMLElement* apElement)
 		{
 			if(mmapCategories.count(asCategory)) mmapCategories[asCategory].erase(alID);
@@ -169,7 +155,6 @@ namespace hpl {
 			if(sName=="") return;
 			tElementVec& vSame = mmapNames[sName];
 			vSame.erase(std::remove(vSame.begin(), vSame.end(), apElement), vSame.end());
-			mvAdded.erase(std::remove(mvAdded.begin(), mvAdded.end(), apElement), mvAdded.end());
 		}
 
 		void OnObjectAdded(const tString& asCategory, int alID, const tString& asName, tinyxml2::XMLElement* apElement)
@@ -177,7 +162,6 @@ namespace hpl {
 			if(mmapCategories.count(asCategory)) mmapCategories[asCategory][alID] = apElement;
 			BuildNames();
 			if(asName!="") mmapNames[cString::ToLowerCase(asName)].push_back(apElement);
-			mvAdded.push_back(apElement);
 		}
 
 		bool IsNameInUse(const tString& asName)
@@ -188,71 +172,9 @@ namespace hpl {
 			return it!=mmapNames.end() && it->second.empty()==false;
 		}
 
-		//////////////////////////////////////
-		// True when apNew may share asName with the objects already using it: it
-		// carries an explicit RendererMask, and no renderer it loads for ends up
-		// with the name more often than the base document had it. The original
-		// kept for Standard and its replacement added for ray-traced load as one
-		// object per backend, so the name stays unambiguous at runtime; a name the
-		// base file already used twice may stay at two. Masks are read as they
-		// are when the object is added, so the <Modify> that narrows the original
-		// must come before the <Add>.
-		bool CanShareNameByRendererMask(const tString& asName, const tinyxml2::XMLElement* apNew)
-		{
-			if(apNew->Attribute("RendererMask")==NULL || GetElementRendererMask(apNew)==0) return false;
-			return FitsBaseNameCount(asName, apNew, 1);
-		}
-
-		//////////////////////////////////////
-		// A later <Modify> can widen a mask after the <Add> was accepted. Drops
-		// every added object whose name is now loaded more often than the base
-		// file had it for some renderer.
-		void DropAddedObjectsWithOverlappingMasks(cXmlDeltaStats& aStats)
-		{
-			for(size_t i=0; i<mvAdded.size();)
-			{
-				tinyxml2::XMLElement* pAdded = mvAdded[i];
-				tString sName = GetAttributeString(pAdded, "Name", "");
-				if(sName=="" || FitsBaseNameCount(sName, pAdded, 0)) { ++i; continue; }
-
-				Error("Map delta: added object '%s' shares its name with an object loaded for the same renderer. Dropping it.\n",
-						sName.c_str());
-				tinyxml2::XMLElement* pCat = pAdded->Parent()->ToElement();
-				OnObjectRemoved(pCat->Value(), GetAttributeInt(pAdded, "ID", -1), pAdded);
-				pCat->DeleteChild(pAdded);
-				--aStats.mlAdded;
-				++aStats.mlSkipped;
-			}
-		}
-
 	private:
 		typedef std::map<int, tinyxml2::XMLElement*> tIDMap;
 		typedef std::vector<tinyxml2::XMLElement*> tElementVec;
-
-		// alExtra objects about to join the name (1 for a pending <Add>, 0 when
-		// apObject is already indexed) are counted for every renderer in
-		// apObject's mask.
-		bool FitsBaseNameCount(const tString& asName, const tinyxml2::XMLElement* apObject, size_t alExtra)
-		{
-			BuildNames();
-			const tString sLowerName = cString::ToLowerCase(asName);
-			const tElementVec& vSame = mmapNames[sLowerName];
-			const size_t lAllowed = std::max<size_t>(mmapBaseNameCounts[sLowerName], 1);
-			const unsigned int lMask = GetElementRendererMask(apObject);
-
-			static const unsigned int vBits[] = { kRendererMaskStandard, kRendererMaskRayTraced };
-			for(size_t i=0; i<sizeof(vBits)/sizeof(vBits[0]); ++i)
-			{
-				if((lMask & vBits[i])==0) continue;
-				size_t lCount = alExtra;
-				for(size_t j=0; j<vSame.size(); ++j)
-				{
-					if(GetElementRendererMask(vSame[j]) & vBits[i]) ++lCount;
-				}
-				if(lCount > lAllowed) return false;
-			}
-			return true;
-		}
 
 		tIDMap& GetIDMap(const tString& asCategory)
 		{
@@ -284,7 +206,6 @@ namespace hpl {
 					tString sName = cString::ToLowerCase(GetAttributeString(pObj, "Name", ""));
 					if(sName=="") continue;
 					mmapNames[sName].push_back(pObj);
-					++mmapBaseNameCounts[sName];
 				}
 			}
 		}
@@ -296,8 +217,6 @@ namespace hpl {
 
 		bool mbNamesBuilt;
 		std::map<tString, tElementVec> mmapNames;
-		std::map<tString, size_t> mmapBaseNameCounts;
-		tElementVec mvAdded;
 	};
 
 	//-----------------------------------------------------------------------
@@ -600,7 +519,7 @@ namespace hpl {
 					}
 
 					tString sName = GetAttributeString(pNew, "Name", "");
-					if(context.IsNameInUse(sName) && context.CanShareNameByRendererMask(sName, pNew)==false)
+					if(context.IsNameInUse(sName))
 					{
 						Error("Map delta: added object name '%s' is already used in the base map. Skipping.\n", sName.c_str());
 						++aStats.mlSkipped;
@@ -635,8 +554,6 @@ namespace hpl {
 				++aStats.mlSkipped;
 			}
 		}
-
-		context.DropAddedObjectsWithOverlappingMasks(aStats);
 
 		return true;
 	}

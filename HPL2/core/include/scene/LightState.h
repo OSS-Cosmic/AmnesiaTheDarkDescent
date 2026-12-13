@@ -26,59 +26,34 @@ namespace hpl {
 
 	//------------------------------------------
 
-	// Which backend a tuning describes. A light carries BOTH and resolves one
-	// per query from the world it lives in, so the backend is no longer baked
-	// into the light at load.
-	enum eLightModel
-	{
-		eLightModel_Legacy,
-		eLightModel_RayTraced,
-	};
-
-	//------------------------------------------
-
-	// One backend's authored tuning. Fades, flicker and scripts never write
-	// these -- they move the shared level on cLightState, so both backends keep
-	// their own authored numbers and move together in proportion.
+	// A light's authored tuning. There is one lighting model: every renderer
+	// tier shades a light from this same intensity, reach and colour. Fades,
+	// flicker and scripts never write these -- they move the level on
+	// cLightState, and the intensity is what that level animates.
 	class cLightTuningState
 	{
 	public:
-		// Ray-traced gain. Inert in the Standard tuning, where the retail
-		// Radius is the whole photometry.
 		float mfIntensity = 1.0f;
-		// Where attenuation ends: the retail Radius on Standard, the reach on
-		// ray-traced. Same name in both, different quantity -- see
-		// notes/merged-light-elements.md.
+		// Where attenuation ends.
 		float mfReach = 1.0f;
 		float mfSourceRadius = 0.0f;
 		// No reach was authored, so it follows the intensity and colour and
 		// keeps following them as scripts change them.
 		bool mbReachFollowsIntensity = false;
 
-		// Endpoints of the animated value at level 1 and level 0. The animated
-		// value IS mfReach on Standard and mfIntensity on ray-traced.
+		// Endpoints of the animated intensity at level 1 and level 0.
 		float mfOnValue = 1.0f;
 		float mfOffValue = 0.0f;
 
 		cColor mDiffuseColor = cColor(1);
 		cColor mDefaultDiffuseColor = cColor(1);
 		bool mbCastShadows = false;
-
-		// The map authored this tuning outright (retail attributes, or Re_*
-		// ones). False means the loader promoted it from the other tuning, and
-		// a later authoring write may re-derive it.
-		bool mbAuthored = false;
-		// This shape has no such backend at all: a box light has no ray-traced
-		// tuning, an area light no Standard one.
-		bool mbPresent = true;
 	};
 
 	//------------------------------------------
 
-	// The colour drive shared by both tunings: a scale over whichever tuning is
-	// active, so it means the same thing on either backend and survives a
-	// switch. Snapshotted whole by the flicker, which has to remember the
-	// colour it returns to without latching one backend's numbers.
+	// The colour drive: a scale over the authored colour. Snapshotted whole by
+	// the flicker, which has to remember the colour it returns to.
 	class cLightColorDrive
 	{
 	public:
@@ -92,29 +67,16 @@ namespace hpl {
 
 	//------------------------------------------
 
-	// A light's per-backend tuning plus the drive shared between them.
+	// A light's authored tuning plus the drive that animates it.
 	class cLightState
 	{
 	public:
-		cLightTuningState mStandard;
-		cLightTuningState mRayTraced;
+		cLightTuningState mTuning;
 
-		// 1 = each tuning's authored ON value, 0 = its authored flicker OFF
-		// value. Shared, so a light dimmed to half is half on both backends.
+		// 1 = the authored ON intensity, 0 = the authored flicker OFF intensity.
 		float mfLevel = 1.0f;
 
-		// Colour drive, per channel, over whichever tuning is active.
 		cLightColorDrive mColorDrive;
-
-		cLightTuningState& Tuning(eLightModel aModel)
-			{ return aModel==eLightModel_RayTraced ? mRayTraced : mStandard; }
-		const cLightTuningState& Tuning(eLightModel aModel) const
-			{ return aModel==eLightModel_RayTraced ? mRayTraced : mStandard; }
-
-		// The animated value of a tuning: its reach on Standard, its intensity
-		// on ray-traced.
-		static float GetTuningAnimatedValue(const cLightTuningState& aTuning, eLightModel aModel)
-			{ return aModel==eLightModel_RayTraced ? aTuning.mfIntensity : aTuning.mfReach; }
 	};
 
 	//------------------------------------------

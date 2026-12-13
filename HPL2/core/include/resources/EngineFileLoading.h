@@ -52,7 +52,7 @@ namespace hpl {
 	// authors it, so a single element carries both backends' tuning.
 	//
 	// Transform attributes are read by SetupWorldEntity and are NOT overridable,
-	// and neither are ID, Name and RendererMask. The four photometric names
+	// and neither are ID and Name. The four photometric names
 	// (Intensity, Radius, SourceRadius, FlickerOffIntensity) mean different
 	// quantities in the two schemas and are reached through the Override*
 	// accessors only -- see LightParameters.h.
@@ -97,14 +97,6 @@ namespace hpl {
 		static cBillboard* LoadBillboard(	tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld, cResources *apResources, bool abStatic,
 											tEFL_LightBillboardConnectionList *apLightBillboardList=NULL);
 		static iLight* LoadLight(tinyxml2::XMLElement* apElement, const tString& asNamePrefix, cWorld *apWorld, cResources *apResources, bool abStatic);
-
-		// RendererMask for a map/entity element: the attribute when present,
-		// otherwise the light element's default (legacy lights both backends,
-		// ray-traced lights that backend only), otherwise all backends.
-		static unsigned GetElementRendererMask(tinyxml2::XMLElement* apElement);
-		// False when the renderer mask filter is on and the element excludes the
-		// world's backend; such objects are not created at all.
-		static bool IsElementEnabledForWorld(tinyxml2::XMLElement* apElement, cWorld *apWorld);
 
 		static cMesh* LoadDecalMeshHelper(tinyxml2::XMLElement* apElement, cGraphics* apGraphics, cResources* apResources, const tString& asName, const tString& asMaterial, const cColor& aColor);
 

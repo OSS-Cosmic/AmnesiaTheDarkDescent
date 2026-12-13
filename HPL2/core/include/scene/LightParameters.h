@@ -1,8 +1,6 @@
 #ifndef HPL_LIGHT_PARAMETERS_H
 #define HPL_LIGHT_PARAMETERS_H
 
-#include "graphics/RendererMask.h"
-
 namespace hpl {
 
     //------------------------------------------------------------------------
@@ -13,7 +11,7 @@ namespace hpl {
     //
     // Two carve-outs:
     //  * transform (WorldPos/Rotation/Scale, read by SetupWorldEntity) and
-    //    ID/Name/RendererMask are never overridable;
+    //    ID/Name are never overridable;
     //  * Intensity / Radius / SourceRadius / FlickerOffIntensity are read
     //    ONLY through the prefix on shapes that have a legacy class. "Radius"
     //    on a PointLight is the retail radius (an intensity-like scalar
@@ -45,11 +43,6 @@ namespace hpl {
     // Maps an XML element name to its light shape and model. "AreaLight" and
     // "DirectionalLight" are ray-traced only (neither has a legacy class).
     cLightElementInfo GetLightElementInfo(const char *asTag);
-
-    // RendererMask used when the element has none: legacy shapes load on both
-    // backends whether or not they author Re_* overrides, the ray-traced-only
-    // shape on that backend alone.
-    unsigned int GetDefaultLightRendererMask(const cLightElementInfo &aInfo);
 
     struct cLegacyLightInput
     {
@@ -94,11 +87,6 @@ namespace hpl {
     // dual-value light did.
     cRayTracedLightParameters PromoteLegacyLightParameters(const cLegacyLightParameters &aLegacy,
                                                            float afRed, float afGreen, float afBlue);
-
-    // Whether the element instantiates the ray-traced light class. Box lights
-    // have no ray-traced class, so a BoxLight's Re_* attributes are ignored.
-    bool ShouldUseRayTracedLightClass(const cLightElementInfo &aInfo, unsigned int alMask,
-                                      bool abRayTracedBackend);
 
     // reach = min(sqrt(maxLinear * intensity / radianceFloor - sourceRadius^2),
     //             kLightReachMaxScale * intensity), and the unclamped inverse.

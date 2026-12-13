@@ -144,17 +144,11 @@ bool cStandardParticlePass::Render(
     cFrustum *frustum, float frameTime, std::span<iRenderable *> translucents,
     cWorld *world, uint32_t viewportSalt,
     RIProgram::DescriptorBinding *frameBinding,
-    const RIProgram::DescriptorBinding &fogBinding,
-    RISharedPointer<RIBuffer> pointLights, RISharedPointer<RIBuffer> spotLights,
-    uint32_t pointLightCount, uint32_t spotLightCount) {
+    const RIProgram::DescriptorBinding &fogBinding) {
   if (!m_loaded || !m_program || !cmd || !target || !targetView ||
       !depthSampleView || !frustum || !frameBinding)
     return false;
-  // Particles take the legacy per-object light level; the shader reads no light buffers.
-  (void)pointLights;
-  (void)spotLights;
-  (void)pointLightCount;
-  (void)spotLightCount;
+  // Particles take the per-object light level; the shader reads no light buffers.
 
   std::vector<RIProgram::DescriptorBinding> bindings;
   bindings.push_back(*frameBinding);

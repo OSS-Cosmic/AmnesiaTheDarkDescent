@@ -8,9 +8,7 @@
     <Modify Category="Bodies" ID="19" Name="lamp">
         <SetAttr Rotation="0.0241454 1.5708 0.0241453" />
     </Modify>
-    <Modify Category="Entities" ID="14" Name="PointLight_1">
-        <SetAttr FalloffMap="" RendererMask="1" Rotation="0.0241454 1.5708 0.0241453" />
-    </Modify>
+    <Remove Category="Entities" ID="14" Name="PointLight_1" />
     <Modify Category="Entities" ID="15" Name="SpotLight_1">
         <SetAttr FalloffMap="" Re_FlickerOffIntensity="0" Re_Intensity="15" Re_SourceRadius="0.1" Rotation="-1.54665 1.5708 0.0241453" WorldPos="0 -0.41127 0" />
     </Modify>

@@ -120,7 +120,12 @@ void triangleUVGradients(float4 c0, float4 c1, float4 c2,
     O o;
     o.albedo = float4(sampleBindless2DGrad(material.tex[0], uv, uvDx, uvDy).rgb, 1.0f);
     o.position = float4(worldPosition.xyz, 1.0f);
-    o.normal = float4(standardSafeNormalize(viewNormal, float3(0, 0, 1)), 1.0f);
+    // .w of the two normal targets carries this triangle's UV footprint
+    // (|dUV/dx|, |dUV/dy|): the light resolve samples the specular and
+    // illumination maps with it. Its own neighbour guess fails on thin parts
+    // (a hook 1-2 px wide has no same-surface neighbour) and picks a coarse
+    // mip there -- the texture's average painted along the part.
+    o.normal = float4(standardSafeNormalize(viewNormal, float3(0, 0, 1)), length(uvDx));
     float3 normalizedBasis = standardSafeNormalize(shadingNormalView, float3(0, 0, 1));
     float3 shadingNormal = normalizedBasis;
     if ((material.materialConfig & kMaterialFlagEnableNormal) != 0u &&
@@ -131,12 +136,12 @@ void triangleUVGradients(float4 c0, float4 c1, float4 c2,
                                                mapNormal.y * viewBitangent +
                                                mapNormal.z * shadingNormalView, normalizedBasis);
     }
-    o.albedo.rgb = standardSolidCubeReflection(material, o.albedo.rgb, worldPosition.xyz,
-                                               shadingNormal, uv);
-    o.shadingNormal = float4(shadingNormal, 1.0f);
-    o.albedo.rgb = standardCubeMapFold(material, o.albedo.rgb,
-                                       mul(gPerFrame.viewMat, worldPosition).xyz,
-                                       shadingNormal, uv);
+    o.albedo.rgb = standardSolidCubeReflectionGrad(material, o.albedo.rgb, worldPosition.xyz,
+                                                   shadingNormal, uv, uvDx, uvDy);
+    o.shadingNormal = float4(shadingNormal, length(uvDy));
+    o.albedo.rgb = standardCubeMapFoldGrad(material, o.albedo.rgb,
+                                           mul(gPerFrame.viewMat, worldPosition).xyz,
+                                           shadingNormal, uv, uvDx, uvDy);
     o.surface = uint4(hit.instanceID, obj.materialID, asuint(uv.x), asuint(uv.y));
     return o;
 }

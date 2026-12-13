@@ -62,9 +62,7 @@
     <Modify Category="Entities" ID="4119" Name="PointLight_23">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="6.5" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="4120" Name="PointLight_24">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="4120" Name="PointLight_24" />
     <Modify Category="Entities" ID="4121" Name="PointLight_25">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="5" Re_SourceRadius="0" />
     </Modify>

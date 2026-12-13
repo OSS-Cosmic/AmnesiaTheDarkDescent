@@ -10,19 +10,18 @@
 #include "graphics/Renderer.h"
 #include "graphics/RenderList.h"
 #include "graphics/RIProgram.h"
-#include "graphics/Image.h"
 #include "graphics/RISegmentAlloc.h"
 #include "graphics/RISharedPointer.h"
 #include "graphics/RITypes.h"
 #include "graphics/StandardLightData.h"
 #include "graphics/StandardParticlePass.h"
-#include "graphics/StandardShadowAtlas.h"
-#include "graphics/StandardShadowPass.h"
 #include "graphics/StandardHiZPass.h"
+#include "graphics/StandardRadianceCascades.h"
 #include "graphics/StandardShadowCullPass.h"
 #include "graphics/StandardHaloPass.h"
 #include "graphics/StandardWaterPass.h"
 #include <memory>
+#include <unordered_map>
 
 namespace hpl {
 class cStandardEnvironmentPass;
@@ -47,6 +46,11 @@ public:
             cRenderSettings *apSettings,
             bool abSendFrameBufferToPostEffects) override;
 
+  // Global scale on the opaque resolve's specular (lights' highlights and RC
+  // indirect specular). 1 = as authored; per-light amounts still apply.
+  void SetSpecularIntensity(float intensity) { m_specularIntensity = intensity; }
+  float GetSpecularIntensity() const { return m_specularIntensity; }
+
 private:
   // Allocate / hand back every GPU cull buffer. Creation is idempotent so the
   // constructor and a post-DestroyData LoadData share one path.
@@ -55,40 +59,28 @@ private:
   // Seeds the device-local visibility buffer to "nothing visible" through the
   // uploader. The RI layer has no fillBuffer, so this is a staged copy.
   void ZeroCullVisibility();
-
   cRenderList2 m_rendererList;
   RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> m_indirectSegment;
   StagedIndirectBuffer m_indirectDrawBuffer;
-  // Shadow draws must not consume or alias the camera-visible indirect range.
-  RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> m_shadowIndirectSegment;
-  StagedIndirectBuffer m_shadowIndirectBuffer;
   // Set once per (re)create: true until each staged buffer has been copied at
   // least once, so the first Flush transitions from UNDEFINED rather than
-  // claiming a draw left it in INDIRECT_ARGUMENT. The shadow buffer needs no
-  // flag -- the kernel authors it, so nothing is ever staged into it.
+  // claiming a draw left it in INDIRECT_ARGUMENT.
   bool m_indirectDrawFirstUse = true;
   bool m_translucentCommandFirstUse = true;
-  // GPU shadow cull inputs. All three are host-mapped and written once per
-  // Draw, so their visibility to the GPU comes from the implicit host-write
-  // barrier at queue submit, exactly like the indirect buffers above.
-  RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> m_shadowCandidateSegment;
-  struct RIBuffer m_shadowCandidateBuffer = {};
-  RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> m_shadowCullTileSegment;
-  struct RIBuffer m_shadowCullTileBuffer = {};
-  RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> m_shadowCullGroupSegment;
-  struct RIBuffer m_shadowCullGroupBuffer = {};
-  // Survivor counts, one uint per tile. Written by the cull kernel and read by
-  // vkCmdDrawIndirectCount, so it needs INDIRECT usage as well as STORAGE.
-  RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> m_shadowDrawCountSegment;
-  struct RIBuffer m_shadowDrawCountBuffer = {};
+  // Shared camera and translucent occlusion cull inputs.
+  RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> m_occlusionCullTileSegment;
+  struct RIBuffer m_occlusionCullTileBuffer = {};
+  RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> m_occlusionCullGroupSegment;
+  struct RIBuffer m_occlusionCullGroupBuffer = {};
+  // Required by the shared culling shader layout.
+  RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> m_cullDrawCountSegment;
+  struct RIBuffer m_cullDrawCountBuffer = {};
   // Camera occlusion parameters, one record per tile that occlusion-tests.
-  // Shadow tiles never allocate one; the buffer still has to exist and be
-  // bound, because the kernel reflects it on every dispatch.
   RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> m_cullCameraSegment;
   struct RIBuffer m_cullCameraBuffer = {};
   // Translucent occlusion cull. Commands get their own ring because their slot
   // is VkDrawIndexedIndirectCommand sized for indexed and non-indexed draws
-  // alike, which the 16-byte shadow command ring cannot express.
+  // alike, which the opaque command ring cannot express.
   RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> m_translucentCommandSegment;
   StagedIndirectBuffer m_translucentCommandBuffer;
   RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS> m_translucentCandidateSegment;
@@ -103,44 +95,33 @@ private:
   std::shared_ptr<RIProgram> m_fallback;
   std::shared_ptr<RIProgram> m_reconstruct;
   std::shared_ptr<RIProgram> m_lighting;
+  // Direct lighting alone uses the base program when RC is inactive.
+  std::shared_ptr<RIProgram> m_lightingRc;
   // Type="Decal" meshes (Decal.vert/frag, shared with the Hybrid renderer).
   std::shared_ptr<RIProgram> m_meshDecal;
-  // Legacy scatter-disk shadow offsets, rebuilt when iRenderer shadow quality changes.
-  SharedResourceHandle<Image> m_shadowJitter;
-  int m_shadowJitterQuality = -1;
-  // Shadow atlas pages (one array layer per page), kept across Draws. The
-  // array grows when a Draw packs more pages and is recreated when the page
-  // size follows the resolution cap. The cleared 1x1 page stands in when no
-  // light casts this Draw.
-  RISharedPointer<RITexture> m_shadowAtlas;
-  uint32_t m_shadowAtlasSize = 0;
-  uint32_t m_shadowAtlasLayers = 0;
-  RISharedPointer<RITexture> m_shadowFallback;
-  RISharedPointer<RITextureView> m_shadowFallbackView;
   std::unique_ptr<cStandardEnvironmentPass> m_environment;
   std::unique_ptr<cStandardParticlePass> m_particles;
-  std::unique_ptr<cStandardShadowPass> m_shadow;
-  std::unique_ptr<cStandardShadowCullPass> m_shadowCull;
+  std::unique_ptr<cStandardShadowCullPass> m_occlusionCull;
   std::unique_ptr<cStandardHiZPass> m_hiZ;
   std::unique_ptr<cStandardHaloPass> m_halo;
   std::unique_ptr<cStandardDecalPass> m_decals;
   std::unique_ptr<cStandardTranslucentPass> m_translucent;
   std::unique_ptr<cStandardWaterPass> m_water;
   std::unique_ptr<cStandardAmbientOcclusionPass> m_ambientOcclusion;
+  // Shadows and indirect diffuse from radiance cascades
+  std::unique_ptr<cStandardRadianceCascades> m_radianceCascades;
   bool m_forceFallback = false;
-  // HPL_STANDARD_LIGHT_CULL=0 turns off the camera-frustum partition in
-  // BuildStandardLights, so every enabled light lands in the visible prefix.
-  // An A/B against the default isolates the partition from the rest of the
-  // light path without a rebuild.
+  float m_specularIntensity = 1.0f;
   bool m_visibilityLoaded = false;
   bool m_fallbackLoaded = false;
   bool m_reconstructLoaded = false;
   bool m_lightingLoaded = false;
   bool m_meshDecalLoaded = false;
   bool m_meshDecalWarned = false;
-  bool m_shadowLoaded = false;
   bool m_hiZLoaded = false;
   bool m_ambientOcclusionLoaded = false;
+  bool m_lightingRcLoaded = false;
+  bool m_radianceCascadesLoaded = false;
 };
 
 } // namespace hpl

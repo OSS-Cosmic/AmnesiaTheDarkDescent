@@ -101,18 +101,12 @@
     <Modify Category="Entities" ID="573" Name="SpotLight_4">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="15" Re_Radius="5" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="574" Name="SpotLight_5">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="575" Name="SpotLight_6">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="574" Name="SpotLight_5" />
+    <Remove Category="Entities" ID="575" Name="SpotLight_6" />
     <Modify Category="Entities" ID="576" Name="SpotLight_7">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="7" Re_SourceRadius="0.12" />
     </Modify>
-    <Modify Category="Entities" ID="916" Name="PointLight_4">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="916" Name="PointLight_4" />
     <Modify Category="Entities" ID="924" Name="PointLight_11">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="6" Re_SourceRadius="0" />
     </Modify>
@@ -122,12 +116,8 @@
     <Modify Category="Entities" ID="1442" Name="PointLight_6">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="2.5" Re_Radius="6.03071" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="1803" Name="SpotLight_18">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="1850" Name="SpotLight_21">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="1803" Name="SpotLight_18" />
+    <Remove Category="Entities" ID="1850" Name="SpotLight_21" />
     <Modify Category="Entities" ID="2040" Name="SpotLight_23">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="50" Re_Radius="21.1598" Re_SourceRadius="0.12" />
     </Modify>
@@ -140,9 +130,7 @@
     <Modify Category="Entities" ID="2674" Name="PointLight_14">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="5.5" Re_Radius="18.7123" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="2840" Name="PointLight_7">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="2840" Name="PointLight_7" />
     <Modify Category="Entities" ID="2920" Name="SpotLight_8">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="15" Re_Radius="28.0564" Re_SourceRadius="0.5" />
     </Modify>
@@ -158,63 +146,33 @@
     <Modify Category="Entities" ID="2961" Name="PointLight_15">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="4.2" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="2962" Name="PointLight_16">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2963" Name="PointLight_17">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="2964" Name="PointLight_18">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="3021" Name="PointLight_5">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="3022" Name="PointLight_9">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="2962" Name="PointLight_16" />
+    <Remove Category="Entities" ID="2963" Name="PointLight_17" />
+    <Remove Category="Entities" ID="2964" Name="PointLight_18" />
+    <Remove Category="Entities" ID="3021" Name="PointLight_5" />
+    <Remove Category="Entities" ID="3022" Name="PointLight_9" />
     <Modify Category="Entities" ID="3025" Name="PointLight_19">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="6" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="3034" Name="PointLight_10">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="3034" Name="PointLight_10" />
     <Modify Category="Entities" ID="3035" Name="PointLight_20">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="4.5" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="3036" Name="PointLight_21">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="3037" Name="PointLight_22">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="3036" Name="PointLight_21" />
+    <Remove Category="Entities" ID="3037" Name="PointLight_22" />
     <Modify Category="Entities" ID="3038" Name="PointLight_23">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="4.2" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="3039" Name="PointLight_24">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="3040" Name="PointLight_25">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="3041" Name="PointLight_26">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="3053" Name="PointLight_27">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="3056" Name="PointLight_28">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="3039" Name="PointLight_24" />
+    <Remove Category="Entities" ID="3040" Name="PointLight_25" />
+    <Remove Category="Entities" ID="3041" Name="PointLight_26" />
+    <Remove Category="Entities" ID="3053" Name="PointLight_27" />
+    <Remove Category="Entities" ID="3056" Name="PointLight_28" />
     <Modify Category="Entities" ID="3057" Name="PointLight_29">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="3" Re_SourceRadius="0" />
     </Modify>
-    <Modify Category="Entities" ID="3058" Name="PointLight_30">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="3059" Name="PointLight_31">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="3058" Name="PointLight_30" />
+    <Remove Category="Entities" ID="3059" Name="PointLight_31" />
     <Modify Category="Entities" ID="3091" Name="PointLight_32">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="3" Re_Radius="6.6101" Re_SourceRadius="0.5" />
     </Modify>
@@ -230,22 +188,16 @@
     <Modify Category="Entities" ID="3114" Name="PointLight_36">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="1.5" Re_Radius="9.76289" Re_SourceRadius="0.35" />
     </Modify>
-    <Modify Category="Entities" ID="3129" Name="PointLight_37">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="3130" Name="PointLight_38">
-        <SetAttr RendererMask="1" />
-    </Modify>
-    <Modify Category="Entities" ID="3131" Name="PointLight_39">
-        <SetAttr RendererMask="1" />
-    </Modify>
+    <Remove Category="Entities" ID="3129" Name="PointLight_37" />
+    <Remove Category="Entities" ID="3130" Name="PointLight_38" />
+    <Remove Category="Entities" ID="3131" Name="PointLight_39" />
     <Modify Category="Entities" ID="3132" Name="PointLight_40">
         <SetAttr Re_FlickerOffIntensity="0" Re_Intensity="2.5" Re_Radius="14.9581" Re_SourceRadius="0.35" />
     </Modify>
     <Add Category="Entities">
-        <AreaLight Name="AreaLight_wall_window_large_blue_seethrough_4" WorldPos="-13.7333 1.93697 -19.5247" Rotation="0 0 0" Scale="1 1 1" RendererMask="2" Tag="" Active="true" CastShadows="true" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="15" Radius="15.5" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.5 0.55 0.8 0" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="2.91988" SourceHeight="2.18456" BarnDoorAngle="0.401426" BarnDoorLength="0.2" SourceTexture="" />
-        <AreaLight Name="AreaLight_wall_window_large_blue_seethrough_5" WorldPos="-13.7333 1.93697 -23.5247" Rotation="0 0 0" Scale="1 1 1" RendererMask="2" Tag="" Active="true" CastShadows="true" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="15" Radius="15.5" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.5 0.55 0.8 0" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="2.91988" SourceHeight="2.18456" BarnDoorAngle="0.401426" BarnDoorLength="0.2" SourceTexture="" />
-        <SpotLight Name="SpotLight_5" WorldPos="-13.6185 2.34652 -11.5225" Rotation="-2.83249 1.60951 -0.321106" Scale="1 1 1" RendererMask="2" Tag="" Active="true" CastShadows="false" ShadowResolution="Low" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="1" Re_Intensity="15" Re_Radius="29.4262" Re_SourceRadius="0.62" FalloffMap="" Gobo="lights/gobo_mansionbase_window02_large.dds" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.4 0.5 0.9 0" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Re_FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" FOV="1.39626" Aspect="0.8" NearClipPlane="0.1" SpotFalloffMap="" />
-        <SpotLight Name="SpotLight_6" WorldPos="-13.6185 2.34652 -15.4982" Rotation="-2.79035 1.63572 -0.278014" Scale="1 1 1" RendererMask="2" Tag="" Active="true" CastShadows="false" ShadowResolution="Low" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="1" Re_Intensity="15" Re_Radius="30.7351" Re_SourceRadius="0.12" FalloffMap="" Gobo="lights/gobo_mansionbase_window02_large.dds" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.4 0.5 0.9 0" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Re_FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" FOV="1.39626" Aspect="0.8" NearClipPlane="0.1" SpotFalloffMap="" />
+        <AreaLight Name="AreaLight_wall_window_large_blue_seethrough_4" WorldPos="-13.7333 1.93697 -19.5247" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="15" Radius="15.5" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.5 0.55 0.8 0" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="2.91988" SourceHeight="2.18456" BarnDoorAngle="0.401426" BarnDoorLength="0.2" SourceTexture="" />
+        <AreaLight Name="AreaLight_wall_window_large_blue_seethrough_5" WorldPos="-13.7333 1.93697 -23.5247" Rotation="0 0 0" Scale="1 1 1" Tag="" Active="true" CastShadows="true" ShadowResolution="High" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Intensity="15" Radius="15.5" SourceRadius="0" FalloffMap="" Gobo="" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.5 0.55 0.8 0" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" SourceWidth="2.91988" SourceHeight="2.18456" BarnDoorAngle="0.401426" BarnDoorLength="0.2" SourceTexture="" />
+        <SpotLight Name="SpotLight_5" WorldPos="-13.6185 2.34652 -11.5225" Rotation="-2.83249 1.60951 -0.321106" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowResolution="Low" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="1" Re_Intensity="15" Re_Radius="29.4262" Re_SourceRadius="0.62" FalloffMap="" Gobo="lights/gobo_mansionbase_window02_large.dds" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.4 0.5 0.9 0" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Re_FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" FOV="1.39626" Aspect="0.8" NearClipPlane="0.1" SpotFalloffMap="" />
+        <SpotLight Name="SpotLight_6" WorldPos="-13.6185 2.34652 -15.4982" Rotation="-2.79035 1.63572 -0.278014" Scale="1 1 1" Tag="" Active="true" CastShadows="false" ShadowResolution="Low" ShadowsAffectStatic="true" ShadowsAffectDynamic="true" Radius="1" Re_Intensity="15" Re_Radius="30.7351" Re_SourceRadius="0.12" FalloffMap="" Gobo="lights/gobo_mansionbase_window02_large.dds" GoboAnimMode="None" GoboAnimFrameTime="0" DiffuseColor="0.4 0.5 0.9 0" FlickerActive="false" FlickerOnMinLength="0" FlickerOnMaxLength="0" FlickerOnPS="" FlickerOnSound="" FlickerOffMinLength="0" FlickerOffMaxLength="0" FlickerOffPS="" FlickerOffSound="" FlickerOffColor="0 0 0 1" FlickerOffRadius="0" Re_FlickerOffIntensity="0" FlickerFade="false" FlickerOnFadeMinLength="0" FlickerOnFadeMaxLength="0" FlickerOffFadeMinLength="0" FlickerOffFadeMaxLength="0" FOV="1.39626" Aspect="0.8" NearClipPlane="0.1" SpotFalloffMap="" />
     </Add>
 </MapDelta>

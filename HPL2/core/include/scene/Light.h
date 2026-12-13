@@ -87,8 +87,8 @@ namespace hpl {
 		eShadowVolumeType_LastEnum,
 	};
 
-	// eLightModel and the per-backend tuning live in scene/LightState.h: a light
-	// carries BOTH tunings and resolves one per query.
+	// The light's tuning lives in scene/LightState.h. There is one lighting
+	// model: every renderer tier reads the same tuning.
 
 	//------------------------------------------
 
@@ -102,9 +102,6 @@ namespace hpl {
 	public:
 		cBillboard *mpBillboard;
 		cColor mBaseColor;
-		// What the billboard's renderer mask was before the light took the
-		// ray-traced bit out of it, so RemoveBillboard can hand it back.
-		unsigned mlRendererMaskBeforeConnect;
 	};
 
 	//------------------------------------------
@@ -120,7 +117,6 @@ namespace hpl {
 		bool CheckObjectIntersection(iRenderable *apObject);
 		
 		eLightType GetLightType(){ return mLightType;}
-		eLightModel GetLightModel() const { return GetActiveLightModel();}
 
 		// Stable per-type GPU light slot, assigned by the owning cWorld's
 		// light-slot pool at creation and kept for the light's lifetime (returned
@@ -178,16 +174,13 @@ namespace hpl {
 
         //////////////////////////
 		//Fading
-		// Fades the animated value (radius on legacy lights, intensity on
-		// ray-traced lights); GetDestIntensity returns its destination.
+		// Fades the intensity; GetDestIntensity returns its destination.
 		void FadeTo(const cColor& aCol, float afIntensity, float afTime);
 		void StopFading();
 		bool IsFading();
 		// 0 at the start of the current FadeTo, 1 when done (or no fade yet).
 		float GetFadeProgress() { return mfFadeDuration > 0 ? 1.0f - mfFadeTime / mfFadeDuration : 1.0f; }
-		// Finishes an in-flight fade where it stands. The destination is held in
-		// the ACTIVE backend's units, so a backend switch calls this BEFORE the
-		// world flips -- afterwards the same number means something else.
+		// Finishes an in-flight fade at its destination.
 		void SnapFadeToDestination();
 		cColor GetDestColor(){ return mDestCol;}
 		float GetDestIntensity(){ return mfDestIntensity;}
@@ -221,18 +214,15 @@ namespace hpl {
 		float GetFlickerOffFadeMinLength(){ return mfFlickerOffFadeMinLength;}
 		float GetFlickerOffFadeMaxLength(){ return mfFlickerOffFadeMaxLength;}
 
-		// Resolved against the active tuning, like GetFlickerOnValue: the light
-		// remembers the colour DRIVE it returns to, not one backend's colour.
+		// The light remembers the colour DRIVE it returns to, resolved against
+		// the authored colour.
 		cColor GetFlickerOnColor() const;
-		// Flicker endpoints of the animated value (radius on legacy lights, intensity on ray-traced lights).
-		// Resolved for the active backend: each tuning keeps its own flicker
-		// depth, and the shared level is what actually moves between them.
+		// Flicker endpoints of the animated intensity.
 		float GetFlickerOffValue() const;
 		float GetFlickerOnValue() const;
 
-		// The shared drive: 1 is each tuning's authored ON value, 0 its authored
-		// flicker OFF value. Fades and flicker move this, so both backends stay
-		// in proportion and a switch mid-fade is coherent.
+		// The drive: 1 is the authored ON intensity, 0 the authored flicker OFF
+		// intensity. Fades and flicker move this.
 		float GetLevel() const { return mState.mfLevel; }
 		void SetLevel(float afLevel);
 		// The level a flicker returns to, i.e. where "on" sits.
@@ -241,8 +231,7 @@ namespace hpl {
 
 		//////////////////////////
 		//Properties
-		// Resolved for the backend this light is driving: the authored colour of
-		// the active tuning, moved by any colour fade.
+		// The authored colour, moved by any colour fade.
 		const cColor& GetDiffuseColor() const { return Resolved().mDiffuseColor; }
 
 		// AMFP light tuning. Brightness scales the rgb light colour; Falloff
@@ -254,9 +243,6 @@ namespace hpl {
 		void SetFalloff(float afFalloff) { mfFalloff = afFalloff; }
 		// Diffuse colour with brightness applied to rgb.
 		cColor GetColor() const;
-		// The same resolution against one named tuning, whichever is active. For
-		// a shape that only one backend has a tuning for (box lights).
-		cColor GetDiffuseColorFor(eLightModel aModel) const;
 		void SetDiffuseColor(cColor aColor);
 		
 		const cColor&  GetDefaultDiffuseColor() const { return Resolved().mDefaultDiffuseColor;}
@@ -271,35 +257,23 @@ namespace hpl {
 		tObjectVariabilityFlag GetShadowCastersAffected(){ return mlShadowCastersAffected;}
 		void SetShadowCastersAffected(tObjectVariabilityFlag alX){ mlShadowCastersAffected = alX;}
 
-		inline eShadowMapResolution GetShadowMapResolution() const{ return mShadowMapResolution;}
-		inline void SetShadowMapResolution(eShadowMapResolution aQuality){ mShadowMapResolution  = aQuality;}
-
 		inline float GetShadowMapBlurAmount() const{ return mfShadowMapBlurAmount;}
 		inline void SetShadowMapBlurAmount(float afX){ mfShadowMapBlurAmount  = afX;}
 
 		inline bool GetOcclusionCullShadowCasters() const{ return mbOcclusionCullShadowCasters;}
 		inline void SetOcclusionCullShadowCasters(bool abX){ mbOcclusionCullShadowCasters  = abX;}
 
-		float GetShadowMapBiasMul(){ return mfShadowMapBiasMul;}
-		float GetShadowMapSlopeScaleBiasMul(){ return mfShadowMapSlopeScaleBiasMul;}
-		void SetShadowMapBiasMul(float afX){ mfShadowMapBiasMul = afX;}
-		void SetShadowMapSlopeScaleBiasMul(float afX){ mfShadowMapSlopeScaleBiasMul = afX;}
 		
-		// Ray-traced intensity; unused by legacy lights.
 		virtual void SetIntensity(float afX);
 		float GetIntensity() const {return Resolved().mfIntensity;}
 
-		// Reach: where attenuation ends. The retail Radius on legacy lights.
+		// Reach: where attenuation ends.
 		virtual void SetRadius(float afX);
 		float GetRadius() const { return Resolved().mfReach; }
 
-		// Value animated by fades and flicker: radius on legacy lights,
-		// intensity on ray-traced lights.
+		// Value animated by fades and flicker: the intensity.
 		float GetAnimatedValue() const;
 		void SetAnimatedValue(float afX);
-
-		// Also invalidates the bounds so the render container picks up the change.
-		void SetRendererMask(unsigned aMask) override;
 
 		void SetSourceRadius(float afX);
 		float GetSourceRadius() const { return Resolved().mfSourceRadius; }
@@ -309,21 +283,14 @@ namespace hpl {
 		// scripts change them -- so a light a script turns up from zero reaches.
 		void SetReachFollowsIntensity(bool abX);
 
-		// The authored tuning of ONE backend. Both are resident; the active one
-		// is picked per query, so nothing has to be reloaded to change backend.
-		const cLightTuningState& GetTuning(eLightModel aModel) const { return mState.Tuning(aModel); }
-		void SetTuning(eLightModel aModel, const cLightTuningState& aTuning);
-		// Which tuning is driving this light right now.
-		eLightModel GetActiveLightModel() const;
+		// The authored tuning, before the level and colour drive apply.
+		const cLightTuningState& GetTuning() const { return mState.mTuning; }
+		void SetTuning(const cLightTuningState& aTuning);
 		bool GetReachFollowsIntensity() const { return Resolved().mbReachFollowsIntensity; }
 
 		void UpdateLight(float afTimeStep);
 
 		void SetWorld(cWorld *apWorld);
-		// The world's renderer backend changed, so a different tuning drives
-		// this light now. Re-resolves and re-fires everything that depends on
-		// the values: bounds, the spot projection, billboard tint, visibility.
-		void OnRendererBackendChanged();
 
 
 	protected:
@@ -332,20 +299,16 @@ namespace hpl {
 		void OnSetDiffuse();
 
 		// Puts a whole colour drive back, the way SetLevel puts a level back:
-		// backend neutral, so the flicker's ON colour is not a snapshot of one
-		// backend's resolved colour. SetDiffuseColor is the deriving path.
+		// so the flicker's ON colour is not a snapshot of a resolved colour.
+		// SetDiffuseColor is the deriving path.
 		void SetColorDrive(const cLightColorDrive& aDrive);
 		// The fade's destination applied outright; SnapFadeToDestination and the
 		// end of UpdateLight's fade both land here.
 		void ApplyFadeDestination();
 
-		// The active tuning with the shared level and colour drive applied.
+		// The tuning with the level and colour drive applied.
 		const cLightTuningState& Resolved() const;
 		void InvalidateResolved();
-		// Writes an authored value into the active tuning and re-derives the
-		// passive one when the map never authored it.
-		cLightTuningState& AuthoringTuning();
-		void PromotePassiveTuning();
 		// Bounds and render-container bookkeeping after a tuning change.
 		void OnTuningChanged();
 		// A subclass cache that keys off the resolved tuning -- the spot's
@@ -365,7 +328,6 @@ namespace hpl {
 		SharedResourceHandle<Image> m_falloffMap;
 		SharedResourceHandle<Image> m_goboImage;
 
-		eShadowMapResolution mShadowMapResolution;
 		float mfShadowMapBlurAmount;
 		bool mbOcclusionCullShadowCasters;
 
@@ -373,12 +335,8 @@ namespace hpl {
 
 		cColor mSpecularColor;
 
-		// Both backends' authored tuning, plus the level/colour drive shared
-		// between them.
+		// The authored tuning plus the level/colour drive.
 		cLightState mState;
-		// Which tuning drives the light. Latched from the light class for now;
-		// it becomes a query against the world's renderer backend.
-		eLightModel mActiveModel = eLightModel_Legacy;
 
 		// Resolving a tuning derives the reach, which costs three pow() and a
 		// sqrt, and GetRadius() runs in per-light per-frame loops -- so the
@@ -388,9 +346,6 @@ namespace hpl {
 		tObjectVariabilityFlag mlShadowCastersAffected;
 
 		tShadowCasterCacheMap m_mapShadowCasterCache;
-
-		float mfShadowMapBiasMul;
-		float mfShadowMapSlopeScaleBiasMul;
 
 		///////////////////////////
 		//Fading.

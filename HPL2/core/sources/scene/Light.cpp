@@ -88,23 +88,17 @@ namespace hpl {
 		//Render properties
 		mbApplyTransformToBV = false;
 
-		mShadowMapResolution = eShadowMapResolution_High;
 		mfShadowMapBlurAmount = 6.0f;
 		mbOcclusionCullShadowCasters = false;
-
-		mfShadowMapBiasMul = 1;
-		mfShadowMapSlopeScaleBiasMul = 1;
 			
 		///////////////////////////////
 		//Fade and flicker init
 		mSpecularColor = 0;
 		mlShadowCastersAffected = eObjectVariabilityFlag_All;
-		// Both tunings start dark and unauthored; the loader or the creating
-		// code fills them in.
+		// The tuning starts dark; the loader or the creating code fills it in.
 		mState = cLightState();
-		for(int i=0; i<2; ++i)
 		{
-			cLightTuningState& tuning = mState.Tuning(i==0 ? eLightModel_Legacy : eLightModel_RayTraced);
+			cLightTuningState& tuning = mState.mTuning;
 			tuning.mfIntensity = 0;
 			tuning.mfReach = 0;
 			tuning.mfSourceRadius = 0;
@@ -158,8 +152,6 @@ namespace hpl {
 
 	bool iLight::IsVisible()
 	{ 
-		// Resolved for the active backend: a light authored dark on one backend
-		// is invisible there and lit on the other.
 		const cColor& diffuse = GetDiffuseColor();
 		if(diffuse.r <=0 && diffuse.g <=0 && diffuse.b <=0 && diffuse.a <=0) 
 			return false;
@@ -185,13 +177,9 @@ namespace hpl {
 
 		// A DRIVE, not an authoring write. Scripts, fades and flicker all come
 		// through here, and they mean "the light looks like this now" -- so it
-		// is expressed as a scale over the active tuning's authored colour and
-		// applied to BOTH tunings. Author a colour with SetTuning instead.
-		//
-		// Writing the active tuning here instead would leave the passive one at
-		// its authored colour, and every lamp a script had turned off would
-		// light up again the moment the renderer backend changed.
-		const cLightTuningState& authored = mState.Tuning(GetActiveLightModel());
+		// is expressed as a scale over the authored colour. Author a colour with
+		// SetTuning instead.
+		const cLightTuningState& authored = mState.mTuning;
 		const float channelsAuthored[4] = { authored.mDiffuseColor.r, authored.mDiffuseColor.g,
 											authored.mDiffuseColor.b, authored.mDiffuseColor.a };
 		const float channelsWanted[4] = { aColor.r, aColor.g, aColor.b, aColor.a };
@@ -271,8 +259,7 @@ namespace hpl {
 					if(!mbFlickerFade)
 					{
 						SetDiffuseColor(mFlickerOffColor);
-						// Level 0: each tuning drops to ITS OWN authored off
-						// value, so the two backends keep their own depth.
+						// Level 0: the authored flicker off intensity.
 						SetLevel(0.0f);
 					}
 					else
@@ -367,10 +354,6 @@ namespace hpl {
 		SetAnimatedValue(mfDestIntensity);
 	}
 
-	// The destination is in the units of the backend that issued the fade --
-	// reach in metres on Standard, intensity on ray-traced -- so a backend
-	// switch finishes the fade while those units still mean something. The
-	// level and colour scale it lands on are shared, and carry over.
 	void iLight::SnapFadeToDestination()
 	{
 		if(mfFadeTime<=0) return;
@@ -401,11 +384,8 @@ namespace hpl {
 						float afOffFadeMinLength, float afOffFadeMaxLength)
 	{
 		mFlickerOffColor = aOffCol;
-		// The OFF endpoint belongs to the tuning being driven. The passive one
-		// keeps whatever the map authored for it (Re_FlickerOffIntensity), or
-		// the value the loader promoted -- either way it holds its own depth.
 		{
-			cLightTuningState& tuning = mState.Tuning(GetActiveLightModel());
+			cLightTuningState& tuning = mState.mTuning;
 			tuning.mfOffValue = afOffIntensity;
 			InvalidateResolved();
 		}
@@ -427,12 +407,10 @@ namespace hpl {
 		mfFlickerOffFadeMinLength = afOffFadeMinLength;
 		mfFlickerOffFadeMaxLength = afOffFadeMaxLength;
 
-		// The drive, not the resolved colour: the passive backend's ON colour is
-		// then its own authored one scaled the same way, exactly as the ON value
-		// is its own authored value at mfFlickerOnLevel.
+		// The drive, not the resolved colour, so the ON colour tracks later
+		// authoring writes the same way the ON level does.
 		mFlickerOnColorDrive = mState.mColorDrive;
-		// Wherever the light sits now is the ON state, expressed as a level so
-		// the other backend's ON value is its own authored one.
+		// Wherever the light sits now is the ON state, expressed as a level.
 		mfFlickerOnLevel = mState.mfLevel;
 
 		mbFlickerOn = true;
@@ -470,42 +448,10 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	// Resolved per query against the world, so changing the world's backend
-	// re-derives every light instead of needing a reload. Null-safe: a light
-	// resolves its radius inside its own constructor, before cWorld::RegisterLight
-	// has handed it a world.
-	eLightModel iLight::GetActiveLightModel() const
-	{
-		if(mpWorld==NULL) return mActiveModel;
-		return mpWorld->GetRendererBackend()==eRendererBackend_Standard
-			? eLightModel_Legacy : eLightModel_RayTraced;
-	}
-
-	//-----------------------------------------------------------------------
-
 	void iLight::SetWorld(cWorld *apWorld)
 	{
 		mpWorld = apWorld;
-		// The world decides which tuning is active, so anything resolved
-		// before this point was resolved against the fallback.
 		OnTuningChanged();
-	}
-
-	//-----------------------------------------------------------------------
-
-	void iLight::OnRendererBackendChanged()
-	{
-		const bool bWasVisible = IsVisible();
-
-		OnTuningChanged();
-		// The spot's projection and frustum key off the reach and are otherwise
-		// only invalidated by SetRadius.
-		OnResolvedTuningChanged();
-		// Per-backend colour means connected billboards re-tint.
-		OnSetDiffuse();
-
-		if(mbIsVisible && IsVisible() != bWasVisible)
-			OnChangeVisible();
 	}
 
 	//-----------------------------------------------------------------------
@@ -521,8 +467,7 @@ namespace hpl {
 	{
 		if(mbResolvedDirty==false) return mResolved;
 
-		const eLightModel model = GetActiveLightModel();
-		const cLightTuningState& authored = mState.Tuning(model);
+		const cLightTuningState& authored = mState.mTuning;
 		mResolved = authored;
 
 		// Colour first: a derived reach is a function of it.
@@ -538,89 +483,17 @@ namespace hpl {
 			mResolved.mDiffuseColor.a = authored.mDiffuseColor.a * mState.mColorDrive.mColorScale.a;
 		}
 
-		// The animated value is the reach on Standard and the intensity on
-		// ray-traced; the level moves whichever one this tuning animates.
+		// The level animates the intensity; a derived reach follows it.
 		const float fAnimated = ResolveLightLevelValue(authored.mfOnValue, authored.mfOffValue,
 														mState.mfLevel);
-		if(model==eLightModel_RayTraced)
-		{
-			mResolved.mfIntensity = fAnimated;
-			mResolved.mfReach = authored.mbReachFollowsIntensity
-				? DeriveLightReach(fAnimated, mResolved.mDiffuseColor.r,
-									mResolved.mDiffuseColor.g, mResolved.mDiffuseColor.b)
-				: authored.mfReach;
-		}
-		else
-		{
-			mResolved.mfReach = fAnimated;
-		}
+		mResolved.mfIntensity = fAnimated;
+		mResolved.mfReach = authored.mbReachFollowsIntensity
+			? DeriveLightReach(fAnimated, mResolved.mDiffuseColor.r,
+								mResolved.mDiffuseColor.g, mResolved.mDiffuseColor.b)
+			: authored.mfReach;
 
 		mbResolvedDirty = false;
 		return mResolved;
-	}
-
-	//-----------------------------------------------------------------------
-
-	cColor iLight::GetDiffuseColorFor(eLightModel aModel) const
-	{
-		if(mState.mColorDrive.mbColorAbsolute)
-			return mState.mColorDrive.mAbsoluteColor;
-
-		const cColor& authored = mState.Tuning(aModel).mDiffuseColor;
-		const cColor& scale = mState.mColorDrive.mColorScale;
-		return cColor(authored.r * scale.r, authored.g * scale.g,
-					  authored.b * scale.b, authored.a * scale.a);
-	}
-
-	//-----------------------------------------------------------------------
-
-	cLightTuningState& iLight::AuthoringTuning()
-	{
-		cLightTuningState& tuning = mState.Tuning(GetActiveLightModel());
-		tuning.mbAuthored = true;
-		return tuning;
-	}
-
-	//-----------------------------------------------------------------------
-
-	// The passive tuning follows the authored one until the map gives it values
-	// of its own -- the same promotion the loader does, kept live so a light a
-	// script turns up is not left dark on the other backend.
-	void iLight::PromotePassiveTuning()
-	{
-		const eLightModel active = GetActiveLightModel();
-		const eLightModel passive = active==eLightModel_RayTraced ? eLightModel_Legacy
-																  : eLightModel_RayTraced;
-		cLightTuningState& target = mState.Tuning(passive);
-		if(target.mbAuthored || target.mbPresent==false) return;
-
-		const cLightTuningState& source = mState.Tuning(active);
-		target.mDiffuseColor = source.mDiffuseColor;
-		target.mDefaultDiffuseColor = source.mDefaultDiffuseColor;
-		target.mbCastShadows = source.mbCastShadows;
-
-		if(passive==eLightModel_RayTraced)
-		{
-			// PromoteLegacyLightParameters: the retail radius IS the intensity,
-			// and the reach derives from it.
-			target.mfIntensity = source.mfReach;
-			target.mfOnValue = source.mfOnValue;
-			target.mfOffValue = source.mfOffValue;
-			target.mbReachFollowsIntensity = true;
-			target.mfSourceRadius = 0;
-			target.mfReach = DeriveLightReach(target.mfIntensity, target.mDiffuseColor.r,
-												target.mDiffuseColor.g, target.mDiffuseColor.b);
-		}
-		else
-		{
-			// Back the other way: the retail radius that would reach as far.
-			target.mfReach = source.mfIntensity;
-			target.mfOnValue = source.mfOnValue;
-			target.mfOffValue = source.mfOffValue;
-			target.mbReachFollowsIntensity = false;
-			target.mfIntensity = source.mfIntensity;
-			target.mfSourceRadius = 0;
-		}
 	}
 
 	//-----------------------------------------------------------------------
@@ -637,9 +510,9 @@ namespace hpl {
 
 	//-----------------------------------------------------------------------
 
-	void iLight::SetTuning(eLightModel aModel, const cLightTuningState& aTuning)
+	void iLight::SetTuning(const cLightTuningState& aTuning)
 	{
-		mState.Tuning(aModel) = aTuning;
+		mState.mTuning = aTuning;
 		OnTuningChanged();
 	}
 
@@ -647,11 +520,10 @@ namespace hpl {
 
 	void iLight::SetCastShadows(bool afX)
 	{
-		cLightTuningState& tuning = AuthoringTuning();
+		cLightTuningState& tuning = mState.mTuning;
 		if(tuning.mbCastShadows == afX) return;
 
 		tuning.mbCastShadows = afX;
-		PromotePassiveTuning();
 		InvalidateResolved();
 	}
 
@@ -659,7 +531,7 @@ namespace hpl {
 
 	void iLight::SetDefaultDiffuseColor(const cColor& aColor)
 	{
-		AuthoringTuning().mDefaultDiffuseColor = aColor;
+		mState.mTuning.mDefaultDiffuseColor = aColor;
 		InvalidateResolved();
 	}
 
@@ -667,18 +539,14 @@ namespace hpl {
 
 	void iLight::SetIntensity(float afX)
 	{ 
-		cLightTuningState& tuning = AuthoringTuning();
+		cLightTuningState& tuning = mState.mTuning;
 		if(tuning.mfIntensity == afX) return;
 
+		// Authoring the animated intensity re-bases the level: the light now
+		// sits at its own authored ON value.
 		tuning.mfIntensity = afX;
-		// Authoring the intensity of the tuning that animates it re-bases the
-		// level: the light now sits at its own authored ON value.
-		if(GetActiveLightModel()==eLightModel_RayTraced)
-		{
-			tuning.mfOnValue = afX;
-			mState.mfLevel = 1.0f;
-		}
-		PromotePassiveTuning();
+		tuning.mfOnValue = afX;
+		mState.mfLevel = 1.0f;
 		OnTuningChanged();
 	}
 
@@ -686,7 +554,7 @@ namespace hpl {
 
 	void iLight::SetReachFollowsIntensity(bool abX)
 	{
-		cLightTuningState& tuning = AuthoringTuning();
+		cLightTuningState& tuning = mState.mTuning;
 		if(tuning.mbReachFollowsIntensity == abX) return;
 
 		// The derivation is applied when the tuning resolves, so there is
@@ -699,23 +567,12 @@ namespace hpl {
 
 	void iLight::SetRadius(float afX)
 	{
-		cLightTuningState& tuning = AuthoringTuning();
+		cLightTuningState& tuning = mState.mTuning;
 		if (tuning.mfReach == afX) return;
 
+		// An authored reach stops following the intensity, as in the loader.
 		tuning.mfReach = afX;
-		if(GetActiveLightModel()==eLightModel_RayTraced)
-		{
-			// An authored reach stops following the intensity, as in the loader.
-			tuning.mbReachFollowsIntensity = false;
-		}
-		else
-		{
-			// The retail radius IS the animated value, so authoring it re-bases
-			// the level onto the new authored ON value.
-			tuning.mfOnValue = afX;
-			mState.mfLevel = 1.0f;
-		}
-		PromotePassiveTuning();
+		tuning.mbReachFollowsIntensity = false;
 		OnTuningChanged();
 	}
 
@@ -723,15 +580,14 @@ namespace hpl {
 
 	float iLight::GetAnimatedValue() const
 	{
-		return cLightState::GetTuningAnimatedValue(Resolved(), GetActiveLightModel());
+		return Resolved().mfIntensity;
 	}
 
-	// Fades, flicker and scripts come through here. They move the SHARED level
-	// rather than one tuning's numbers, so the other backend follows in
-	// proportion and a light dimmed to half stays half across a switch.
+	// Fades, flicker and scripts come through here. They move the level rather
+	// than the authored numbers.
 	void iLight::SetAnimatedValue(float afX)
 	{
-		const cLightTuningState& tuning = mState.Tuning(GetActiveLightModel());
+		const cLightTuningState& tuning = mState.mTuning;
 
 		float fLevel = 1.0f;
 		if(DeriveLightLevel(tuning.mfOnValue, tuning.mfOffValue, afX, &fLevel))
@@ -743,45 +599,23 @@ namespace hpl {
 		}
 
 		// No authored range to scale against -- a light the map authored dark.
-		// Author the value instead and put every tuning back at level 1.
+		// Author the value instead and put the level back at 1.
 		mState.mfLevel = 1.0f;
-		if(GetActiveLightModel()==eLightModel_RayTraced)
-			SetIntensity(afX);
-		else
-			SetRadius(afX);
-	}
-
-	
-
-	
-
-	//-----------------------------------------------------------------------
-
-	void iLight::SetRendererMask(unsigned aMask)
-	{
-		const unsigned masked = SanitizeRendererMask(aMask);
-		if (mRendererMask == masked) return;
-
-		mRendererMask = masked;
-
-		mbUpdateBoundingVolume = true;
-
-		// This is so that the render container is updated.
-		SetTransformUpdated();
+		SetIntensity(afX);
 	}
 
 	//-----------------------------------------------------------------------
 
 	float iLight::GetFlickerOffValue() const
 	{
-		return mState.Tuning(GetActiveLightModel()).mfOffValue;
+		return mState.mTuning.mfOffValue;
 	}
 
 	cColor iLight::GetFlickerOnColor() const
 	{
 		if(mFlickerOnColorDrive.mbColorAbsolute) return mFlickerOnColorDrive.mAbsoluteColor;
 
-		const cColor& authored = mState.Tuning(GetActiveLightModel()).mDiffuseColor;
+		const cColor& authored = mState.mTuning.mDiffuseColor;
 		const cColor& scale = mFlickerOnColorDrive.mColorScale;
 		return cColor(authored.r*scale.r, authored.g*scale.g, authored.b*scale.b, authored.a*scale.a);
 	}
@@ -805,7 +639,7 @@ namespace hpl {
 
 	float iLight::GetFlickerOnValue() const
 	{
-		const cLightTuningState& tuning = mState.Tuning(GetActiveLightModel());
+		const cLightTuningState& tuning = mState.mTuning;
 		return ResolveLightLevelValue(tuning.mfOnValue, tuning.mfOffValue, mfFlickerOnLevel);
 	}
 
@@ -823,7 +657,7 @@ namespace hpl {
 
 	void iLight::SetSourceRadius(float afX)
 	{
-		cLightTuningState& tuning = AuthoringTuning();
+		cLightTuningState& tuning = mState.mTuning;
 		if (tuning.mfSourceRadius == afX) return;
 
 		tuning.mfSourceRadius = afX;
@@ -997,14 +831,11 @@ namespace hpl {
 
 		bbConnection.mpBillboard = apBillboard;
 		bbConnection.mBaseColor = aBaseColor;
-		bbConnection.mlRendererMaskBeforeConnect = apBillboard->GetRendererMask();
 
 		const cColor& tint = GetDiffuseColor();
 		apBillboard->SetColor(aBaseColor * cColor(tint.r,tint.g,tint.b,1));
 		apBillboard->SetVisible(IsVisible());
-		// The mask gate is read per gather from one global bit, so this survives
-		// a runtime backend switch with no further bookkeeping.
-		apBillboard->SetRendererMask(MaskWithoutRayTraced(apBillboard->GetRendererMask()));
+		apBillboard->SetRenderSuppressed(true);
 
 		mvBillboards.push_back(bbConnection);
 	}
@@ -1019,7 +850,7 @@ namespace hpl {
 			cLightBillboardConnection &bbConnection = *it;
 			if(bbConnection.mpBillboard == apBillboard)
 			{
-				apBillboard->SetRendererMask(bbConnection.mlRendererMaskBeforeConnect);
+				apBillboard->SetRenderSuppressed(false);
 				mvBillboards.erase(it);
 				break;
 			}
@@ -1029,13 +860,13 @@ namespace hpl {
 	//-----------------------------------------------------------------------
 
 	// The editor's path for a billboard whose ConnectLight resolves: it never
-	// goes through AttachBillboard, so the ray-traced bit comes off here too.
+	// goes through AttachBillboard, so it is suppressed here too.
 	void iLight::UpdateBillboard(cBillboard* apBillboard, const cColor& aBaseColor)
 	{
 		const cColor& tint = GetDiffuseColor();
 		apBillboard->SetColor(aBaseColor * cColor(tint.r, tint.g, tint.b, 1));
 		apBillboard->SetVisible(IsVisible());
-		apBillboard->SetRendererMask(MaskWithoutRayTraced(apBillboard->GetRendererMask()));
+		apBillboard->SetRenderSuppressed(true);
 	}
 
 	//-----------------------------------------------------------------------

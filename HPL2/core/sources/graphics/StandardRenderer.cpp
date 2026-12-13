@@ -15,19 +15,18 @@
 #include "graphics/GBufferMRTPipelineDesc.h"
 #include "graphics/StandardShadowCull.h"
 #include "graphics/DecalPipelineDesc.h"
-#include "graphics/Bitmap.h"
 #include "graphics/Texture.h"
 #include "graphics/MeshCreator.h"
 #include "scene/BillBoard.h"
 #include "math/BoundingVolume.h"
-#include <unordered_map>
 #include "graphics/GraphicsTypes.h"
 #include "graphics/VertexBuffer.h"
 #include "scene/Viewport.h"
 #include "scene/World.h"
+#include "graphics/PostEffectComposite.h"
+#include "graphics/PostEffect_ToneMap.h"
+#include "graphics/WorldLightBindings.h"
 #include "scene/Light.h"
-#include "scene/LightSpot.h"
-#include "scene/LightBox.h"
 #include "scene/RenderableSet.h"
 #include "graphics/Renderable.h"
 #include "graphics/Material.h"
@@ -54,7 +53,6 @@
 #include <cstdlib>
 #include <functional>
 #include <utility>
-#include <tuple>
 #include <vector>
 #include <cmath>
 #include <cassert>
@@ -72,70 +70,6 @@ DecalPipelineDesc::BlendMode MeshDecalBlend(eMaterialBlendMode mode) {
   default:
     return DecalPipelineDesc::BLEND_MUL;
   }
-}
-
-// Legacy TextureCreator::GenerateScatterDiskMap2D with sorted samples: every
-// size x size texel holds a jittered-grid disk warped to a circle, two
-// offsets (RG, BA) per texel, stacked as samples/2 tile blocks.
-SharedResourceHandle<Image> CreateStandardShadowJitter(int size, int samples) {
-  const int gridSize =
-      static_cast<int>(std::sqrt(static_cast<float>(samples)) + 0.5f);
-  const int blocks = samples / 2;
-  cBitmap bitmap;
-  bitmap.CreateData(cVector3l(size, size * blocks, 1), ePixelFormat_RGBA, 0, 0);
-  cBitmapData *data = bitmap.GetData(0, 0);
-  if (!data || !data->mpData)
-    return {};
-  std::vector<cVector2f> grid(static_cast<size_t>(gridSize * gridSize));
-  std::vector<cVector2f> offsets(static_cast<size_t>(samples));
-  auto encode = [](float v) {
-    return static_cast<unsigned char>(
-        std::clamp((v + 1.0f) * 0.5f, 0.0f, 1.0f) * 255.0f);
-  };
-  for (int texel = 0; texel < size * size; ++texel) {
-    for (int y = 0; y < gridSize; ++y)
-      for (int x = 0; x < gridSize; ++x) {
-        cVector2f pos(static_cast<float>(x) + 0.5f,
-                      static_cast<float>(y) + 0.5f);
-        pos += cMath::RandRectVector2f(cVector2f(-0.5f, -0.5f),
-                                       cVector2f(0.5f, 0.5f));
-        grid[static_cast<size_t>(y * gridSize + x)] =
-            pos * (1.0f / static_cast<float>(gridSize));
-      }
-    const float sampleAdd =
-        static_cast<float>(grid.size()) / static_cast<float>(samples);
-    float current = 0.0f;
-    for (cVector2f &offset : offsets) {
-      offset = grid[static_cast<size_t>(current)];
-      current += sampleAdd;
-    }
-    for (cVector2f &offset : offsets) {
-      const cVector2f p = offset;
-      offset.x = std::sqrt(p.y) * std::cos(k2Pif * p.x);
-      offset.y = std::sqrt(p.y) * std::sin(k2Pif * p.x);
-    }
-    std::sort(offsets.begin(), offsets.end(),
-              [](const cVector2f &a, const cVector2f &b) {
-                return a.Length() > b.Length();
-              });
-    for (int block = 0; block < blocks; ++block) {
-      unsigned char *px =
-          data->mpData + static_cast<size_t>((block * size * size + texel) * 4);
-      px[0] = encode(offsets[static_cast<size_t>(block * 2)].x);
-      px[1] = encode(offsets[static_cast<size_t>(block * 2)].y);
-      px[2] = encode(offsets[static_cast<size_t>(block * 2 + 1)].x);
-      px[3] = encode(offsets[static_cast<size_t>(block * 2 + 1)].y);
-    }
-  }
-  Image::SingleImage single = {};
-  single.image.emplace();
-  cTexture::BitmapLoadOptions opts = {};
-  opts.generate_mipmaps = false;
-  if (!single.image->LoadBitmap(RI_RESOURCE_STATE_SHADER_RESOURCE,
-                                RI_STAGE_FRAGMENT, bitmap, opts))
-    return {};
-  single.image->setDebugName("Standard.shadowJitter");
-  return AdoptStandaloneImage(hplNew(Image, (std::move(single))));
 }
 
 bool HasTargets(const cViewport::StandardViewportState &state,
@@ -279,133 +213,28 @@ static void NameStandardImage(cGraphics *graphics, RITexture &texture,
   texture.setDebugObjectName(&graphics->device, name);
 }
 
-static bool ClearStandardShadowFallback(cGraphics *graphics, RICmd *cmd,
-                                        RITexture *texture) {
-  if (!graphics || !cmd || !texture)
-    return false;
-  RITextureBarrier toDepth(texture, RI_RESOURCE_STATE_UNDEFINED,
-                           RI_RESOURCE_STATE_DEPTH_WRITE, RI_STAGE_NONE,
-                           RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_DEPTH);
-  toDepth.mipCount = 1;
-  toDepth.layerCount = 1;
-  cmd->vk_d3d12_textureBarrier(toDepth);
-  RITextureViewDesc vd{};
-  vd.viewType = RI_VIEWTYPE_DEPTH_STENCIL_ATTACHMENT;
-  vd.format = cGraphics::DepthFormat;
-  vd.mipNum = 1;
-  vd.layerNum = 1;
-  RITextureView attachment =
-      RITextureView::create(&graphics->device, texture, vd);
-  if (attachment.isEmpty())
-    return false;
-  RIRenderingAttachment depth{};
-  depth.view = attachment;
-  depth.loadOp = RI_ATTACHMENT_LOAD_OP_CLEAR;
-  depth.storeOp = RI_ATTACHMENT_STORE_OP_STORE;
-  depth.clearValue.depth = 1.0f;
-  RIBeginRenderingDesc begin{};
-  begin.renderArea.width = 1;
-  begin.renderArea.height = 1;
-  begin.depthStencil = &depth;
-  cmd->vk_d3d12_beginRendering(&graphics->device, begin);
-  cmd->vk_d3d12_endRendering(&graphics->device);
-  RITextureBarrier toSample(
-      texture, RI_RESOURCE_STATE_DEPTH_WRITE, RI_RESOURCE_STATE_SHADER_RESOURCE,
-      RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_DEPTH);
-  toSample.mipCount = 1;
-  toSample.layerCount = 1;
-  cmd->vk_d3d12_textureBarrier(toSample);
-  graphics->graphicsDefer.push(
-      RISharedPointer<RITextureView>(&graphics->device, attachment));
-  return true;
-}
-
-static uint32_t StandardTextureSlot(Image *image) {
-  if (!image)
-    return kStandardInvalidTexture;
-  Interface<cGraphics>::Get()->graphicsDefer.push(PinResource(image));
-  return image->GetBindlessSlot();
-}
-
-static bool StandardFinite(float value) { return std::isfinite(value); }
-
-static uint32_t StandardShadowResolution(eShadowMapResolution quality) {
-  switch (quality) {
-  case eShadowMapResolution_Low:
-    return 256;
-  case eShadowMapResolution_Medium:
-    return 512;
-  default:
-    return 1024;
+// The viewport's tone-map exposure, which the ray-traced composite feeds to
+// rtDiffuseColor. Without an active tone map, keep the linear diffuse response.
+static float StandardDiffuseColorExposure(cViewport *viewport) {
+  cPostEffectComposite *postEffects =
+      viewport ? viewport->GetPostEffectComposite() : nullptr;
+  if (!postEffects)
+    return 0.0f;
+  for (int i = 0; i < postEffects->GetPostEffectNum(); ++i) {
+    auto *toneMap =
+        dynamic_cast<cPostEffect_ToneMap *>(postEffects->GetPostEffect(i));
+    if (!toneMap || !toneMap->IsActive())
+      continue;
+    cPostEffectParams_ToneMap params;
+    toneMap->GetParams(&params);
+    return std::isfinite(params.mfExposure) && params.mfExposure > 0.0f
+               ? params.mfExposure
+               : 0.0f;
   }
-}
-
-template <class T>
-static bool
-UploadStandardLights(cGraphics *graphics, const std::vector<T> &items,
-                     RISharedPointer<RIBuffer> &buffer, size_t &capacity) {
-  const size_t bytes = sizeof(T) * std::max<size_t>(items.size(), 1);
-  if (capacity < bytes) {
-    capacity = std::max<size_t>(bytes, capacity ? capacity * 2 : sizeof(T));
-    auto next = RISharedPointer<RIBuffer>(
-        &graphics->device,
-        RIBuffer::create(&graphics->device,
-                         {(uint64_t)capacity,
-                          RI_BUFFER_USAGE_SHADER_RESOURCE_STORAGE |
-                              RI_BUFFER_USAGE_TRANSFER_DST,
-                          RI_MEMORY_DEVICE, 0}));
-    if (next.isEmpty())
-      return false;
-    // The old allocation may still be referenced by an earlier frame.
-    graphics->graphicsDefer.push(buffer);
-    buffer = std::move(next);
-  }
-  if (buffer.isEmpty())
-    return false;
-  if (items.empty()) {
-    graphics->graphicsDefer.push(buffer);
-    return true;
-  }
-  RIResourceBufferTransaction transaction = {};
-  transaction.target = *buffer;
-  transaction.size = sizeof(T) * items.size();
-  // These per-Draw buffers are freshly allocated.  Do not claim that they
-  // already contain shader-visible data: the uploader must own the initial
-  // transition from UNDEFINED.
-  transaction.currentState = RI_RESOURCE_STATE_UNDEFINED;
-  transaction.currentStages = RI_STAGE_NONE;
-  transaction.postState = RI_RESOURCE_STATE_SHADER_RESOURCE;
-  transaction.postStages = RI_STAGE_FRAGMENT;
-  RI_ResourceBeginCopyBuffer(&graphics->device, &graphics->uploader,
-                             &transaction);
-  std::memcpy(transaction.mapped.data, items.data(), transaction.size);
-  RI_ResourceEndCopyBuffer(&graphics->device, &graphics->uploader,
-                           &transaction);
-  // Pin at the allocation/upload boundary, before any caller can take an
-  // early return (including a later light-buffer allocation failure).
-  graphics->graphicsDefer.push(buffer);
-  return true;
-}
-
-// Legacy hpl::GetShadowMapResolution: clamp the authored quality to the cap.
-static eShadowMapResolution
-StandardCapShadowQuality(eShadowMapResolution wanted,
-                         eShadowMapResolution cap) {
-  if (cap == eShadowMapResolution_High)
-    return wanted;
-  if (cap == eShadowMapResolution_Medium)
-    return wanted == eShadowMapResolution_High ? eShadowMapResolution_Medium
-                                               : wanted;
-  return eShadowMapResolution_Low;
+  return 0.0f;
 }
 
 // Build the per-object record the global set stores.
-//
-// Shared by the camera pass and the shadow gather so both produce a byte-
-// identical payload for the same renderable: submitObject skips its upload when
-// the record matches what the slot already holds, so the second caller costs
-// only the slot lookup, and a caster visible to both occupies ONE slot rather
-// than one per light.
 //
 // apFrustum must never be null. cRopeEntity inverts the usual convention --
 // GetModelMatrix(nullptr) returns the world matrix while any non-null frustum
@@ -430,42 +259,6 @@ static ObjectSubmitDesc BuildStandardObjectDesc(iRenderable *apObject,
   return object;
 }
 
-// Legacy cRendererDeferred shadow distance LOD (RendererDeferred.h).
-static constexpr float kStandardShadowDistanceMedium = 10.0f;
-static constexpr float kStandardShadowDistanceLow = 20.0f;
-static constexpr float kStandardShadowDistanceNone = 40.0f;
-
-// Shadow atlas pages are kStandardShadowAtlasCapTiles cap-resolution tiles
-// wide (4096 at a High cap). Lights that would need tiles below the minimum
-// lose their shadow instead of blurring further.
-static constexpr uint32_t kStandardShadowAtlasCapTiles = 4;
-static constexpr uint32_t kStandardShadowMaxAtlases = 4;
-static constexpr uint32_t kStandardShadowMinTile = 64;
-// Cube-face frusta are widened by this many texels per side so the bilinear
-// and jitter kernel of a receiver near a face edge still reads rendered depth.
-static constexpr float kStandardShadowCubeBorderTexels = 2.0f;
-
-// Emitter radius, in world units, used by the PCSS penumbra estimate.
-//
-// Amnesia authors no emitter size -- a light has a reach radius, which is a
-// different thing entirely and would make a room light absurdly soft. This is a
-// single tunable standing in for "about the size of a lamp flame or bulb".
-// Larger means softer everywhere; 0 restores the old one-texel hard edge.
-static constexpr float kStandardShadowLightSize = 0.12f;
-
-
-// GPU shadow cull limits.
-//
-// kStandardShadowMaxCandidatesPerLight replaces the old
-// `casters.size() > kObjectSlotCapacity` guard, which never fired in practice:
-// kObjectSlotCapacity is 32768, so it was a slot-pool assertion rather than a
-// per-light bound. This one is a real bound, and it is also the worst-case
-// indirect reservation a single light can take out.
-static constexpr uint32_t kStandardShadowMaxTiles = 1024;
-static constexpr uint32_t kStandardShadowMaxCandidatesPerLight = 2048;
-// Total candidate records across every light in one Draw. A caster near K
-// lights appears K times; K is 1-2 in practice.
-static constexpr uint32_t kStandardShadowMaxCandidates = 16384;
 // StandardCull.h has to mirror these by value: it is included from Slang,
 // which cannot see the C++-only headers that define them. Assert the mirrors
 // here, where both are visible, so a renumber cannot silently desync the
@@ -494,330 +287,10 @@ static constexpr uint32_t kStandardCameraMaxDraws = 16384;
 // never correctness, which is what lets this be a plain lossy table.
 static constexpr uint32_t kStandardCullVisibilityKeys = 65536;
 
-static constexpr uint32_t kStandardShadowMaxCullGroups =
-    kStandardShadowMaxCandidates / kStandardCullGroupSize + kStandardShadowMaxTiles;
-
-// The limits above are what ONE Draw may stage. Their backing store is an
-// RISegmentAlloc ring, which only reclaims a segment once the frame that took
-// it is RI_NUMBER_FRAMES_FLIGHT old -- so every frame still in flight holds its
-// slice at the same time. These rings were sized to a single frame's limit,
-// which left no room for the frames already in flight, so the host-side guards
-// never fired: the allocator ran out first.
-//
-// What that cost depended on the allocator. It used to read a full ring as an
-// empty one and hand the next frame a range the in-flight frame was still
-// reading, so a heavy view staged cull tiles and candidates over the data the
-// GPU had not finished with. It now correctly refuses instead -- but a refusal
-// is also silent here: a light whose count/indirect request fails is dropped
-// (lightFailed), and a failed tile/group publish clears `prepared` outright,
-// dropping EVERY shadow for that frame. Either way the symptom is the same,
-// and it is load-dependent: the staged tile count tracks how many cube faces
-// face the camera, so a room full of shadowed point lights -- a row of
-// candles, six faces each -- sits at the edge and crosses it as the view
-// turns, and the shadows flash.
-//
-// Sizing the rings for all frames in flight, plus one frame of slack for the
-// tail the allocator forfeits when a contiguous request does not fit before
-// the end of the buffer, makes the per-frame guards above the real limit again.
-static constexpr uint32_t kStandardShadowRingFrames = RI_NUMBER_FRAMES_FLIGHT + 1;
-static constexpr uint32_t kStandardShadowCandidateRing =
-    kStandardShadowMaxCandidates * kStandardShadowRingFrames;
-static constexpr uint32_t kStandardShadowTileRing =
-    kStandardShadowMaxTiles * kStandardShadowRingFrames;
-static constexpr uint32_t kStandardShadowCullGroupRing =
-    kStandardShadowMaxCullGroups * kStandardShadowRingFrames;
-static constexpr uint32_t kStandardShadowIndirectRing =
-    kObjectSlotCapacity * kStandardShadowRingFrames;
-
-static float StandardPointShadowNear(float radius) {
-  return std::max(0.05f, radius * 0.01f);
-}
-
-struct StandardShadowLightTiles {
-  const iLight *light;
-  uint32_t firstTile;
-  uint32_t size;
-};
-
-static const StandardShadowLightTiles *
-FindStandardShadowTiles(const std::vector<StandardShadowLightTiles> &tiles,
-                        const iLight *light) {
-  for (const StandardShadowLightTiles &entry : tiles)
-    if (entry.light == light)
-      return &entry;
-  return nullptr;
-}
-
-// View matrix of cube face `face` (+X,-X,+Y,-Y,+Z,-Z) at `position`. HPL views
-// look down -Z of their world matrix (cCamera::GetForward), so the face
-// direction is the negated Z column. The basis stays right-handed so the
-// shadow pipeline's winding is unchanged.
-static cMatrixf StandardCubeFaceView(const cVector3f &position, uint32_t face) {
-  static const cVector3f kForward[kStandardShadowCubeFaces] = {
-      cVector3f(1, 0, 0),  cVector3f(-1, 0, 0), cVector3f(0, 1, 0),
-      cVector3f(0, -1, 0), cVector3f(0, 0, 1),  cVector3f(0, 0, -1)};
-  static const cVector3f kUp[kStandardShadowCubeFaces] = {
-      cVector3f(0, 1, 0), cVector3f(0, 1, 0), cVector3f(0, 0, -1),
-      cVector3f(0, 0, 1), cVector3f(0, 1, 0), cVector3f(0, 1, 0)};
-  const cVector3f back = kForward[face] * -1.0f;
-  const cVector3f up = kUp[face];
-  const cVector3f right = cMath::Vector3Cross(up, back);
-  cMatrixf world = cMatrixf::Identity;
-  world.m[0][0] = right.x;
-  world.m[1][0] = right.y;
-  world.m[2][0] = right.z;
-  world.m[0][1] = up.x;
-  world.m[1][1] = up.y;
-  world.m[2][1] = up.z;
-  world.m[0][2] = back.x;
-  world.m[1][2] = back.y;
-  world.m[2][2] = back.z;
-  world.SetTranslation(position);
-  return cMath::MatrixInverse(world);
-}
-
-// Light records are partitioned, not filtered: every enabled light still
-// reaches the buffer, but the ones whose volume touches `frustum` are written
-// first and reported as `pointCount` / `spotCount`. The resolve, translucent
-// and particle passes loop only over that prefix -- a light whose volume misses
-// the camera frustum cannot light anything inside it. The water reflection
-// pass renders a view mirrored through the water plane, so its lights are not
-// a subset of the camera's; it loops over `pointCountTotal` / `spotCountTotal`
-// instead. Disabled lights are dropped outright (they previously occupied a
-// slot with radius 0, which the shader rejected per pixel anyway).
-static bool BuildStandardLights(
-    cWorld *world, cGraphics *graphics, cFrustum *frustum,
-    RISharedPointer<RIBuffer> &pointBuffer,
-    RISharedPointer<RIBuffer> &spotBuffer, RISharedPointer<RIBuffer> &boxBuffer,
-    uint32_t &pointCount, uint32_t &spotCount, uint32_t &boxCount,
-    uint32_t &pointCountTotal, uint32_t &spotCountTotal,
-    uint32_t &shadowCount, eShadowMapResolution shadowResolutionCap,
-    bool shadowsAvailable,
-    const std::vector<StandardShadowLightTiles> &shadowTiles) {
-  // Keep the resources referenced by the previous recording alive through the
-  // GPU completion point. This also makes a same-size rewrite safe when the
-  // uploader uses a deferred transfer queue.
-  std::vector<StandardPointLightData> points;
-  std::vector<StandardSpotLightData> spots;
-  // Enabled but outside the camera frustum: appended after the visible ones.
-  std::vector<StandardPointLightData> pointsOffscreen;
-  std::vector<StandardSpotLightData> spotsOffscreen;
-  std::vector<std::pair<StandardBoxLightData, cLightBoxLegacy *>>
-      boxesWithLights;
-  shadowCount = 0;
-  // Cull on the bounding volume, never the origin: a large-radius light whose
-  // centre sits behind the camera can still light the view.
-  const auto touchesFrustum = [&](iLight *light) {
-    return !frustum || frustum->CollideBoundingVolume(
-                           light->GetBoundingVolume()) != eCollision_Outside;
-  };
-  if (world) {
-    for (iLight *light : *world->GetLightList()) {
-      if (!light)
-        continue;
-      const float radius = light->GetRadius();
-      // A light carries both tunings and resolves the Standard one here; the
-      // renderer mask, not the class, decides whether it contributes. Area
-      // and directional lights have no Standard tuning at all.
-      const bool enabled = light->GetLightType() != eLightType_Area &&
-                           light->GetLightType() != eLightType_Directional &&
-                           light->GetVisibleVar() &&
-                           light->IsLegacyRendererEnabled() &&
-                           StandardFinite(radius) && radius > 0.0f;
-#ifdef AMFP
-      // AMFP: brightness scales rgb, and every point/spot light uses the
-      // pow falloff curve that replaced the ramp texture in AMFP.
-      const cColor diffuse = light->GetColor();
-      const float falloffExponent = std::max(light->GetFalloff(), 0.0f) * 0.8f;
-#else
-      const cColor diffuse = light->GetDiffuseColor();
-      const float falloffExponent = 0.0f;
-#endif
-      if (light->GetLightType() == eLightType_Point) {
-        if (!enabled)
-          continue;
-        StandardPointLightData data{};
-        const cVector3f p = light->GetWorldPosition();
-        data.position[0] = p.x;
-        data.position[1] = p.y;
-        data.position[2] = p.z;
-        data.radius = enabled ? radius : 0.0f;
-        data.color[0] = diffuse.r;
-        data.color[1] = diffuse.g;
-        data.color[2] = diffuse.b;
-        data.specularScale = diffuse.a;
-        // Standard shades in world space. Retail's rotation(lightWorld *
-        // inverseView) therefore reduces to the authored light rotation.
-        const ml::float4x4 lightWorld =
-            cMath::ToFloatTranspose4x4(light->GetWorldMatrix().GetRotation());
-        std::memcpy(data.invViewRotation, lightWorld.a,
-                    sizeof(data.invViewRotation));
-        data.falloffTexture = StandardTextureSlot(light->GetFalloffImage());
-        data.falloffExponent = falloffExponent;
-        data.goboTexture = StandardTextureSlot(light->GetGoboImage());
-        // First of the six cube-face tiles rendered for this light this Draw.
-        data.shadowIndex = kStandardInvalidShadow;
-        const StandardShadowLightTiles *pointTiles =
-            FindStandardShadowTiles(shadowTiles, light);
-        if (shadowsAvailable && enabled && light->GetCastShadows() &&
-            light->GetShadowCastersAffected() != 0 && pointTiles) {
-          data.shadowIndex = pointTiles->firstTile;
-          ++shadowCount;
-        }
-        data.config =
-            (enabled ? kStandardLightEnabled : 0u) |
-            (data.goboTexture != kStandardInvalidTexture ? kStandardLightHasGobo
-                                                         : 0u) |
-            (data.shadowIndex != kStandardInvalidShadow
-                 ? kStandardLightHasShadow
-                 : 0u);
-        (touchesFrustum(light) ? points : pointsOffscreen).push_back(data);
-      } else if (light->GetLightType() == eLightType_Spot) {
-        if (!enabled)
-          continue;
-        iLightSpot *spot = static_cast<iLightSpot *>(light);
-        StandardSpotLightData data{};
-        const cVector3f p = spot->GetWorldPosition();
-        const cMatrixf &worldMatrix = spot->GetWorldMatrix();
-        data.position[0] = p.x;
-        data.position[1] = p.y;
-        data.position[2] = p.z;
-        const float fov = spot->GetFOV();
-        const float aspect = spot->GetAspect();
-        const float nearClip = spot->GetNearClipPlane();
-        const bool validProjection =
-            StandardFinite(radius) && radius > nearClip &&
-            StandardFinite(fov) && fov > 0.0f &&
-            fov < 3.14159265358979323846f && StandardFinite(aspect) &&
-            aspect > 0.0f && StandardFinite(nearClip) && nearClip > 0.0f;
-        const bool spotEnabled = enabled && validProjection;
-        data.radius = spotEnabled ? radius : 0.0f;
-        data.direction[0] = worldMatrix.m[0][2];
-        data.direction[1] = worldMatrix.m[1][2];
-        data.direction[2] = worldMatrix.m[2][2];
-        data.oneMinusCosHalfFov =
-            validProjection ? 1.0f - std::cos(fov * 0.5f) : 0.0f;
-        data.color[0] = diffuse.r;
-        data.color[1] = diffuse.g;
-        data.color[2] = diffuse.b;
-        data.specularScale = diffuse.a;
-        // The Standard light contract uses the authored legacy radius.  Do
-        // not call GetViewProjMatrix here: its projection reach is selected
-        // by the light evaluation mode and can therefore disagree with the
-        // radial light volume above.
-        if (validProjection) {
-          const cMatrixf projection = cMath::MatrixPerspectiveProjection(
-              nearClip, radius, fov, aspect, false);
-          const cMatrixf viewProjection =
-              cMath::MatrixMul(projection, spot->GetViewMatrix());
-          const ml::float4x4 vp = cMath::ToFloatTranspose4x4(viewProjection);
-          std::memcpy(data.spotViewProjection, vp.a,
-                      sizeof(data.spotViewProjection));
-        }
-        data.radialFalloffTexture =
-            StandardTextureSlot(light->GetFalloffImage());
-        data.coneFalloffTexture =
-            StandardTextureSlot(spot->GetSpotFalloffImage());
-        data.falloffExponent = falloffExponent;
-        data.goboTexture = StandardTextureSlot(light->GetGoboImage());
-        data.shadowIndex = kStandardInvalidShadow;
-        const float authoredBias = spot->GetShadowMapBiasMul();
-        data.shadowBias = (StandardFinite(authoredBias) && authoredBias >= 0.0f)
-                              ? 0.0005f * authoredBias
-                              : 0.0f;
-        const uint32_t authoredResolution =
-            StandardShadowResolution(spot->GetShadowMapResolution());
-        const uint32_t resolutionCap =
-            StandardShadowResolution(shadowResolutionCap);
-        data.shadowResolution = std::min(authoredResolution, resolutionCap);
-        // The light's atlas tile, if one was packed and rendered this Draw.
-        const StandardShadowLightTiles *spotTiles =
-            FindStandardShadowTiles(shadowTiles, spot);
-        if (shadowsAvailable && spotEnabled && spot->GetCastShadows() &&
-            spot->GetShadowCastersAffected() != 0 && spotTiles) {
-          data.shadowIndex = spotTiles->firstTile;
-          data.shadowResolution = std::min(spotTiles->size, resolutionCap);
-          ++shadowCount;
-        }
-        data.config =
-            (spotEnabled ? kStandardLightEnabled : 0u) |
-            (data.goboTexture != kStandardInvalidTexture ? kStandardLightHasGobo
-                                                         : 0u) |
-            (data.shadowIndex != kStandardInvalidShadow
-                 ? kStandardLightHasShadow
-                 : 0u);
-        if (!spotEnabled)
-          continue;
-        (touchesFrustum(light) ? spots : spotsOffscreen).push_back(data);
-      } else if (light->GetLightType() == eLightType_Box) {
-        cLightBoxLegacy *box = static_cast<cLightBoxLegacy *>(light);
-        const cVector3f size = box->GetSize();
-        const bool boxEnabled =
-            light->GetVisibleVar() && light->IsLegacyRendererEnabled() &&
-            StandardFinite(size.x) && size.x > 0.0f && StandardFinite(size.y) &&
-            size.y > 0.0f && StandardFinite(size.z) && size.z > 0.0f;
-        if (!boxEnabled)
-          continue;
-        StandardBoxLightData data{};
-        const cVector3f p = light->GetWorldPosition();
-        const cVector3f halfSize = size * 0.5f;
-        const cVector3f boxMin = p - halfSize;
-        const cVector3f boxMax = p + halfSize;
-        data.boxMin[0] = boxMin.x;
-        data.boxMin[1] = boxMin.y;
-        data.boxMin[2] = boxMin.z;
-        data.boxMax[0] = boxMax.x;
-        data.boxMax[1] = boxMax.y;
-        data.boxMax[2] = boxMax.z;
-        data.color[0] = diffuse.r;
-        data.color[1] = diffuse.g;
-        data.color[2] = diffuse.b;
-        data.blendFunc = static_cast<uint32_t>(box->GetBlendFunc());
-        data.config = kStandardLightEnabled;
-        boxesWithLights.push_back({data, box});
-      }
-    }
-  }
-  // Stable-sort box lights by priority, then by pointer for determinism. Cap at 256 lights.
-  std::stable_sort(
-      boxesWithLights.begin(), boxesWithLights.end(),
-      [](const std::pair<StandardBoxLightData, cLightBoxLegacy *> &a,
-         const std::pair<StandardBoxLightData, cLightBoxLegacy *> &b) {
-        const int aPrio = a.second->GetBoxLightPrio();
-        const int bPrio = b.second->GetBoxLightPrio();
-        if (aPrio != bPrio)
-          return aPrio < bPrio;
-        return a.second < b.second;
-      });
-  std::vector<StandardBoxLightData> boxes;
-  for (const auto &pair : boxesWithLights) {
-    if (boxes.size() >= 256)
-      break;
-    boxes.push_back(pair.first);
-  }
-  // The visible prefix is what the camera-view passes loop over; the offscreen
-  // remainder follows it so the mirrored reflection view can still reach it.
-  pointCount = static_cast<uint32_t>(points.size());
-  spotCount = static_cast<uint32_t>(spots.size());
-  points.insert(points.end(), pointsOffscreen.begin(), pointsOffscreen.end());
-  spots.insert(spots.end(), spotsOffscreen.begin(), spotsOffscreen.end());
-  pointCountTotal = static_cast<uint32_t>(points.size());
-  spotCountTotal = static_cast<uint32_t>(spots.size());
-  boxCount = static_cast<uint32_t>(boxes.size());
-  size_t pointCapacity = 0, spotCapacity = 0, boxCapacity = 0;
-  const bool pointUpload =
-      UploadStandardLights(graphics, points, pointBuffer, pointCapacity);
-  const bool spotUpload =
-      UploadStandardLights(graphics, spots, spotBuffer, spotCapacity);
-  const bool boxUpload =
-      UploadStandardLights(graphics, boxes, boxBuffer, boxCapacity);
-  if (!pointUpload || !spotUpload || !boxUpload) {
-    pointCount = spotCount = boxCount = 0;
-    pointCountTotal = spotCountTotal = 0;
-    return false;
-  }
-  return true;
-}
+// Each occlusion pass reserves one tile and a group per candidate batch.
+static constexpr uint32_t kStandardCullGroupRing =
+    (kStandardCameraMaxDraws + kStandardTranslucentMaxDraws) / kStandardCullGroupSize +
+    kStandardCullMaxCameras;
 
 } // namespace
 
@@ -830,8 +303,7 @@ cStandardRenderer::cStandardRenderer(cGraphics *apGraphics,
   m_particles =
       std::make_unique<cStandardParticlePass>(mpGraphics, apResources);
   m_decals = std::make_unique<cStandardDecalPass>(mpGraphics, apResources);
-  m_shadow = std::make_unique<cStandardShadowPass>(mpGraphics, apResources);
-  m_shadowCull =
+  m_occlusionCull =
       std::make_unique<cStandardShadowCullPass>(mpGraphics, apResources);
   m_hiZ = std::make_unique<cStandardHiZPass>(mpGraphics, apResources);
   m_halo = std::make_unique<cStandardHaloPass>(mpGraphics, apResources);
@@ -840,6 +312,8 @@ cStandardRenderer::cStandardRenderer(cGraphics *apGraphics,
   m_water = std::make_unique<cStandardWaterPass>(mpGraphics, apResources);
   m_ambientOcclusion =
       std::make_unique<cStandardAmbientOcclusionPass>(mpGraphics, apResources);
+  m_radianceCascades =
+      std::make_unique<cStandardRadianceCascades>(mpGraphics, apResources);
   m_forceFallback = std::getenv("HPL_STANDARD_FORCE_FALLBACK") != nullptr;
   RISegmentAllocDesc desc = {};
   desc.numSegments = RI_NUMBER_FRAMES_FLIGHT;
@@ -853,19 +327,6 @@ cStandardRenderer::cStandardRenderer(cGraphics *apGraphics,
                               /*hostWritten*/ true,
                               "StandardRenderer.indirectDraw");
   m_indirectDrawFirstUse = true;
-  RISegmentAllocDesc shadowDesc = {};
-  shadowDesc.numSegments = RI_NUMBER_FRAMES_FLIGHT;
-  shadowDesc.elementStride = sizeof(VkDrawIndirectCommand);
-  shadowDesc.maxElements = kStandardShadowIndirectRing;
-  m_shadowIndirectSegment =
-      RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS>(&shadowDesc);
-  // Kernel-authored: both shadow cull modes write whole commands, so the host
-  // never maps this one.
-  m_shadowIndirectBuffer.Create(&mpGraphics->device, kStandardShadowIndirectRing,
-                                sizeof(VkDrawIndirectCommand),
-                                /*hostWritten*/ false,
-                                "StandardRenderer.shadowIndirect");
-
   CreateCullBuffers();
   // Like cRendererSimple: cGraphics::Init no longer loads renderers, and Draw
   // returns immediately until the fallback and lighting programs exist.
@@ -911,19 +372,14 @@ void cStandardRenderer::CreateCullBuffers() {
     *buffer = detail::CreateBindlessSlotBuffer(
         &mpGraphics->device, elements, stride, usage, deviceLocal, debugName);
   };
-  // Ring sizes, not per-Draw limits: see kStandardShadowRingFrames.
-  makeCullBuffer(&m_shadowCandidateSegment, &m_shadowCandidateBuffer,
-                 kStandardShadowCandidateRing, sizeof(StandardCullCandidate),
+  makeCullBuffer(&m_occlusionCullTileSegment, &m_occlusionCullTileBuffer,
+                 kStandardCullMaxCameras, sizeof(StandardCullTile),
                  RI_BUFFER_USAGE_SHADER_RESOURCE, false,
-                 "StandardRenderer.shadowCullCandidates");
-  makeCullBuffer(&m_shadowCullTileSegment, &m_shadowCullTileBuffer,
-                 kStandardShadowTileRing, sizeof(StandardCullTile),
+                 "StandardRenderer.occlusionCullTiles");
+  makeCullBuffer(&m_occlusionCullGroupSegment, &m_occlusionCullGroupBuffer,
+                 kStandardCullGroupRing, sizeof(StandardCullGroup),
                  RI_BUFFER_USAGE_SHADER_RESOURCE, false,
-                 "StandardRenderer.shadowCullTiles");
-  makeCullBuffer(&m_shadowCullGroupSegment, &m_shadowCullGroupBuffer,
-                 kStandardShadowCullGroupRing, sizeof(StandardCullGroup),
-                 RI_BUFFER_USAGE_SHADER_RESOURCE, false,
-                 "StandardRenderer.shadowCullGroups");
+                 "StandardRenderer.occlusionCullGroups");
   makeCullBuffer(&m_cullCameraSegment, &m_cullCameraBuffer,
                  kStandardCullMaxCameras, sizeof(StandardCullCamera),
                  RI_BUFFER_USAGE_SHADER_RESOURCE, false,
@@ -953,14 +409,13 @@ void cStandardRenderer::CreateCullBuffers() {
                  kStandardCameraMaxDraws, sizeof(StandardCullCandidate),
                  RI_BUFFER_USAGE_SHADER_RESOURCE, false,
                  "StandardRenderer.cameraCullCandidates");
-  // Device-local: the counts are written by compute and consumed by
-  // vkCmdDrawIndirectCount without ever being read back on the host.
-  makeCullBuffer(&m_shadowDrawCountSegment, &m_shadowDrawCountBuffer,
-                 kStandardShadowTileRing, sizeof(uint32_t),
+  // The shared cull kernel reflects a count buffer in every mode.
+  makeCullBuffer(&m_cullDrawCountSegment, &m_cullDrawCountBuffer,
+                 kStandardCullMaxCameras, sizeof(uint32_t),
                  RI_BUFFER_USAGE_INDIRECT |
                      RI_BUFFER_USAGE_SHADER_RESOURCE_STORAGE,
                  true,
-                 "StandardRenderer.shadowDrawCounts");
+                 "StandardRenderer.cullDrawCounts");
   // Persistent across frames, so no segment allocator. The kernel both reads
   // and writes it (gCullVisibility is an RWStructuredBuffer), so it has to be
   // device-local -- a host-mapped UAV is exactly what D3D12 upload heaps
@@ -1124,10 +579,9 @@ void cStandardRenderer::DisposeCullBuffers() {
          device = &mpGraphics->device]() mutable { owned.dispose(device); }));
     *buffer = {};
   };
-  retire(&m_shadowCandidateBuffer);
-  retire(&m_shadowCullTileBuffer);
-  retire(&m_shadowCullGroupBuffer);
-  retire(&m_shadowDrawCountBuffer);
+  retire(&m_occlusionCullTileBuffer);
+  retire(&m_occlusionCullGroupBuffer);
+  retire(&m_cullDrawCountBuffer);
   retire(&m_cullCameraBuffer);
   m_translucentCommandBuffer.Defer(mpGraphics);
   retire(&m_translucentCandidateBuffer);
@@ -1158,11 +612,7 @@ bool cStandardRenderer::LoadData() {
     return false;
   if (!loadPass(m_water && m_water->LoadData(), "water"))
     return false;
-  if (!loadPass(m_shadow && m_shadow->LoadData(), "shadow"))
-    return false;
-  // The cull kernel is not optional: without it the shadow indirect range is
-  // never written, so shadows are dropped rather than drawn from stale data.
-  if (!loadPass(m_shadowCull && m_shadowCull->LoadData(), "shadow cull"))
+  if (!loadPass(m_occlusionCull && m_occlusionCull->LoadData(), "occlusion cull"))
     return false;
   // The pyramid is held in a combined SHADER_RESOURCE + UNORDERED_ACCESS state
   // for the whole build, which only a COMMON-pinned simultaneous-access texture
@@ -1181,6 +631,7 @@ bool cStandardRenderer::LoadData() {
   if (!m_ambientOcclusionLoaded)
     Warning("Standard renderer: ambient occlusion pass failed to load; AO "
             "disabled\n");
+  m_radianceCascadesLoaded = m_radianceCascades && m_radianceCascades->LoadData();
   if (m_indirectDrawBuffer.isEmpty()) {
     RISegmentAllocDesc desc = {};
     desc.numSegments = RI_NUMBER_FRAMES_FLIGHT;
@@ -1192,18 +643,6 @@ bool cStandardRenderer::LoadData() {
                                 /*hostWritten*/ true,
                                 "StandardRenderer.indirectDraw");
     m_indirectDrawFirstUse = true;
-  }
-  if (m_shadowIndirectBuffer.isEmpty()) {
-    RISegmentAllocDesc desc = {};
-    desc.numSegments = RI_NUMBER_FRAMES_FLIGHT;
-    desc.elementStride = sizeof(VkDrawIndirectCommand);
-    desc.maxElements = kStandardShadowIndirectRing;
-    m_shadowIndirectSegment = RISegmentAlloc<RI_NUMBER_FRAME_SEGMENTS>(&desc);
-    m_shadowIndirectBuffer.Create(&mpGraphics->device,
-                                  kStandardShadowIndirectRing,
-                                  sizeof(VkDrawIndirectCommand),
-                                  /*hostWritten*/ false,
-                                  "StandardRenderer.shadowIndirect");
   }
   // DestroyData hands these back, so a hot-reload has to rebuild them before
   // any pass binds them again.
@@ -1270,6 +709,11 @@ bool cStandardRenderer::LoadData() {
   if (!m_lightingLoaded)
     m_lightingLoaded =
         load(m_lighting, "Standard.light.3d", "Standard.light");
+  if (!m_lightingRcLoaded)
+    m_lightingRcLoaded =
+        load(m_lightingRc, "Standard.lightRc.3d", "Standard.lightRc");
+  if (!m_radianceCascadesLoaded || !m_lightingRcLoaded)
+    Warning("Standard renderer could not load RC lighting. Direct lighting will be unshadowed.\n");
   // Type="Decal" meshes are optional: without the program the accumulators
   // still clear to identity and the resolve is unchanged.
   if (!m_meshDecalLoaded) {
@@ -1301,15 +745,22 @@ bool cStandardRenderer::LoadData() {
       m_meshDecalWarned = true;
     }
   }
-  m_shadowLoaded = true;
-  return m_fallback && m_fallbackLoaded && m_lighting && m_lightingLoaded &&
-         m_shadowLoaded;
+  return m_fallback && m_fallbackLoaded && m_lighting && m_lightingLoaded;
 }
 
 void cStandardRenderer::DestroyData() {
   if (m_hiZ)
     m_hiZ->DestroyData();
   m_hiZLoaded = false;
+  if (m_radianceCascades)
+    m_radianceCascades->DestroyData();
+  m_radianceCascadesLoaded = false;
+  if (auto lightingRc = std::move(m_lightingRc))
+    mpGraphics->graphicsDefer.push(std::function<void()>(
+        [lightingRc = std::move(lightingRc), device = &mpGraphics->device]() mutable {
+          lightingRc->dispose(device);
+        }));
+  m_lightingRcLoaded = false;
   auto visibility = std::move(m_visibility);
   auto fallback = std::move(m_fallback);
   auto reconstruct = std::move(m_reconstruct);
@@ -1317,23 +768,9 @@ void cStandardRenderer::DestroyData() {
   auto environment = std::move(m_environment);
   auto particles = std::move(m_particles);
   auto decals = std::move(m_decals);
-  auto shadow = std::move(m_shadow);
   auto translucent = std::move(m_translucent);
   auto water = std::move(m_water);
   auto meshDecal = std::move(m_meshDecal);
-  m_shadowJitter = {};
-  m_shadowJitterQuality = -1;
-  if (!m_shadowAtlas.isEmpty())
-    mpGraphics->graphicsDefer.push(m_shadowAtlas);
-  m_shadowAtlas = {};
-  m_shadowAtlasSize = 0;
-  m_shadowAtlasLayers = 0;
-  if (!m_shadowFallbackView.isEmpty())
-    mpGraphics->graphicsDefer.push(m_shadowFallbackView);
-  if (!m_shadowFallback.isEmpty())
-    mpGraphics->graphicsDefer.push(m_shadowFallback);
-  m_shadowFallbackView = {};
-  m_shadowFallback = {};
   if (m_halo)
     m_halo->DestroyData();
   m_meshDecalLoaded = false;
@@ -1343,9 +780,6 @@ void cStandardRenderer::DestroyData() {
                                device = &mpGraphics->device]() mutable {
           meshDecal->dispose(device);
         }));
-  if (shadow)
-    shadow->DestroyData();
-  m_shadow = std::move(shadow);
   if (visibility || fallback || reconstruct || lighting)
     mpGraphics->graphicsDefer.push(std::function<void()>(
         [visibility = std::move(visibility), fallback = std::move(fallback),
@@ -1361,13 +795,11 @@ void cStandardRenderer::DestroyData() {
             lighting->dispose(device);
         }));
   m_indirectDrawBuffer.Defer(mpGraphics);
-  m_shadowIndirectBuffer.Defer(mpGraphics);
   DisposeCullBuffers();
   m_visibilityLoaded = false;
   m_fallbackLoaded = false;
   m_reconstructLoaded = false;
   m_lightingLoaded = false;
-  m_shadowLoaded = false;
   if (environment)
     environment->DestroyData();
   m_environment = std::move(environment);
@@ -1565,6 +997,7 @@ cViewport::StandardViewportState::StandardViewportState(
   }
   waterReflection = std::move(rhs.waterReflection);
   haloQueries = std::move(rhs.haloQueries);
+  radianceCascades = std::move(rhs.radianceCascades);
   MoveDepthSampleViews(*this, rhs);
   rhs.width = 0;
   rhs.height = 0;
@@ -1998,130 +1431,19 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   if (!mpGraphics || !apWorld || !viewport || !apFrustum ||
       m_indirectDrawBuffer.isEmpty())
     return;
-  // Standard keeps a separate legacy ABI: enhanced-world buffers are not
-  // reusable because their radius/intensity and colour transfer functions are
-  // intentionally different. Build before any resolve recording so texture
-  // pins and the SSBO contents share this frame's lifetime.
-  RISharedPointer<RIBuffer> pointLights;
-  RISharedPointer<RIBuffer> spotLights;
-  RISharedPointer<RIBuffer> boxLights;
-  uint32_t pointLightCount = 0, spotLightCount = 0, boxLightCount = 0;
-  // Full buffer extents, including the lights culled from the camera view. Only
-  // the mirrored water-reflection view reads past the visible prefix.
-  uint32_t pointLightCountTotal = 0, spotLightCountTotal = 0;
-  uint32_t shadowCount = 0;
-  const eShadowMapResolution shadowResolutionCap =
-      apSettings ? apSettings->mMaxShadowMapResolution
-                 : eShadowMapResolution_High;
-  const bool shadowsAvailable = m_shadow && m_shadowLoaded &&
-                                (!apSettings || apSettings->mbRenderShadows);
   // Legacy RendererDeferred reported the lights it drew (MapView shows this):
-  // visible legacy lights touching the camera frustum.
+  // visible lights touching the camera frustum. One lighting model: the same
+  // lights the world uploads (cWorld::PrepareFrame's IsVisible rule).
   if (apSettings) {
     int renderedLights = 0;
     for (iLight *light : *apWorld->GetLightList()) {
-      if (light && light->GetLightType() != eLightType_Area &&
-          light->GetLightType() != eLightType_Directional &&
-          light->GetVisibleVar() && light->IsLegacyRendererEnabled() &&
+      if (light && light->GetLightType() != eLightType_Box &&
+          light->IsVisible() &&
           (!apFrustum || apFrustum->CollideBoundingVolume(
                              light->GetBoundingVolume()) != eCollision_Outside))
         ++renderedLights;
     }
     apSettings->mlNumberOfLightsRendered = renderedLights;
-  }
-  // Shadow candidates: legacy spot and point lights touching the camera
-  // frustum (legacy RendererDeferred selection). The tile size starts from the
-  // authored quality clamped by the cap, steps down with distance as the legacy
-  // renderer did, and is then lowered to the light's projected screen size
-  // before atlas packing. Nearest lights get budget priority.
-  struct ShadowSelection {
-    iLight *light;
-    bool point;
-    float distance;
-    uint32_t size;
-  };
-  std::vector<ShadowSelection> shadowSelection;
-  if (shadowsAvailable) {
-    const cVector2l selectionExtent = viewport->GetRenderExtent();
-    const float halfFovTan = std::tan(apFrustum->GetFOV() * 0.5f);
-    for (iLight *light : *apWorld->GetLightList()) {
-      if (!light || (light->GetLightType() != eLightType_Spot &&
-                     light->GetLightType() != eLightType_Point))
-        continue;
-      const bool point = light->GetLightType() == eLightType_Point;
-      const float radius = light->GetRadius();
-      if (light->GetLightType() == eLightType_Area ||
-          light->GetLightType() == eLightType_Directional ||
-          !light->GetVisibleVar() || !light->IsLegacyRendererEnabled() ||
-          !light->GetCastShadows() || light->GetShadowCastersAffected() == 0 ||
-          !StandardFinite(radius) || radius <= 0.0f)
-        continue;
-      // Malformed authored slope bias must never reach the driver.
-      if (!StandardFinite(light->GetShadowMapSlopeScaleBiasMul()))
-        continue;
-      if (apFrustum->CollideBoundingVolume(light->GetBoundingVolume()) ==
-          eCollision_Outside)
-        continue;
-      float distance = 0.0f;
-      if (point) {
-        if (radius <= StandardPointShadowNear(radius))
-          continue;
-        distance = std::max(cMath::Vector3Dist(apFrustum->GetOrigin(),
-                                               light->GetWorldPosition()) -
-                                radius,
-                            0.0f);
-      } else {
-        iLightSpot *spot = static_cast<iLightSpot *>(light);
-        const float fov = spot->GetFOV(), aspect = spot->GetAspect();
-        const float nearClip = spot->GetNearClipPlane();
-        if (radius <= nearClip || !StandardFinite(fov) || fov <= 0.0f ||
-            fov >= 3.14159265358979323846f || !StandardFinite(aspect) ||
-            aspect <= 0.0f || !StandardFinite(nearClip) || nearClip <= 0.0f)
-          continue;
-        // Distance from the camera to the light frustum.
-        if (!apFrustum->CheckFrustumNearPlaneIntersection(spot->GetFrustum())) {
-          cVector3f intersection = spot->GetFrustum()->GetOrigin();
-          spot->GetFrustum()->CheckLineIntersection(
-              apFrustum->GetOrigin(),
-              spot->GetBoundingVolume()->GetWorldCenter(), intersection);
-          distance = cMath::Vector3Dist(apFrustum->GetOrigin(), intersection);
-        }
-      }
-      if (!StandardFinite(distance) || distance > kStandardShadowDistanceNone)
-        continue;
-      eShadowMapResolution quality = StandardCapShadowQuality(
-          light->GetShadowMapResolution(), shadowResolutionCap);
-      if (distance > kStandardShadowDistanceLow) {
-        if (quality == eShadowMapResolution_Low)
-          continue;
-        quality = eShadowMapResolution_Low;
-      } else if (distance > kStandardShadowDistanceMedium) {
-        quality = quality == eShadowMapResolution_High
-                      ? eShadowMapResolution_Medium
-                      : eShadowMapResolution_Low;
-      }
-      // Projected bounding-sphere diameter in pixels. A camera inside the
-      // sphere passes 0, which keeps the legacy step.
-      cBoundingVolume *bounds = light->GetBoundingVolume();
-      const float boundsRadius = bounds->GetRadius();
-      const float centreDistance =
-          cMath::Vector3Dist(apFrustum->GetOrigin(), bounds->GetWorldCenter());
-      float projectedDiameter = 0.0f;
-      if (StandardFinite(boundsRadius) && centreDistance > boundsRadius &&
-          halfFovTan > 0.0f)
-        projectedDiameter = boundsRadius / (centreDistance * halfFovTan) *
-                            static_cast<float>(selectionExtent.y);
-      const uint32_t size =
-          StandardShadowTileSize(StandardShadowResolution(quality),
-                                 projectedDiameter, kStandardShadowMinTile);
-      if (size == 0)
-        continue;
-      shadowSelection.push_back({light, point, distance, size});
-    }
-    std::stable_sort(shadowSelection.begin(), shadowSelection.end(),
-                     [](const ShadowSelection &a, const ShadowSelection &b) {
-                       return a.distance < b.distance;
-                     });
   }
   m_rendererList.BeginAndReset(afFrameTime, apFrustum);
   auto *dynamicContainer =
@@ -2228,7 +1550,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   StandardCullCandidate *cameraCandidates = nullptr;
   const bool cameraCullReady =
       indirect != nullptr && m_hiZ && m_hiZLoaded &&
-      m_shadowCull && m_shadowCull->IsLoaded() && state->hiZ.IsUsable(index) &&
+      m_occlusionCull && m_occlusionCull->IsLoaded() && state->hiZ.IsUsable(index) &&
       solids.size() <= kStandardCameraMaxDraws &&
       m_indirectSegment.request(mpGraphics->frameIndex, solids.size(),
                                 &phaseTwoReq) &&
@@ -2246,11 +1568,6 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   // camera cannot overwrite this pane's model/UV/material record mid-frame.
   const uint32_t paneSalt =
       hash_u64(HASH_INITIAL_VALUE, reinterpret_cast<uintptr_t>(viewport));
-  // Slots claimed by the camera pass. The shadow gather reuses them instead of
-  // re-submitting: a caster the camera can see needs no second upload, and its
-  // record is identical because both callers build it the same way.
-  std::unordered_map<iRenderable *, uint32_t> submittedSlots;
-  submittedSlots.reserve(solids.size());
   for (iRenderable *o : solids) {
     if (!o || !o->GetVertexBuffer())
       continue;
@@ -2274,7 +1591,6 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         kSubmitData | kSubmitVertex | kSubmitIndex);
     if (slot == UINT32_MAX)
       continue;
-    submittedSlots.emplace(o, slot);
     const uint32_t vertexCount =
         vb->GetIndexNum() > 0 ? static_cast<uint32_t>(vb->GetIndexNum())
                               : static_cast<uint32_t>(vb->GetVertexNum());
@@ -2364,9 +1680,6 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   }
   mpGraphics->globalset->flushMirrors(&mpGraphics->device);
 
-  // gPerFrame (set 1) is needed before any Standard program draws: the shadow
-  // raster's material alpha test reads it through the bindless animated-texture
-  // lookup. Building it is CPU-only, so nothing is recorded yet on failure.
   // Presented extent; equal to the render extent unless a temporal provider is
   // upscaling. Only the material mip bias consumes it, and only a prepared
   // provider earns it: DevRenderScale is a plain stretch with no jittered
@@ -2390,665 +1703,6 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           m_rendererList.GetFogAreas(),
           apSettings ? apSettings->mClearColor : cColor(0, 0), &frameBinding,
           &temporalFrame, biasDisplayExtentX, biasDisplayExtentY))
-    return;
-
-  // Pack this Draw's shadow tiles into atlas pages before the main render
-  // begins. Each tile gets its own frustum, caster list and indirect range. A
-  // light is published only when every one of its tiles was prepared and all
-  // pages rendered; tile records follow publish order, so a point light's six
-  // faces are contiguous.
-  RISharedPointer<RITexture> standardShadowTexture;
-  RISharedPointer<RITextureView> standardShadowView;
-  std::vector<StandardShadowTileData> shadowTileRecords;
-  std::vector<StandardShadowLightTiles> shadowLightTiles;
-  if (!shadowSelection.empty() && m_shadow && m_shadowLoaded &&
-      !m_shadowIndirectBuffer.isEmpty() &&
-      (!apSettings || apSettings->mbRenderShadows)) {
-    const StandardShadowAtlasConfig atlasConfig{
-        kStandardShadowAtlasCapTiles *
-            StandardShadowResolution(shadowResolutionCap),
-        kStandardShadowMaxAtlases, kStandardShadowMinTile};
-    std::vector<StandardShadowTileRequest> requests;
-    for (uint32_t owner = 0; owner < shadowSelection.size(); ++owner) {
-      const uint32_t faces =
-          shadowSelection[owner].point ? kStandardShadowCubeFaces : 1u;
-      for (uint32_t face = 0; face < faces; ++face)
-        requests.push_back({shadowSelection[owner].size, owner, face});
-    }
-    StandardShadowFitBudget(atlasConfig, requests);
-    uint32_t atlasCount = 0;
-    const std::vector<StandardShadowTilePlacement> placements =
-        StandardShadowPackAtlases(atlasConfig, requests, atlasCount);
-    // One persistent page array instead of new depth images every Draw: each
-    // page is barriered from UNDEFINED before it is rendered, so reuse needs no
-    // layout bookkeeping. It grows when a Draw packs more pages.
-    if (atlasCount > 0 && (m_shadowAtlas.isEmpty() ||
-                           m_shadowAtlasSize != atlasConfig.atlasSize ||
-                           m_shadowAtlasLayers < atlasCount)) {
-      if (!m_shadowAtlas.isEmpty())
-        mpGraphics->graphicsDefer.push(m_shadowAtlas);
-      m_shadowAtlas = {};
-      m_shadowAtlasSize = 0;
-      m_shadowAtlasLayers = 0;
-      RITextureDesc td{};
-      td.type = RI_TEXTURE_2D;
-      td.format = cStandardShadowPass::kAtlasFormat;
-      td.width = atlasConfig.atlasSize;
-      td.height = atlasConfig.atlasSize;
-      td.depth = 1;
-      td.layerNum = atlasCount;
-      td.mipNum = 1;
-      td.sampleCount = 1;
-      td.usage = RI_USAGE_DEPTH_STENCIL_ATTACHMENT | RI_USAGE_SHADER_RESOURCE;
-      RITexture t = RITexture::create(&mpGraphics->device, td);
-      m_shadowAtlas = RISharedPointer<RITexture>(&mpGraphics->device, t);
-      if (!m_shadowAtlas.isEmpty()) {
-        NameStandardImage(mpGraphics, *m_shadowAtlas,
-                          "StandardRenderer.shadowAtlas");
-        m_shadowAtlasSize = atlasConfig.atlasSize;
-        m_shadowAtlasLayers = atlasCount;
-      }
-    }
-    if (atlasCount > 0 && !m_shadowAtlas.isEmpty()) {
-      standardShadowTexture = m_shadowAtlas;
-      struct PreparedTile {
-        uint32_t atlas;
-        cStandardShadowPass::Tile raster;
-        StandardShadowTileData record;
-      };
-      struct PreparedLight {
-        iLight *light;
-        uint32_t size;
-        std::vector<PreparedTile> tiles;
-      };
-      std::vector<PreparedLight> prepared;
-      // Live prefix lengths of the cull ring buffers for this Draw, and the
-      // reusable per-light candidate index list.
-      // Ring-segment ranges claimed this Draw. Tiles and groups are each
-      // handed out contiguously, so a base plus a count describes them; the
-      // kernel must not iterate from zero, which would touch entries still in
-      // use by frames in flight.
-      // Tiles and groups are staged on the host and published as ONE ring
-      // request each after the light loop. The cull dispatch addresses them as
-      // [base, count) ranges, and RISegmentAlloc::request restarts at offset 0
-      // when a request does not fit the tail of the ring -- so requesting them
-      // one at a time could split a single frame's entries across the wrap,
-      // which a base+count range cannot express. One request per frame makes
-      // contiguity an invariant instead of an assumption. Groups carry a
-      // staging-relative tileIndex until they land.
-      std::vector<StandardCullTile> cullTiles;
-      std::vector<StandardCullGroup> cullGroups;
-      std::vector<size_t> lightCandidates;
-      const float globalSlope =
-          apSettings ? apSettings->mfShadowMapSlopeScaleBias : 2.0f;
-
-      // ---------------------------------------------------------------
-      // Frame-global shadow caster gather.
-      //
-      // Replaces the two WalkAndPrepareRenderList calls this loop used to
-      // make PER TILE. Every caster is found once, submitted once, and then
-      // referenced by whichever tiles need it; the per-tile frustum test moves
-      // to the GPU. GetModelMatrix does not vary per tile for anything that can
-      // pass the caster filter, which is what makes the shared submit sound --
-      // see the renderable-type filter below for the exceptions.
-      // ---------------------------------------------------------------
-      struct ShadowCaster {
-        iRenderable *object;
-        uint32_t slot;
-        uint32_t vertexCount;
-        uint32_t renderFlags;
-        cVector3f boundsMin;
-        cVector3f boundsMax;
-      };
-      std::vector<ShadowCaster> shadowCasters;
-      // Bounds of casters that could not be submitted. A light overlapping any
-      // of these fails wholesale rather than rendering a tile with a silently
-      // missing shadow -- the same guarantee the old per-tile code gave by
-      // failing the light when a submit failed inside its caster list.
-      std::vector<std::pair<cVector3f, cVector3f>> failedCasterBounds;
-      bool shadowGatherOverflow = false;
-      {
-        // Union of every surviving light's reach. Requests are already limited
-        // to the lights that fit the atlas budget.
-        bool haveBounds = false;
-        cVector3f gatherMin(0.0f), gatherMax(0.0f);
-        for (const StandardShadowTileRequest &request : requests) {
-          iLight *light = shadowSelection[request.owner].light;
-          if (!light)
-            continue;
-          const cVector3f position = light->GetWorldPosition();
-          const float reach = light->GetRadius();
-          const cVector3f lightMin = position - cVector3f(reach);
-          const cVector3f lightMax = position + cVector3f(reach);
-          if (!haveBounds) {
-            gatherMin = lightMin;
-            gatherMax = lightMax;
-            haveBounds = true;
-          } else {
-            gatherMin = cMath::Vector3Min(gatherMin, lightMin);
-            gatherMax = cMath::Vector3Max(gatherMax, lightMax);
-          }
-        }
-
-        if (haveBounds) {
-          const auto gatherCaster = [&](iRenderable *o) {
-            if (shadowGatherOverflow)
-              return;
-            if (!o || !rendering::IsObjectIsVisible(
-                          o, eRenderableFlag_ShadowCaster, {}))
-              return;
-            cMaterial *mat = o->GetMaterial();
-            if (!o->GetVertexBuffer() || !mat ||
-                cMaterial::IsTranslucent(mat->GetMaterialID()))
-              return;
-            // Billboards, beams and particle emitters orient themselves to the
-            // frustum they are given, so they cannot share one object slot
-            // across tiles. They are already excluded in practice by the
-            // translucency test above; rejecting them by type makes that
-            // structural rather than incidental. A non-translucent one would
-            // previously have cast a light-oriented shadow and now casts none.
-            const eRenderableType type = o->GetRenderType();
-            if (type == eRenderableType_Billboard ||
-                type == eRenderableType_Beam ||
-                type == eRenderableType_ParticleEmitter)
-              return;
-
-            cBoundingVolume *bv = o->GetBoundingVolume();
-            if (!bv)
-              return;
-
-            cVertexBuffer *vb = static_cast<cVertexBuffer *>(o->GetVertexBuffer());
-            uint32_t slot = UINT32_MAX;
-            const auto existing = submittedSlots.find(o);
-            if (existing != submittedSlots.end()) {
-              // Already uploaded for the camera this frame.
-              slot = existing->second;
-            } else {
-              // Shadow-only caster (typically behind the camera): the camera
-              // list never saw it, so its geometry may not be resident.
-              vb->SubmitToGPU(&mpGraphics->device);
-              const uint32_t materialId =
-                  mpGraphics->globalset
-                      ->submitMaterial(
-                          cntx, mat,
-                          static_cast<uint32_t>(mpGraphics->frameIndex))
-                      .materialId;
-              if (materialId != UINT32_MAX) {
-                const ObjectSubmitDesc object =
-                    BuildStandardObjectDesc(o, mat, apFrustum, materialId);
-                const hash_t cookie = hash_u32(
-                    hash_u64(HASH_INITIAL_VALUE, o->GetUniqueCookie()), paneSalt);
-                slot = mpGraphics->globalset->submitObject(
-                    cookie, static_cast<uint32_t>(mpGraphics->frameIndex), vb,
-                    object, kSubmitData | kSubmitVertex | kSubmitIndex);
-              }
-              if (slot == UINT32_MAX) {
-                failedCasterBounds.emplace_back(bv->GetMin(), bv->GetMax());
-                return;
-              }
-              submittedSlots.emplace(o, slot);
-            }
-
-            if (shadowCasters.size() >= kStandardShadowMaxCandidates) {
-              shadowGatherOverflow = true;
-              return;
-            }
-            ShadowCaster caster{};
-            caster.object = o;
-            caster.slot = slot;
-            caster.vertexCount =
-                vb->GetIndexNum() > 0 ? static_cast<uint32_t>(vb->GetIndexNum())
-                                      : static_cast<uint32_t>(vb->GetVertexNum());
-            caster.renderFlags =
-                o->GetRenderFlags() |
-                (o->IsStatic() ? kStandardCullStaticBit : 0u);
-            caster.boundsMin = bv->GetMin();
-            caster.boundsMax = bv->GetMax();
-            shadowCasters.push_back(caster);
-          };
-          dynamicContainer->QueryAabb(gatherMin, gatherMax, gatherCaster);
-          staticContainer->QueryAabb(gatherMin, gatherMax, gatherCaster);
-        }
-        mpGraphics->globalset->flushMirrors(&mpGraphics->device);
-      }
-      // FitBudget keeps each light's requests contiguous and in face order.
-      size_t cursor = 0;
-      while (cursor < requests.size()) {
-        const uint32_t owner = requests[cursor].owner;
-        const size_t first = cursor;
-        while (cursor < requests.size() && requests[cursor].owner == owner)
-          ++cursor;
-        const size_t end = cursor;
-        const ShadowSelection &selected = shadowSelection[owner];
-        iLight *light = selected.light;
-        bool lightFailed =
-            end - first != (selected.point ? kStandardShadowCubeFaces : 1u);
-        for (size_t i = first; i < end && !lightFailed; ++i)
-          lightFailed =
-              !placements[i].IsValid() || requests[i].face != i - first;
-        if (lightFailed)
-          continue;
-
-        const uint32_t variabilityMask =
-            static_cast<uint32_t>(light->GetShadowCastersAffected());
-        const float slopeScaleBias =
-            StandardFinite(globalSlope)
-                ? globalSlope * light->GetShadowMapSlopeScaleBiasMul()
-                : 0.0f;
-        const float authoredBias = light->GetShadowMapBiasMul();
-        const float depthBias =
-            (StandardFinite(authoredBias) && authoredBias >= 0.0f)
-                ? 0.0005f * authoredBias
-                : 0.0f;
-        const float radius = light->GetRadius();
-        // Object slots are now shared across every light AND with the camera
-        // pass, so the per-light salt is gone: one caster means one slot per
-        // frame. Both sets were already refreshed once before the camera walk,
-        // so the per-light UpdateBeforeRendering pair is gone too.
-
-        // This light's slice of the frame-global caster set. The GPU does the
-        // per-tile frustum test; this only narrows to what the light can reach
-        // at all, which is a sphere test rather than a container walk.
-        lightCandidates.clear();
-        const cVector3f lightPosition = light->GetWorldPosition();
-        for (size_t c = 0; c < shadowCasters.size(); ++c) {
-          const ShadowCaster &caster = shadowCasters[c];
-          if (StandardSphereOverlapsAabb(
-                  lightPosition.x, lightPosition.y, lightPosition.z, radius,
-                  caster.boundsMin.x, caster.boundsMin.y, caster.boundsMin.z,
-                  caster.boundsMax.x, caster.boundsMax.y, caster.boundsMax.z)) {
-            lightCandidates.push_back(c);
-          }
-        }
-        if (lightCandidates.size() > kStandardShadowMaxCandidatesPerLight)
-          continue;
-        // A caster that failed to submit is missing from the candidate set. If
-        // it could have lit this light's tiles, the light must not publish a
-        // shadow that silently omits it.
-        bool overlapsFailedCaster = false;
-        for (const auto &bounds : failedCasterBounds) {
-          if (StandardSphereOverlapsAabb(
-                  lightPosition.x, lightPosition.y, lightPosition.z, radius,
-                  bounds.first.x, bounds.first.y, bounds.first.z,
-                  bounds.second.x, bounds.second.y, bounds.second.z)) {
-            overlapsFailedCaster = true;
-            break;
-          }
-        }
-        if (overlapsFailedCaster || shadowGatherOverflow)
-          continue;
-
-        // One candidate range per LIGHT, not per tile. Every tile of a light
-        // tests the same caster list -- the six faces of a point light differ
-        // only in their frustum -- and StandardCullTile carries its own
-        // candidateBase, so the faces share one range. Allocating per face took
-        // six times the candidate ring for a point light, which is what made
-        // lights fail to publish a shadow once the ring ran dry.
-        RISegmentReq candidateReq = {};
-        const uint32_t candidateCount =
-            static_cast<uint32_t>(lightCandidates.size());
-        if (candidateCount > 0) {
-          if (!m_shadowCandidateSegment.request(mpGraphics->frameIndex,
-                                                candidateCount, &candidateReq))
-            continue;
-          auto *candidateSlots = reinterpret_cast<StandardCullCandidate *>(
-              static_cast<uint8_t *>(m_shadowCandidateBuffer.mappedAddress) +
-              candidateReq.elementOffset * sizeof(StandardCullCandidate));
-          for (uint32_t c = 0; c < candidateCount; ++c) {
-            const ShadowCaster &caster = shadowCasters[lightCandidates[c]];
-            StandardCullCandidate record{};
-            record.aabbMinX = caster.boundsMin.x;
-            record.aabbMinY = caster.boundsMin.y;
-            record.aabbMinZ = caster.boundsMin.z;
-            record.aabbMaxX = caster.boundsMax.x;
-            record.aabbMaxY = caster.boundsMax.y;
-            record.aabbMaxZ = caster.boundsMax.z;
-            record.objectSlot = caster.slot;
-            record.vertexCount = caster.vertexCount;
-            record.renderFlags = caster.renderFlags;
-            candidateSlots[c] = record;
-          }
-        }
-
-        PreparedLight entry{light, placements[first].size, {}};
-        bool anyCaster = false;
-        for (size_t i = first; i < end && !lightFailed; ++i) {
-          const StandardShadowTilePlacement &placement = placements[i];
-          float nearClip, fov, aspect;
-          cMatrixf view;
-          if (selected.point) {
-            nearClip = StandardPointShadowNear(radius);
-            const float edge =
-                static_cast<float>(placement.size) /
-                std::max(static_cast<float>(placement.size) -
-                             2.0f * kStandardShadowCubeBorderTexels,
-                         1.0f);
-            fov = 2.0f * std::atan(edge);
-            aspect = 1.0f;
-            view = StandardCubeFaceView(light->GetWorldPosition(),
-                                        static_cast<uint32_t>(i - first));
-          } else {
-            iLightSpot *spot = static_cast<iLightSpot *>(light);
-            nearClip = spot->GetNearClipPlane();
-            fov = spot->GetFOV();
-            aspect = spot->GetAspect();
-            view = spot->GetViewMatrix();
-          }
-          const cMatrixf projection = cMath::MatrixPerspectiveProjection(
-              nearClip, radius, fov, aspect, false);
-          const cMatrixf vp = cMath::MatrixMul(projection, view);
-          cFrustum tileFrustum;
-          tileFrustum.SetupPerspectiveProj(projection, view, radius, nearClip,
-                                           fov, aspect,
-                                           light->GetWorldPosition(), false);
-          PreparedTile tile{};
-          tile.atlas = placement.atlas;
-          tile.raster.x = placement.x;
-          tile.raster.y = placement.y;
-          tile.raster.size = placement.size;
-          tile.raster.variabilityMask = variabilityMask;
-          tile.raster.slopeScaleBias = slopeScaleBias;
-          const ml::float4x4 vpData = cMath::ToFloatTranspose4x4(vp);
-          std::memcpy(tile.raster.viewProjection, vpData.a,
-                      sizeof(tile.raster.viewProjection));
-          std::memcpy(tile.record.viewProjection, vpData.a,
-                      sizeof(tile.record.viewProjection));
-          tile.record.atlasLayer = placement.atlas;
-          tile.record.originX = placement.x;
-          tile.record.originY = placement.y;
-          tile.record.size = placement.size;
-          tile.record.bias = depthBias;
-          tile.record.clampToTile = selected.point ? 1u : 0u;
-          // PCSS: this tile's own frustum, so the filter can linearize the
-          // depths it reads, plus the emitter size that sets how fast the
-          // penumbra opens. Both light types get the same treatment -- a spot
-          // and a point at the same distance from the same occluder should
-          // soften identically.
-          tile.record.nearPlane = nearClip;
-          tile.record.farPlane = radius;
-          tile.record.tanHalfFov = std::tan(fov * 0.5f);
-          tile.record.lightSize = kStandardShadowLightSize;
-
-          // A cube face whose frustum misses the camera has no visible
-          // receiver: its cleared (fully lit) tile needs no casters. Six cheap
-          // frustum-frustum tests per point light, so this stays on the host.
-          const bool faceVisible =
-              !selected.point ||
-              apFrustum->CollideFrustum(&tileFrustum) != eCollision_Outside;
-
-          if (faceVisible && candidateCount > 0) {
-            // Reserve the worst case: every candidate this light can see. The
-            // survivor count is only known on the GPU, so the reservation has
-            // to be an upper bound -- which also makes overrunning it
-            // impossible, replacing the old post-hoc caster-count check with an
-            // invariant.
-            RISegmentReq indirectReq = {};
-            RISegmentReq countReq = {};
-            const uint32_t groupCount =
-                (candidateCount + kStandardCullGroupSize - 1u) /
-                kStandardCullGroupSize;
-            // Tiles and groups are only staged here, so the capacity they will
-            // be published into has to be checked by hand. The indirect and
-            // count ranges are per tile and absolute, so they may wrap -- but
-            // only within the space no in-flight frame still holds, which is
-            // why their rings are sized for kStandardShadowRingFrames. A
-            // request that fails here silently costs this light its shadow.
-            if (cullTiles.size() + 1u > kStandardShadowMaxTiles ||
-                cullGroups.size() + groupCount > kStandardShadowMaxCullGroups ||
-                !m_shadowIndirectSegment.request(mpGraphics->frameIndex,
-                                                 candidateCount, &indirectReq) ||
-                !m_shadowDrawCountSegment.request(mpGraphics->frameIndex, 1,
-                                                  &countReq)) {
-              lightFailed = true;
-              break;
-            }
-
-            StandardCullTile cullTile{};
-            // Extract from the row-major cMatrixf, NOT from
-            // tile.raster.viewProjection: that field holds the transposed dump
-            // the raster push-constants want, and feeding it here would produce
-            // plausible-looking but wrong planes. cMatrixf::v aliases m[row][col],
-            // which is the layout StandardExtractFrustumPlanes expects and the
-            // one its MathLib equivalence test is written against.
-            //
-            // The cube-face widening is already baked into vp, so the extracted
-            // planes inherit it with no special case.
-            StandardExtractFrustumPlanes(vp.v, cullTile.planes);
-            cullTile.planeCount = 6u;
-            cullTile.candidateBase =
-                static_cast<uint32_t>(candidateReq.elementOffset);
-            cullTile.candidateCount = candidateCount;
-            cullTile.indirectBase =
-                static_cast<uint32_t>(indirectReq.elementOffset);
-            cullTile.countIndex = static_cast<uint32_t>(countReq.elementOffset);
-            cullTile.variabilityMask = variabilityMask;
-            // Shadow tiles frustum-test only. Leaving this zero would aim the
-            // occlusion test at camera record 0.
-            cullTile.cameraIndex = kStandardCullNoCamera;
-
-            const uint32_t stagedTile = static_cast<uint32_t>(cullTiles.size());
-            cullTiles.push_back(cullTile);
-            for (uint32_t g = 0; g < groupCount; ++g) {
-              StandardCullGroup group{};
-              group.tileIndex = stagedTile; // patched to absolute on publish
-              group.candidateOffset = g * kStandardCullGroupSize;
-              cullGroups.push_back(group);
-            }
-
-            tile.raster.indirectOffset =
-                indirectReq.elementOffset * sizeof(VkDrawIndirectCommand);
-            tile.raster.drawCountOffset =
-                countReq.elementOffset * sizeof(uint32_t);
-            tile.raster.maxDrawCount = candidateCount;
-            anyCaster = true;
-          }
-          entry.tiles.push_back(tile);
-        }
-        // A light without casters in any tile is fully lit: no shadow to publish.
-        if (!lightFailed && anyCaster)
-          prepared.push_back(std::move(entry));
-      }
-      mpGraphics->globalset->flushMirrors(&mpGraphics->device);
-
-      // Publish the staged tiles and groups as one contiguous range each, and
-      // patch every group's staging-relative tileIndex into the absolute
-      // element index the kernel indexes gShadowCullTiles with.
-      uint32_t cullTileBase = 0;
-      uint32_t cullGroupBase = 0;
-      bool cullRangesValid = cullTiles.empty();
-      if (!cullTiles.empty()) {
-        RISegmentReq tileReq = {};
-        RISegmentReq groupReq = {};
-        if (m_shadowCullTileSegment.request(mpGraphics->frameIndex,
-                                            cullTiles.size(), &tileReq) &&
-            m_shadowCullGroupSegment.request(mpGraphics->frameIndex,
-                                             cullGroups.size(), &groupReq)) {
-          cullTileBase = static_cast<uint32_t>(tileReq.elementOffset);
-          cullGroupBase = static_cast<uint32_t>(groupReq.elementOffset);
-          auto *tileSlots = reinterpret_cast<StandardCullTile *>(
-              static_cast<uint8_t *>(m_shadowCullTileBuffer.mappedAddress) +
-              tileReq.elementOffset * sizeof(StandardCullTile));
-          std::memcpy(tileSlots, cullTiles.data(),
-                      cullTiles.size() * sizeof(StandardCullTile));
-          auto *groupSlots = reinterpret_cast<StandardCullGroup *>(
-              static_cast<uint8_t *>(m_shadowCullGroupBuffer.mappedAddress) +
-              groupReq.elementOffset * sizeof(StandardCullGroup));
-          for (size_t g = 0; g < cullGroups.size(); ++g) {
-            StandardCullGroup group = cullGroups[g];
-            group.tileIndex += cullTileBase;
-            groupSlots[g] = group;
-          }
-          cullRangesValid = true;
-        }
-      }
-
-      // Cull every tile of every light in two dispatches, then hand the
-      // compacted commands and their counts to the raster below. Must be
-      // recorded on the same command buffer RenderAtlas draws from.
-      bool cullRecorded = false;
-      if (!prepared.empty() && cullRangesValid && m_shadowCull &&
-          m_shadowCull->IsLoaded()) {
-        cStandardShadowCullPass::Buffers cullBuffers{};
-        cullBuffers.candidates = &m_shadowCandidateBuffer;
-        cullBuffers.tiles = &m_shadowCullTileBuffer;
-        cullBuffers.groups = &m_shadowCullGroupBuffer;
-        cullBuffers.indirect = m_shadowIndirectBuffer.gpu();
-        cullBuffers.drawCounts = &m_shadowDrawCountBuffer;
-        cullBuffers.candidateCapacity = kStandardShadowCandidateRing;
-        cullBuffers.indirectCapacity = kStandardShadowIndirectRing;
-        cullBuffers.tileCapacity = kStandardShadowTileRing;
-        cullBuffers.groupCapacity = kStandardShadowCullGroupRing;
-        cullBuffers.drawCountCapacity = kStandardShadowTileRing;
-        cullBuffers.cameras = &m_cullCameraBuffer;
-        cullBuffers.cameraCapacity = kStandardCullMaxCameras;
-        cullBuffers.visibility = &m_cullVisibilityBuffer;
-        cullBuffers.visibilityCapacity = kStandardCullVisibilityKeys;
-        cullRecorded = m_shadowCull->Dispatch(
-            &mpGraphics->primary.cmds[0], mpGraphics->frameIndex, cullBuffers,
-            cullTileBase, static_cast<uint32_t>(cullTiles.size()),
-            cullGroupBase, static_cast<uint32_t>(cullGroups.size()));
-      }
-      // Without a cull dispatch the indirect range holds stale commands, so
-      // publishing the tiles would draw last frame's casters.
-      if (!cullRecorded)
-        prepared.clear();
-
-      // Rasterize every packed page, including pages whose lights all failed,
-      // so the array view only spans SHADER_RESOURCE pages.
-      bool pagesRendered = !prepared.empty();
-      std::vector<cStandardShadowPass::Tile> pageTiles;
-      for (uint32_t page = 0; page < atlasCount && pagesRendered; ++page) {
-        pageTiles.clear();
-        for (const PreparedLight &entry : prepared)
-          for (const PreparedTile &tile : entry.tiles)
-            if (tile.atlas == page)
-              pageTiles.push_back(tile.raster);
-        pagesRendered = m_shadow->RenderAtlas(
-            cntx, &mpGraphics->primary.cmds[0], mpGraphics->frameIndex,
-            standardShadowTexture.Get(), page, atlasConfig.atlasSize,
-            m_shadowIndirectBuffer.gpu(),
-            m_shadowCull->UsesDrawIndirectCount() ? &m_shadowDrawCountBuffer
-                                                  : nullptr,
-            pageTiles, frameBinding);
-      }
-      if (pagesRendered) {
-        for (const PreparedLight &entry : prepared) {
-          shadowLightTiles.push_back(
-              {entry.light, static_cast<uint32_t>(shadowTileRecords.size()),
-               entry.size});
-          for (const PreparedTile &tile : entry.tiles)
-            shadowTileRecords.push_back(tile.record);
-        }
-        RITextureViewDesc vd{};
-        vd.viewType = RI_VIEWTYPE_SHADER_RESOURCE_2D_ARRAY;
-        vd.format = cStandardShadowPass::kAtlasFormat;
-        vd.mipNum = 1;
-        vd.layerNum = atlasCount;
-        RITextureView v = RITextureView::create(
-            &mpGraphics->device, standardShadowTexture.Get(), vd);
-        standardShadowView =
-            RISharedPointer<RITextureView>(&mpGraphics->device, v);
-        if (!standardShadowView.isEmpty()) {
-          mpGraphics->graphicsDefer.push(standardShadowTexture);
-          mpGraphics->graphicsDefer.push(standardShadowView);
-        }
-      }
-    }
-  }
-  if (standardShadowTexture.isEmpty() || standardShadowView.isEmpty()) {
-    // A failed array view invalidates every index into that array.
-    shadowTileRecords.clear();
-    shadowLightTiles.clear();
-    if (!standardShadowView.isEmpty())
-      mpGraphics->graphicsDefer.push(standardShadowView);
-    if (!standardShadowTexture.isEmpty())
-      mpGraphics->graphicsDefer.push(standardShadowTexture);
-    standardShadowView = {};
-    standardShadowTexture = {};
-    // The cleared 1x1 page is created once and stays sampled across Draws.
-    bool fallbackReady =
-        !m_shadowFallback.isEmpty() && !m_shadowFallbackView.isEmpty();
-    if (!fallbackReady) {
-      if (!m_shadowFallbackView.isEmpty())
-        mpGraphics->graphicsDefer.push(m_shadowFallbackView);
-      if (!m_shadowFallback.isEmpty())
-        mpGraphics->graphicsDefer.push(m_shadowFallback);
-      m_shadowFallbackView = {};
-      m_shadowFallback = {};
-      RITextureDesc td{};
-      td.type = RI_TEXTURE_2D;
-      td.format = cGraphics::DepthFormat;
-      td.width = 1;
-      td.height = 1;
-      td.depth = 1;
-      td.layerNum = 1;
-      td.mipNum = 1;
-      td.sampleCount = 1;
-      td.usage = RI_USAGE_DEPTH_STENCIL_ATTACHMENT | RI_USAGE_SHADER_RESOURCE;
-      RITexture t = RITexture::create(&mpGraphics->device, td);
-      m_shadowFallback = RISharedPointer<RITexture>(&mpGraphics->device, t);
-      if (!m_shadowFallback.isEmpty()) {
-        NameStandardImage(mpGraphics, *m_shadowFallback,
-                          "StandardRenderer.spotShadowFallback");
-        RITextureViewDesc vd{};
-        vd.viewType = RI_VIEWTYPE_SHADER_RESOURCE_2D_ARRAY;
-        vd.format = cGraphics::DepthFormat;
-        vd.mipNum = 1;
-        vd.layerNum = 1;
-        RITextureView v = RITextureView::create(&mpGraphics->device,
-                                                m_shadowFallback.Get(), vd);
-        m_shadowFallbackView =
-            RISharedPointer<RITextureView>(&mpGraphics->device, v);
-      }
-      fallbackReady =
-          !m_shadowFallback.isEmpty() && !m_shadowFallbackView.isEmpty() &&
-          ClearStandardShadowFallback(mpGraphics, &mpGraphics->primary.cmds[0],
-                                      m_shadowFallback.Get());
-      if (!fallbackReady) {
-        // The command buffer may already reference the image after the first barrier.
-        if (!m_shadowFallbackView.isEmpty())
-          mpGraphics->graphicsDefer.push(m_shadowFallbackView);
-        if (!m_shadowFallback.isEmpty())
-          mpGraphics->graphicsDefer.push(m_shadowFallback);
-        m_shadowFallbackView = {};
-        m_shadowFallback = {};
-      }
-    }
-    standardShadowTexture = m_shadowFallback;
-    standardShadowView = m_shadowFallbackView;
-    // Defer both resources even when clearing or view creation failed: the
-    // command buffer may already reference the image after the first barrier.
-    if (!standardShadowView.isEmpty())
-      mpGraphics->graphicsDefer.push(standardShadowView);
-    if (!standardShadowTexture.isEmpty())
-      mpGraphics->graphicsDefer.push(standardShadowTexture);
-    if (!fallbackReady)
-      return;
-  }
-  if (standardShadowTexture.isEmpty() || standardShadowView.isEmpty())
-    return;
-
-  // Publish tile and light records only after their pages have been
-  // successfully recorded. This keeps shadowIndex and tile records in lockstep.
-  RISharedPointer<RIBuffer> shadowTiles;
-  size_t shadowTileCapacity = 0;
-  if (!UploadStandardLights(mpGraphics, shadowTileRecords, shadowTiles,
-                            shadowTileCapacity)) {
-    shadowTileRecords.clear();
-    shadowLightTiles.clear();
-  }
-  if (shadowTiles.isEmpty())
-    return;
-  shadowCount = 0;
-  // A null frustum makes BuildStandardLights put every enabled light in the
-  // visible prefix -- the HPL_STANDARD_LIGHT_CULL=0 A/B path.
-  if (!BuildStandardLights(apWorld, mpGraphics,
-                            apFrustum, pointLights,
-                           spotLights, boxLights, pointLightCount,
-                           spotLightCount, boxLightCount, pointLightCountTotal,
-                           spotLightCountTotal, shadowCount,
-                           shadowResolutionCap, shadowsAvailable,
-                           shadowLightTiles))
     return;
 
   const bool packedVisibility =
@@ -3161,10 +1815,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
   if (cameraCullReady && drawCount > 0) {
     const uint32_t groupCount =
         (drawCount + kStandardCullGroupSize - 1u) / kStandardCullGroupSize;
-    if (m_shadowCullTileSegment.request(mpGraphics->frameIndex, 1,
+    if (m_occlusionCullTileSegment.request(mpGraphics->frameIndex, 1,
                                         &cameraTileReq) &&
         m_cullCameraSegment.request(mpGraphics->frameIndex, 1, &cameraReq) &&
-        m_shadowCullGroupSegment.request(mpGraphics->frameIndex, groupCount,
+        m_occlusionCullGroupSegment.request(mpGraphics->frameIndex, groupCount,
                                          &cameraGroupReq)) {
       // Row-major, as StandardExtractFrustumPlanes and standardCullProjectAabb
       // both read it -- not the transposed dump the shaders take.
@@ -3183,7 +1837,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       *cameraSlot = camera;
 
       auto *tileSlot = reinterpret_cast<StandardCullTile *>(
-          static_cast<uint8_t *>(m_shadowCullTileBuffer.mappedAddress) +
+          static_cast<uint8_t *>(m_occlusionCullTileBuffer.mappedAddress) +
           cameraTileReq.elementOffset * sizeof(StandardCullTile));
       StandardCullTile tile{};
       StandardExtractFrustumPlanes(viewProjection.v, tile.planes);
@@ -3197,7 +1851,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       *tileSlot = tile;
 
       auto *groupSlots = reinterpret_cast<StandardCullGroup *>(
-          static_cast<uint8_t *>(m_shadowCullGroupBuffer.mappedAddress) +
+          static_cast<uint8_t *>(m_occlusionCullGroupBuffer.mappedAddress) +
           cameraGroupReq.elementOffset * sizeof(StandardCullGroup));
       for (uint32_t group = 0; group < groupCount; ++group) {
         groupSlots[group].tileIndex =
@@ -3206,10 +1860,10 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       }
 
       cameraCullBuffers.candidates = &m_cameraCandidateBuffer;
-      cameraCullBuffers.tiles = &m_shadowCullTileBuffer;
-      cameraCullBuffers.groups = &m_shadowCullGroupBuffer;
+      cameraCullBuffers.tiles = &m_occlusionCullTileBuffer;
+      cameraCullBuffers.groups = &m_occlusionCullGroupBuffer;
       cameraCullBuffers.indirect = m_indirectDrawBuffer.gpu();
-      cameraCullBuffers.drawCounts = &m_shadowDrawCountBuffer;
+      cameraCullBuffers.drawCounts = &m_cullDrawCountBuffer;
       cameraCullBuffers.cameras = &m_cullCameraBuffer;
       cameraCullBuffers.visibility = &m_cullVisibilityBuffer;
       cameraCullBuffers.hiZ = state->hiZ.sampleView[index].Get();
@@ -3217,10 +1871,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       cameraCullBuffers.indirectCapacity = kObjectSlotCapacity;
       cameraCullBuffers.indirectWordCapacity =
           kObjectSlotCapacity * (sizeof(VkDrawIndirectCommand) / sizeof(uint32_t));
-      // Shared with the shadow pass, so these span its ring, not one Draw.
-      cameraCullBuffers.tileCapacity = kStandardShadowTileRing;
-      cameraCullBuffers.groupCapacity = kStandardShadowCullGroupRing;
-      cameraCullBuffers.drawCountCapacity = kStandardShadowTileRing;
+      cameraCullBuffers.tileCapacity = kStandardCullMaxCameras;
+      cameraCullBuffers.groupCapacity = kStandardCullGroupRing;
+      cameraCullBuffers.drawCountCapacity = kStandardCullMaxCameras;
       cameraCullBuffers.cameraCapacity = kStandardCullMaxCameras;
       cameraCullBuffers.visibilityCapacity = kStandardCullVisibilityKeys;
       // Words from a candidate's phase-1 command to its phase-2 one. Both
@@ -3229,7 +1882,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
           (phaseTwoReq.elementOffset - req.elementOffset) *
           (sizeof(VkDrawIndirectCommand) / sizeof(uint32_t)));
 
-      cameraCullDispatched = m_shadowCull->Dispatch(
+      cameraCullDispatched = m_occlusionCull->Dispatch(
           &mpGraphics->primary.cmds[0], mpGraphics->frameIndex,
           cameraCullBuffers, static_cast<uint32_t>(cameraTileReq.elementOffset),
           1, static_cast<uint32_t>(cameraGroupReq.elementOffset), groupCount,
@@ -3330,7 +1983,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         (drawCount + kStandardCullGroupSize - 1u) / kStandardCullGroupSize;
     const bool culled =
         built &&
-        m_shadowCull->Dispatch(
+        m_occlusionCull->Dispatch(
             cameraCmd, mpGraphics->frameIndex, cameraCullBuffers,
             static_cast<uint32_t>(cameraTileReq.elementOffset), 1,
             static_cast<uint32_t>(cameraGroupReq.elementOffset), groupCount,
@@ -3395,11 +2048,11 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         RI_PogoShaderBarrier(state->materialColorTexture[index].Get(), false));
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
         state->positionTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
-        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT,
+        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE,
         RI_BARRIER_ASPECT_COLOR));
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
         state->normalTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
-        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT,
+        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE,
         RI_BARRIER_ASPECT_COLOR));
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
         state->shadingNormalTexture[index].Get(),
@@ -3407,7 +2060,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT, RI_BARRIER_ASPECT_COLOR));
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
         state->surfaceTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
-        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT,
+        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE,
         RI_BARRIER_ASPECT_COLOR));
   }
   if (packedVisibility)
@@ -3417,7 +2070,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         RI_BARRIER_ASPECT_COLOR));
   mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
       state->velocityTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
-      RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT,
+      RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE,
       RI_BARRIER_ASPECT_COLOR));
 
   if (!packedVisibility)
@@ -3523,14 +2176,16 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
         RI_PogoShaderBarrier(state->materialColorTexture[index].Get(), false));
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
-        RI_PogoShaderBarrier(state->positionTexture[index].Get(), false));
+        RITextureBarrier(state->positionTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
+                         RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE, RI_BARRIER_ASPECT_COLOR));
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
-        RI_PogoShaderBarrier(state->normalTexture[index].Get(), false));
+        RITextureBarrier(state->normalTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
+                         RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE, RI_BARRIER_ASPECT_COLOR));
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
         RI_PogoShaderBarrier(state->shadingNormalTexture[index].Get(), false));
     mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(RITextureBarrier(
         state->surfaceTexture[index].Get(), RI_RESOURCE_STATE_RENDER_TARGET,
-        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT,
+        RI_RESOURCE_STATE_SHADER_RESOURCE, RI_STAGE_FRAGMENT, RI_STAGE_FRAGMENT | RI_STAGE_COMPUTE,
         RI_BARRIER_ASPECT_COLOR));
   }
 
@@ -3796,6 +2451,39 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
     }
   }
 
+  bool radianceCascadesRecorded = false;
+  const int giQuality = iRenderer::GetIndirectLightingQuality();
+  // RC also traces direct visibility, so it runs even at GI quality zero.
+  const bool useRc = m_radianceCascadesLoaded && m_lightingRcLoaded;
+  // The RC light sensor re-arms this when it records; without RC this frame,
+  // gameplay darkness falls back to the legacy CPU estimate.
+  mpGraphics->standardProbeSensor = false;
+  if (useRc) {
+    if (!state->radianceCascades)
+      state->radianceCascades = std::make_shared<StandardRadianceCascadeTargets>();
+    m_radianceCascades->SetSettings(cStandardRadianceCascades::SettingsForQuality(
+        std::clamp(giQuality - 1, 0, 2)));
+    cStandardRadianceCascades::Inputs rcInputs;
+    rcInputs.position = state->positionView[index].Get();
+    rcInputs.normal = state->normalView[index].Get();
+    rcInputs.surface = state->surfaceView[index].Get();
+    rcInputs.velocity = state->velocityView[index].Get();
+    rcInputs.reset = temporalFrame.historyReset || temporalFrame.projectionDiscontinuity;
+    rcInputs.giQuality = giQuality;
+    rcInputs.context = cntx;
+    rcInputs.frustum = apFrustum;
+    rcInputs.world = apWorld;
+    rcInputs.frameBinding = frameBinding;
+    radianceCascadesRecorded = m_radianceCascades->Record(
+        &mpGraphics->primary.cmds[0], mpGraphics->frameIndex,
+        *state->radianceCascades, state->width, state->height, rcInputs);
+  }
+  // PrepareFrame has already built this frame's TLAS. Request the next
+  // one after recording so enabling RC cannot reuse a stale structure.
+  apWorld->SetRasterTlasRequested(useRc && m_radianceCascades->WantsTlas());
+  RIProgram *lightingProgram =
+      radianceCascadesRecorded ? m_lightingRc.get() : m_lighting.get();
+
   // Resolve the reconstructed material inputs into the final HDR target.
   // The light buffers are immutable for this draw and are retired only after
   // the frame completes, allowing multiple panes and in-flight frames.
@@ -3819,11 +2507,12 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                                                         resolveBegin);
     const RIGraphicsPipelineDesc pd =
         MakeStandardResolvePipelineDesc(cGraphics::PogoColorFormat);
-    m_lighting->bindPipeline(&mpGraphics->device, &mpGraphics->primary.cmds[0],
-                             HASH_INITIAL_VALUE, "Standard.light", pd);
-    m_lighting->bindBindlessDescriptorSet(
+    lightingProgram->bindPipeline(
+        &mpGraphics->device, &mpGraphics->primary.cmds[0], HASH_INITIAL_VALUE,
+        radianceCascadesRecorded ? "Standard.lightRc" : "Standard.light", pd);
+    lightingProgram->bindBindlessDescriptorSet(
         &mpGraphics->primary.cmds[0], &mpGraphics->globalset->m_bindlessSet, 0);
-    RIProgram::DescriptorBinding bindings[9] = {};
+    RIProgram::DescriptorBinding bindings[6] = {};
     bindings[0] = frameBinding;
     bindings[1] = RIProgram::DescriptorBinding(
         "standardColorInput",
@@ -3847,73 +2536,14 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         "standardSurfaceInput",
         RIDescriptor::sampledImage(&mpGraphics->device,
                                    state->surfaceView[index].Get()));
-    bindings[6] = RIProgram::DescriptorBinding(
-        "standardPointLights",
-        RIDescriptor::storageBuffer(&mpGraphics->device, pointLights.Get(), 0,
-                                    std::max<uint32_t>(pointLightCount, 1u) *
-                                        sizeof(StandardPointLightData)));
-    bindings[7] = RIProgram::DescriptorBinding(
-        "standardSpotLights",
-        RIDescriptor::storageBuffer(&mpGraphics->device, spotLights.Get(), 0,
-                                    std::max<uint32_t>(spotLightCount, 1u) *
-                                        sizeof(StandardSpotLightData)));
-    bindings[8] = RIProgram::DescriptorBinding(
-        "standardBoxLights",
-        RIDescriptor::storageBuffer(&mpGraphics->device, boxLights.Get(), 0,
-                                    std::max<uint32_t>(boxLightCount, 1u) *
-                                        sizeof(StandardBoxLightData)));
     RIProgram::DescriptorBinding countBinding("standardLightCounts",
                                               RIDescriptor(), 0, false);
-    // Legacy spotlight filter quality. The jitter offsets are only needed for
-    // Medium/High; a failed build falls back to the single-compare Low filter.
-    const int shadowQuality =
-        std::clamp(static_cast<int>(iRenderer::GetShadowMapQuality()),
-                   static_cast<int>(eShadowMapQuality_Low),
-                   static_cast<int>(eShadowMapQuality_High));
-    if (shadowQuality != m_shadowJitterQuality) {
-      if (m_shadowJitter.Get())
-        mpGraphics->graphicsDefer.push(
-            std::function<void()>([retired = m_shadowJitter]() {}));
-      m_shadowJitter =
-          shadowQuality == eShadowMapQuality_Low
-              ? SharedResourceHandle<Image>()
-              : CreateStandardShadowJitter(
-                    shadowQuality == eShadowMapQuality_High ? 64 : 32,
-                    shadowQuality == eShadowMapQuality_High ? 32 : 16);
-      m_shadowJitterQuality = shadowQuality;
-    }
-    cTexture *shadowJitterTexture =
-        m_shadowJitter.Get() ? m_shadowJitter->GetTexture() : nullptr;
-    const uint32_t activeShadowQuality =
-        shadowJitterTexture ? static_cast<uint32_t>(shadowQuality) : 0u;
-    if (shadowJitterTexture)
-      mpGraphics->graphicsDefer.push(
-          std::function<void()>([keep = m_shadowJitter]() {}));
-    StandardLightCounts counts{pointLightCount, spotLightCount, boxLightCount,
-                               activeShadowQuality};
+    StandardLightCounts counts{};
+    counts.diffuseColorExposure = StandardDiffuseColorExposure(viewport);
+    counts.specularIntensity =
+        std::isfinite(m_specularIntensity) ? std::max(m_specularIntensity, 0.0f) : 1.0f;
     mpGraphics->UpdateFrameUBO(&countBinding.descriptor, &counts,
                                sizeof(counts));
-    auto rampSampler = mpGraphics->resolve_filter_descriptor(
-        eTextureWrap_ClampToEdge, eTextureWrap_ClampToEdge,
-        eTextureWrap_ClampToEdge, eTextureFilter_Bilinear);
-    auto goboSampler = mpGraphics->resolve_filter_descriptor(
-        eTextureWrap_ClampToBorder, eTextureWrap_ClampToBorder,
-        eTextureWrap_ClampToBorder, eTextureFilter_Trilinear);
-    if (!rampSampler || !goboSampler) {
-      mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
-      mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
-          RI_PogoShaderBarrier(state->renderTarget[index].Get(), false));
-      handBackDepth();
-      return;
-    }
-    RIProgram::DescriptorBinding samplerBindings[2] = {
-        RIProgram::DescriptorBinding("standardRampSampler", *rampSampler),
-        RIProgram::DescriptorBinding("standardGoboSampler", *goboSampler)};
-    RIProgram::DescriptorBinding shadowBinding(
-        "standardShadowMap",
-        RIDescriptor::sampledImage(&mpGraphics->device,
-                                   standardShadowView.Get()));
-
     RITextureView *aoInput =
         !useAoFallback ? state->aoView[index].Get() : aoFallbackView.Get();
     if (!aoInput) {
@@ -3929,60 +2559,25 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         "standardAmbientOcclusionInput",
         RIDescriptor::sampledImage(&mpGraphics->device, aoInput));
 
-    RIProgram::DescriptorBinding resolveBindings[19] = {
+    std::vector<RIProgram::DescriptorBinding> resolveBindings = {
         bindings[0], bindings[1],  bindings[2],        bindings[3],
-        bindings[4], bindings[5],  bindings[6],        bindings[7],
-        bindings[8], countBinding, samplerBindings[0], samplerBindings[1]};
-    resolveBindings[12] = shadowBinding;
-    resolveBindings[13] = aoBinding;
-    resolveBindings[14] = RIProgram::DescriptorBinding(
+        bindings[4], bindings[5], countBinding, aoBinding};
+    resolveBindings.emplace_back(
         "standardDecalMulInput",
         RIDescriptor::sampledImage(&mpGraphics->device,
                                    state->decalMulView[index].Get()));
-    resolveBindings[15] = RIProgram::DescriptorBinding(
+    resolveBindings.emplace_back(
         "standardDecalAddInput",
         RIDescriptor::sampledImage(&mpGraphics->device,
                                    state->decalAddView[index].Get()));
-    // Low quality never reads the offsets; any valid colour view satisfies the layout.
-    resolveBindings[16] = RIProgram::DescriptorBinding(
-        "standardShadowJitterInput",
-        shadowJitterTexture
-            ? shadowJitterTexture->descriptor()
-            : RIDescriptor::sampledImage(
-                  &mpGraphics->device, state->materialColorView[index].Get()));
-    resolveBindings[17] = RIProgram::DescriptorBinding(
-        "standardShadowTiles",
-        RIDescriptor::storageBuffer(
-            &mpGraphics->device, shadowTiles.Get(), 0,
-            std::max<size_t>(shadowTileRecords.size(), 1u) *
-                sizeof(StandardShadowTileData)));
-    // The per-tile light list. Standard.lightCull.cs, which would fill it, is
-    // not wired up yet, so counts.lightTilesX stays 0 and psMain loops every
-    // light -- but the buffer is statically referenced by the shader, so a
-    // valid descriptor has to be here regardless of whether the tiled branch
-    // is reachable. One element holding the overflow sentinel: if lightTilesX
-    // is ever set before the cull pass exists, tile 0 degrades to the full
-    // loop rather than reading a light index out of uninitialised memory.
-    std::vector<uint32_t> tileLightFallback(1, kStandardLightTileOverflow);
-    RISharedPointer<RIBuffer> tileLights;
-    size_t tileLightCapacity = 0;
-    if (!UploadStandardLights(mpGraphics, tileLightFallback, tileLights,
-                              tileLightCapacity) ||
-        tileLights.isEmpty()) {
-      mpGraphics->primary.cmds[0].vk_d3d12_endRendering(&mpGraphics->device);
-      mpGraphics->primary.cmds[0].vk_d3d12_textureBarrier(
-          RI_PogoShaderBarrier(state->renderTarget[index].Get(), false));
-      handBackDepth();
-      return;
-    }
-    resolveBindings[18] = RIProgram::DescriptorBinding(
-        "standardTileLights",
-        RIDescriptor::storageBuffer(&mpGraphics->device, tileLights.Get(), 0,
-                                    tileLightFallback.size() *
-                                        sizeof(uint32_t)));
-    m_lighting->bindDescriptors(&mpGraphics->device,
+    AppendWorldLightBindings(resolveBindings, apWorld);
+    if (radianceCascadesRecorded)
+      m_radianceCascades->AppendResolveBindings(*state->radianceCascades,
+                                                resolveBindings);
+    lightingProgram->bindDescriptors(&mpGraphics->device,
                                 &mpGraphics->primary.cmds[0],
-                                mpGraphics->frameIndex, resolveBindings, 19);
+                                mpGraphics->frameIndex, resolveBindings.data(),
+                                resolveBindings.size());
     RIViewport vp;
     vp.x = 0;
     vp.y = float(state->height);
@@ -4086,6 +2681,11 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       m_water->SetTranslucentPass(translucentReady ? m_translucent.get()
                                                    : nullptr);
     }
+    auto *giForPasses = radianceCascadesRecorded ? state->radianceCascades.get() : nullptr;
+    if (m_translucent)
+      m_translucent->SetIndirectLighting(giForPasses);
+    if (m_water)
+      m_water->SetIndirectLighting(giForPasses);
     const uint32_t particleSalt =
         hash_u64(HASH_INITIAL_VALUE, reinterpret_cast<uintptr_t>(viewport));
     // Set by the pyramid build below, before any segment is drawn. A pyramid
@@ -4113,15 +2713,15 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       RISegmentReq cameraReq = {};
       RISegmentReq groupReq = {};
       const bool reserved =
-          hiZBuilt && m_shadowCull && m_shadowCull->IsLoaded() &&
+          hiZBuilt && m_occlusionCull && m_occlusionCull->IsLoaded() &&
           worstCase > 0 && worstCase <= kStandardTranslucentMaxDraws &&
           m_translucentCandidateSegment.request(mpGraphics->frameIndex,
                                                 worstCase, &candidateReq) &&
           m_translucentCommandSegment.request(mpGraphics->frameIndex, worstCase,
                                               &commandReq) &&
-          m_shadowCullTileSegment.request(mpGraphics->frameIndex, 1, &tileReq) &&
+          m_occlusionCullTileSegment.request(mpGraphics->frameIndex, 1, &tileReq) &&
           m_cullCameraSegment.request(mpGraphics->frameIndex, 1, &cameraReq) &&
-          m_shadowCullGroupSegment.request(mpGraphics->frameIndex,
+          m_occlusionCullGroupSegment.request(mpGraphics->frameIndex,
                                            worstCaseGroups, &groupReq);
       if (reserved) {
         // Row-major, the order StandardExtractFrustumPlanes and
@@ -4142,7 +2742,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         *cameraSlot = camera;
 
         auto *tileSlot = reinterpret_cast<StandardCullTile *>(
-            static_cast<uint8_t *>(m_shadowCullTileBuffer.mappedAddress) +
+            static_cast<uint8_t *>(m_occlusionCullTileBuffer.mappedAddress) +
             tileReq.elementOffset * sizeof(StandardCullTile));
         StandardCullTile tile{};
         StandardExtractFrustumPlanes(viewProjection.v, tile.planes);
@@ -4154,12 +2754,12 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         tile.cameraIndex = static_cast<uint32_t>(cameraReq.elementOffset);
         *tileSlot = tile;
 
-        cull.pass = m_shadowCull.get();
+        cull.pass = m_occlusionCull.get();
         cull.buffers.candidates = &m_translucentCandidateBuffer;
-        cull.buffers.tiles = &m_shadowCullTileBuffer;
-        cull.buffers.groups = &m_shadowCullGroupBuffer;
+        cull.buffers.tiles = &m_occlusionCullTileBuffer;
+        cull.buffers.groups = &m_occlusionCullGroupBuffer;
         cull.buffers.indirect = m_translucentCommandBuffer.gpu();
-        cull.buffers.drawCounts = &m_shadowDrawCountBuffer;
+        cull.buffers.drawCounts = &m_cullDrawCountBuffer;
         cull.buffers.cameras = &m_cullCameraBuffer;
         cull.buffers.hiZ = state->hiZ.sampleView[index].Get();
         cull.buffers.candidateCapacity = kStandardTranslucentMaxDraws;
@@ -4167,10 +2767,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         cull.buffers.indirectWordCapacity =
             kStandardTranslucentMaxDraws *
             (sizeof(VkDrawIndexedIndirectCommand) / sizeof(uint32_t));
-        // Shared with the shadow pass, so these span its ring, not one Draw.
-        cull.buffers.tileCapacity = kStandardShadowTileRing;
-        cull.buffers.groupCapacity = kStandardShadowCullGroupRing;
-        cull.buffers.drawCountCapacity = kStandardShadowTileRing;
+        cull.buffers.tileCapacity = kStandardCullMaxCameras;
+        cull.buffers.groupCapacity = kStandardCullGroupRing;
+        cull.buffers.drawCountCapacity = kStandardCullMaxCameras;
         cull.buffers.cameraCapacity = kStandardCullMaxCameras;
         cull.buffers.visibility = &m_cullVisibilityBuffer;
         cull.buffers.visibilityCapacity = kStandardCullVisibilityKeys;
@@ -4195,15 +2794,13 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         };
         cull.tileSlot = tileSlot;
         cull.groupSlots = reinterpret_cast<StandardCullGroup *>(
-            static_cast<uint8_t *>(m_shadowCullGroupBuffer.mappedAddress) +
+            static_cast<uint8_t *>(m_occlusionCullGroupBuffer.mappedAddress) +
             groupReq.elementOffset * sizeof(StandardCullGroup));
       }
 
       m_translucent->Draw(cntx, state, index, segment, apFrustum, apWorld,
                           &frameBinding,
                           fogBindings.empty() ? nullptr : &fogBindings.front(),
-                          standardShadowView.Get(), &pointLights, &spotLights,
-                          pointLightCount, spotLightCount,
                           reserved ? &cull : nullptr);
     };
     // Billboard and beam streams are copied into this frame's scratch ring,
@@ -4257,8 +2854,7 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
                           state->renderTargetView[index].Get(),
                           state->depthSampleView[index].Get(), apFrustum,
                           afFrameTime, segment, apWorld, particleSalt,
-                          &frameBinding, fogBindings.front(), pointLights,
-                          spotLights, pointLightCount, spotLightCount);
+                          &frameBinding, fogBindings.front());
       cmd->vk_d3d12_endRendering(&mpGraphics->device);
       cmd->vk_d3d12_textureBarrier(
           RITextureBarrier(state->renderTarget[index].Get(),
@@ -4312,10 +2908,8 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
         if (waterReady)
           m_water->RecordSurface(
               cntx, state, index, object, apFrustum, apWorld, &frameBinding,
-              &fogBindings.front(), &pointLights, &spotLights, pointLightCount,
-              spotLightCount, pointLightCountTotal, spotLightCountTotal,
-              standardShadowView.Get(), m_rendererList.GetFogAreas(),
-              &boxLights, boxLightCount);
+              &fogBindings.front(),
+              m_rendererList.GetFogAreas());
         begin = i + 1;
         continue;
       }

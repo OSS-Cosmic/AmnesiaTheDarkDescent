@@ -98,10 +98,8 @@ void cLuxConfigHandler::LoadMainConfig()
 	// General
 	mbOcclusionTestLights = gpBase->mpMainConfig->GetBool("Graphics", "OcclusionTestLights", true);
 
-	// Shadows
-	mbShadowsActive =	gpBase->mpMainConfig->GetBool("Graphics", "ShadowsActive", true);
-	mlShadowQuality =	gpBase->mpMainConfig->GetInt("Graphics", "ShadowQuality", eShadowMapQuality_Medium);
-	mlShadowRes =		gpBase->mpMainConfig->GetInt("Graphics", "ShadowResolution", eShadowMapResolution_High);
+	// Lighting
+	mlIndirectLighting = gpBase->mpMainConfig->GetInt("Graphics", "IndirectLighting", 2);
 	
 	// Misc
 	mbWorldReflection = gpBase->mpMainConfig->GetBool("Graphics", "WorldReflection", true);
@@ -192,9 +190,7 @@ void cLuxConfigHandler::SaveMainConfig()
 	gpBase->mpMainConfig->SetString("Graphics", "SuperSamplingQuality", SuperSamplingQualityToString(mSuperSampling.quality));
 	gpBase->mpMainConfig->SetFloat("Graphics", "RenderScale", mfRenderScale);
 	
-	gpBase->mpMainConfig->SetBool("Graphics", "ShadowsActive", mbShadowsActive);
-	gpBase->mpMainConfig->SetInt("Graphics","ShadowQuality", mlShadowQuality);
-	gpBase->mpMainConfig->SetInt("Graphics","ShadowResolution", mlShadowRes);
+	gpBase->mpMainConfig->SetInt("Graphics","IndirectLighting", mlIndirectLighting);
 
 	gpBase->mpMainConfig->SetInt("Graphics","ParallaxQuality", mlParallaxQuality);
 	gpBase->mpMainConfig->SetBool("Graphics", "ParallaxEnabled", mbParallaxEnabled);

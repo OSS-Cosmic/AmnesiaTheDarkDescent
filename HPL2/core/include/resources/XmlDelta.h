@@ -64,12 +64,8 @@ namespace hpl {
 	//     <SetAttr Re_Intensity="1.3" Re_Radius="10" Re_SourceRadius="0.035"/>
 	//   </Modify>
 	//
-	// An <Add>ed object may reuse an existing name only when it carries an
-	// explicit RendererMask and no renderer it loads for then has the name more
-	// often than the base file did -- the other half of an object split by
-	// backend, e.g. a retail object narrowed to RendererMask="1" by a <Modify>
-	// placed before the <Add> of its RendererMask="2" replacement. Added objects
-	// a later <Modify> makes overlap again are dropped.
+	// An <Add>ed object may not reuse a name still in use; <Remove> the object
+	// it replaces first.
 	//
 	// The .ent form is identical with an <EntDelta> root; its categories are the
 	// <ModelData> children (Mesh/Bones/Shapes/Bodies/Joints/Animations).

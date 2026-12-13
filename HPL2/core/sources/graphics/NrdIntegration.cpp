@@ -351,8 +351,8 @@ struct NrdIntegration::Impl {
       : graphics(graphics),
         denoiser(mode == NrdDenoiserMode::Specular
                      ? nrd::Denoiser::REBLUR_SPECULAR
-                     : mode == NrdDenoiserMode::DirectDiffuse
-                           ? nrd::Denoiser::RELAX_DIFFUSE
+                     : mode == NrdDenoiserMode::DirectDiffuseSpecular
+                           ? nrd::Denoiser::RELAX_DIFFUSE_SPECULAR
                            : nrd::Denoiser::REBLUR_DIFFUSE_SPECULAR),
         denoiserIdentifier(static_cast<nrd::Identifier>(denoiser)) {
     NrdRequire(graphics != nullptr, "graphics is null");
@@ -368,13 +368,16 @@ struct NrdIntegration::Impl {
     reblurSettings.hitDistanceParameters.B = kNrdHitDistanceParameters.y;
     reblurSettings.hitDistanceParameters.C = kNrdHitDistanceParameters.z;
 
-    if (denoiser == nrd::Denoiser::RELAX_DIFFUSE) {
+    if (denoiser == nrd::Denoiser::RELAX_DIFFUSE_SPECULAR) {
       // ReSTIR resolves direct irradiance at every surface pixel. Let RELAX's
       // variance-guided A-trous passes remove noise while stopping at lighting
       // edges; a broad prepass would soften shadows before edge detection.
       // Diffuse hit distance is used only by that prepass, so no synthetic
       // shadow/indirect hit-distance blend is needed for this input.
       relaxSettings.diffusePrepassBlurRadius = 0.0f;
+      // Direct specular is the same ReSTIR resolve (one light per pixel), so
+      // the same argument applies to its prepass.
+      relaxSettings.specularPrepassBlurRadius = 0.0f;
     } else if (denoiser == nrd::Denoiser::REBLUR_SPECULAR) {
       // The specular-only consumer traces a specular sample at every valid
       // texel of a half-width and half-height reflection buffer, so there is
@@ -638,8 +641,7 @@ struct NrdIntegration::Impl {
           graphics, width, height, NrdOutputFormat,
           "failed to create NRD diffuse output");
     }
-    if (denoiser != nrd::Denoiser::RELAX_DIFFUSE)
-      specularOutput = CreateNrdTexture(graphics, width, height, NrdOutputFormat,
+    specularOutput = CreateNrdTexture(graphics, width, height, NrdOutputFormat,
                                         "failed to create NRD specular output");
   }
 
@@ -753,7 +755,7 @@ struct NrdIntegration::Impl {
     if (descriptorType == nrd::DescriptorType::STORAGE_TEXTURE)
       return RIDescriptor::storageImage(&graphics->device, view);
     if (type == nrd::ResourceType::IN_MV &&
-        denoiser != nrd::Denoiser::RELAX_DIFFUSE) {
+        denoiser != nrd::Denoiser::RELAX_DIFFUSE_SPECULAR) {
       // REBLUR samples IN_MV in temporal passes and writes it during
       // stabilization. Bind its sampled view in GENERAL to match the
       // caller's read+write texture state.
@@ -969,7 +971,7 @@ struct NrdIntegration::Impl {
                    nrd::Result::SUCCESS,
                "SetCommonSettings failed");
     NrdRequire(Nrd().SetDenoiserSettings(*instance, denoiserIdentifier,
-                                        denoiser == nrd::Denoiser::RELAX_DIFFUSE
+                                        denoiser == nrd::Denoiser::RELAX_DIFFUSE_SPECULAR
                                             ? static_cast<const void *>(&relaxSettings)
                                             : static_cast<const void *>(&reblurSettings)) == nrd::Result::SUCCESS,
                "SetDenoiserSettings failed");
@@ -1016,8 +1018,6 @@ struct NrdIntegration::Impl {
 
     if (denoiser == nrd::Denoiser::REBLUR_SPECULAR)
       return {nullptr, specularOutput.sampledView.Get()};
-    if (denoiser == nrd::Denoiser::RELAX_DIFFUSE)
-      return {diffuseOutput.sampledView.Get(), nullptr};
     return {diffuseOutput.sampledView.Get(), specularOutput.sampledView.Get()};
   }
 

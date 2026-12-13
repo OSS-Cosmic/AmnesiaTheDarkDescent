@@ -105,12 +105,7 @@ bool cStandardWaterPass::RecordSurface(
     uint32_t image, iRenderable *o, cFrustum *frustum, cWorld *world,
     RIProgram::DescriptorBinding *frameBinding,
     RIProgram::DescriptorBinding *fogBinding,
-    RISharedPointer<RIBuffer> *pointLights,
-    RISharedPointer<RIBuffer> *spotLights, uint32_t pointLightCount,
-    uint32_t spotLightCount, uint32_t pointLightCountTotal,
-    uint32_t spotLightCountTotal, RITextureView *shadowView,
-    std::span<cFogArea *> visibleFogAreas, RISharedPointer<RIBuffer> *boxLights,
-    uint32_t boxLightCount) {
+    std::span<cFogArea *> visibleFogAreas) {
   if (!m_loaded || !m_program || !m_reflection || !frame || !state ||
       !frustum || !world || !frameBinding || !fogBinding ||
       image >= RI_MAX_SWAPCHAIN_IMAGES ||
@@ -156,13 +151,9 @@ bool cStandardWaterPass::RecordSurface(
                                  RI_RESOURCE_STATE_SHADER_RESOURCE));
   cStandardWaterReflection::Sample reflection{};
   if (requestWorldReflection) {
-    // The capture is mirrored through the water plane, so a light the camera
-    // frustum rejected can still be visible in it. Pass the full extents.
     reflection = m_reflection->RecordSurface(
         frame, state, image, state->waterReflectionTexture[image].Get(), o,
-        frustum, world, frameBinding, fogBinding, pointLights, spotLights,
-        pointLightCountTotal, spotLightCountTotal, shadowView, visibleFogAreas,
-        boxLights, boxLightCount);
+        frustum, world, frameBinding, fogBinding, visibleFogAreas);
   }
   bindings.emplace_back(
       "sceneDepthInput",

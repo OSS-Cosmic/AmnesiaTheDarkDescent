@@ -26,7 +26,7 @@ namespace hpl {
 
 	int iRenderer::mlRenderFrameCount = 0;
 	bool iRenderer::mbRefractionEnabled = true;
-	eShadowMapQuality iRenderer::mShadowMapQuality = eShadowMapQuality_Medium;
+	int iRenderer::mlIndirectLightingQuality = 2;
 	
 	//-----------------------------------------------------------------------
 	
@@ -53,19 +53,9 @@ namespace hpl {
 		mbUseEdgeSmooth = false;
 		mbUseOcclusionCulling = true;
 
-		mMaxShadowMapResolution = eShadowMapResolution_High;
-		if(mbIsReflection)
-			mMaxShadowMapResolution = eShadowMapResolution_Medium;
-
 		mbClipReflectionScreenRect = true;
 		mbUseScissorRect = false;
 		mbRenderWorldReflection = true;
-
-		////////////////////////
-		// Setup shadow variables
-		mbRenderShadows = true;
-		mfShadowMapBias = 4;			// The constant bias
-		mfShadowMapSlopeScaleBias = 2;	// The bias based on sloping of depth.
 
 		////////////////////////////
 		// Light settings
@@ -114,12 +104,6 @@ namespace hpl {
 		// history or incidentally enable an SDK.
 		mpReflectionSettings->mTemporalUpscaler = {};
 		
-		////////////////////////////
-		// Shadow settings
-		RenderSettingsCopy(mbRenderShadows);
-		RenderSettingsCopy(mfShadowMapBias);
-		RenderSettingsCopy(mfShadowMapSlopeScaleBias);
-
 		////////////////////////////
 		// Output
 		RenderSettingsCopy(mlNumberOfLightsRendered);

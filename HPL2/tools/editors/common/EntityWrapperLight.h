@@ -137,7 +137,6 @@ enum eLightStr
 	eLightStr_FlickerOffSound,
 	eLightStr_FlickerOnPS,
 	eLightStr_FlickerOffPS,
-	eLightStr_ShadowResolution,
 
 	eLightStr_LastEnum,
 };
@@ -170,7 +169,7 @@ protected:
 // Radius exactly as cEngineFileLoading::LoadLight does.
 //
 // Overrides are declared through the AddLight* helpers below, so the base-type
-// properties (Name, Tag, WorldPos, Rotation, Scale, RendererMask) are
+// properties (Name, Tag, WorldPos, Rotation, Scale) are
 // structurally excluded from twinning -- transform and identity can never vary
 // per backend.
 class iEntityWrapperTypeLight : public iEntityWrapperType
@@ -182,7 +181,6 @@ public:
 	{
 		// No ray-traced twin: the ray-traced backend shadows every light anyway.
 		AddBool(eLightBool_CastShadows, "CastShadows", false);
-		AddLightString(eLightStr_ShadowResolution, "ShadowResolution", "High");
 		AddLightBool(eLightBool_ShadowsAffectStatic, "ShadowsAffectStatic");
 		AddLightBool(eLightBool_ShadowsAffectDynamic, "ShadowsAffectDynamic");
 
@@ -192,7 +190,6 @@ public:
 			AddFloat(eLightFloat_Intensity, "Intensity", 1.0f);
 			AddFloat(eLightFloat_Radius, "Radius", 1.0f);
 			AddFloat(eLightFloat_SourceRadius, "SourceRadius", 0.0f);
-			GetPropInt(eObjInt_RendererMask)->SetDefault(static_cast<int>(hpl::kRendererMaskRayTraced));
 		}
 		else
 		{
@@ -347,12 +344,7 @@ public:
 	float GetEffectiveFlickerOffValue();
 	cColor GetEffectiveDiffuseColor();
 
-	// Handles of both light sets show in every editor renderer; only the
-	// engine light follows the renderer mask.
-	bool FiltersByEditorRenderer() { return false; }
-	bool IsLitByEditorRenderer();
-	// Warm by default, cool once the light carries ray-traced overrides;
-	// dimmed when this renderer does not light it.
+	// Warm by default, cool once the light carries ray-traced overrides.
 	cColor GetIconTint();
 
 	bool EntitySpecificCheckCulled(cEditorClipPlane* apPlane);
@@ -364,9 +356,6 @@ public:
 
 	bool GetCastShadows() { return mbCastShadows; }
 	void SetCastShadows(bool abX);
-
-	const tString& GetShadowResolution() { return msShadowResolution; }
-	void SetShadowResolution(const tString& asX) { msShadowResolution = asX; }
 
 	bool GetShadowsAffectStatic() { return mbShadowsAffectStatic; }
 	void SetShadowsAffectStatic(bool abX);
@@ -396,9 +385,6 @@ public:
 	// and colour; editing the radius makes it authored.
 	void SetRadiusDerived(bool abX);
 	bool IsRadiusDerived() { return mbRadiusDerived; }
-
-	// The area light has no Standard class, so it never loads for that renderer.
-	void SetRendererMask(int alMask);
 
 	void SetFalloffMap(const tString& asFalloffMap);
 	const tString& GetFalloffMap() { return msFalloffMap; }
@@ -506,7 +492,6 @@ protected:
 	std::map<int,cColor> mmapReduxCol;
 
 	bool mbCastShadows;
-	tString msShadowResolution;
 	bool mbShadowsAffectStatic;
 	bool mbShadowsAffectDynamic;
 

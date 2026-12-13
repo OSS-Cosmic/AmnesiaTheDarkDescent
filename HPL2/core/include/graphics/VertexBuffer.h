@@ -144,6 +144,7 @@ public:
   // Uploads dirty vertex/index streams (allocates GPU buffers on first submit /
   // shadow-data growth). No-op when nothing changed since the last submit.
   void SubmitToGPU(RIDevice *device);
+  uint32_t GeometryGeneration() const { return m_generation; }
   // Ensures streams are uploaded (calls SubmitToGPU), then (re)builds the BLAS
   // if it is missing or was built from an older geometry generation. Only call
   // for renderables that are TLAS instances; particles/billboards/beams/ropes/

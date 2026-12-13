@@ -55,12 +55,10 @@ cEditorWindowEntityEditBoxLight::cEditorWindowEntityEditBoxLight(cEditorEditMode
 	// Box and area lights never build the Raytraced group, but OnUpdate still
 	// tests these.
 	mpGroupRayTraced = NULL;
-	mpInpReduxEnabled = NULL;
 	mpInpReduxIntensity = NULL;
 	mpInpReduxReach = NULL;
 	mpInpReduxReachDerived = NULL;
 	mpInpReduxSourceRadius = NULL;
-	mpInpReduxFlickerOff = NULL;
 }
 
 //------------------------------------------------------------
@@ -214,12 +212,17 @@ void cEditorWindowEntityEditBoxLight::AddPropertySourceRadius(cWidgetTab* apPare
 
 cVector3f cEditorWindowEntityEditBoxLight::AddPropertyLightValues(cWidgetTab* apParentTab, cVector3f avPos)
 {
+	// One lighting model: point and spot lights edit their version 2 (Re_)
+	// photometry only; the retail Radius stays in the file as the fallback a
+	// map without Re_ values promotes, but is no longer edited here.
+	if(mpLight->SupportsReduxOverrides())
+		return AddPropertyRayTracedGroup(apParentTab, avPos);
+
 	AddPropertyRadius(apParentTab);
 	mpGroupRadius->SetPosition(avPos);
 	avPos.y += mpGroupRadius->GetSize().y + 5;
 
-	// The area light has no retail half: its plain values ARE the ray-traced
-	// ones, so they stay in the main list rather than in an override box.
+	// The area light has no retail half: its plain values are the model's.
 	if(mpLight->IsRayTracedOnly())
 	{
 		AddPropertyIntensity(apParentTab);
@@ -230,11 +233,6 @@ cVector3f cEditorWindowEntityEditBoxLight::AddPropertyLightValues(cWidgetTab* ap
 		mpGroupSourceRadius->SetPosition(avPos);
 		avPos.y += mpGroupSourceRadius->GetSize().y + 5;
 	}
-	else if(mpLight->SupportsReduxOverrides())
-	{
-		avPos = AddPropertyRayTracedGroup(apParentTab, avPos);
-	}
-
 	return avPos;
 }
 
@@ -244,13 +242,10 @@ cVector3f cEditorWindowEntityEditBoxLight::AddPropertyRayTracedGroup(cWidgetTab*
 {
 	// The height is set once the rows are in: cWidgetGroup neither auto-fits
 	// nor clips, so a hardcoded one silently spills over the border.
-	mpGroupRayTraced = mpSet->CreateWidgetGroup(avPos, cVector2f(175, 175), _W("Raytraced"), apParentTab);
+	mpGroupRayTraced = mpSet->CreateWidgetGroup(avPos, cVector2f(175, 175), _W("Lighting"), apParentTab);
 	mpGroupRayTraced->SetDefaultFontSize(iEditorInput::GetFontSize());
 
 	cVector3f vPos(10, 10, 0.1f);
-	mpInpReduxEnabled = CreateInputBool(vPos, _W("Override for raytracing"), "", mpGroupRayTraced);
-	vPos.y += mpInpReduxEnabled->GetSize().y + 5;
-
 	mpInpReduxIntensity = CreateInputNumber(vPos, _W("Intensity"), "", mpGroupRayTraced, 50, 0.5f);
 	vPos.y += mpInpReduxIntensity->GetSize().y + 5;
 
@@ -261,13 +256,10 @@ cVector3f cEditorWindowEntityEditBoxLight::AddPropertyRayTracedGroup(cWidgetTab*
 	vPos.y += mpInpReduxReachDerived->GetSize().y + 5;
 
 	mpInpReduxSourceRadius = CreateInputNumber(vPos, _W("Source Radius"), "", mpGroupRayTraced, 50, 0.1f);
-	vPos.y += mpInpReduxSourceRadius->GetSize().y + 5;
+	vPos.y += mpInpReduxSourceRadius->GetSize().y;
 
-	mpInpReduxFlickerOff = CreateInputNumber(vPos, _W("Flicker Off Intensity"), "", mpGroupRayTraced, 50, 0.1f);
-	vPos.y += mpInpReduxFlickerOff->GetSize().y;
-
-	// Cast shadows has no ray-traced half: the ray-traced backend shadows every
-	// light regardless of the flag (cGraphics::allLightsCastShadows).
+	// The flicker off intensity is edited on the Flicker tab, like every other
+	// shape's off value.
 	mpGroupRayTraced->SetSize(cVector2f(175, vPos.y + 10));
 
 	avPos.y += mpGroupRayTraced->GetSize().y + 5;
@@ -278,15 +270,9 @@ cVector3f cEditorWindowEntityEditBoxLight::AddPropertyRayTracedGroup(cWidgetTab*
 
 void cEditorWindowEntityEditBoxLight::UpdateRayTracedGroupState()
 {
-	if(mpInpReduxEnabled==NULL) return;
-
-	const bool bEnabled = mpInpReduxEnabled->GetValue();
-	mpInpReduxIntensity->SetCanEdit(bEnabled);
-	mpInpReduxReach->SetCanEdit(bEnabled && mpInpReduxReachDerived->GetValue()==false);
-	mpInpReduxSourceRadius->SetCanEdit(bEnabled);
-	mpInpReduxFlickerOff->SetCanEdit(bEnabled);
-	// Bool inputs have no SetCanEdit; grey the checkbox widget itself.
-	mpInpReduxReachDerived->GetInputWidget()->SetEnabled(bEnabled);
+	if(mpInpReduxReach==NULL) return;
+	// The reach is typed only when it is not derived from the intensity.
+	mpInpReduxReach->SetCanEdit(mpInpReduxReachDerived->GetValue()==false);
 }
 
 //------------------------------------------------------------
@@ -313,13 +299,6 @@ void cEditorWindowEntityEditBoxLight::AddPropertyCastShadows(cWidgetTab* apParen
 	mpInpCastShadows = CreateInputBool(vPos, _W("Cast Shadows"), "", mpGroupShadows);
 
 	vPos.y += mpInpCastShadows->GetSize().y + 5;
-
-	mpInpShadowRes = CreateInputEnum(vPos, _W("Shadow Resolution"), "", tWStringList(), mpGroupShadows);
-	mpInpShadowRes->AddValue(_W("Low"));
-	mpInpShadowRes->AddValue(_W("Medium"));
-	mpInpShadowRes->AddValue(_W("High"));
-
-	vPos.y += mpInpShadowRes->GetSize().y + 5;
 
 	mpInpShadowAffectStatic = CreateInputBool(vPos, _W("Shadows affect static"), "", mpGroupShadows);
 	vPos.y += mpInpShadowAffectStatic->GetSize().y + 5;
@@ -385,7 +364,7 @@ void cEditorWindowEntityEditBoxLight::AddPropertySetFlicker(cWidgetTab* apParent
 	vPos.y += mpInpFlickerOffPS->GetSize().y + 10;
 
 	// The ray-traced counterpart lives in the Raytraced group box.
-	mpInpFlickerOffRadius = CreateInputNumber(vPos, mpLight->IsRayTracedOnly() ? _W("Off Intensity") : _W("Off Radius"), "", mpGFlickerOff, 50, 0.1f);
+	mpInpFlickerOffRadius = CreateInputNumber(vPos, mpLight->UsesRayTracedLightClass() ? _W("Off Intensity") : _W("Off Radius"), "", mpGFlickerOff, 50, 0.1f);
 	vPos.y += mpInpFlickerOffRadius->GetSize().y + 10;
 	mpInpFlickerOffColor = CreateInputColorFrame(vPos, _W("Off Color"), "", mpGFlickerOff);
 
@@ -557,15 +536,6 @@ void cEditorWindowEntityEditBoxLight::OnUpdate(float afTimeStep)
 	if(mpGroupShadows)
 	{
 		mpInpCastShadows->SetValue(mpLight->GetCastShadows(), false);
-		tWString sValue = cString::To16Char(mpLight->GetShadowResolution());;
-		for(int i=0;i<mpInpShadowRes->GetNumValues();++i)
-		{
-			if(sValue==mpInpShadowRes->GetEnumValue(i))
-			{
-				mpInpShadowRes->SetValue(i, false);
-				break;
-			}
-		}	
 		mpInpShadowAffectStatic->SetValue(mpLight->GetShadowsAffectStatic(),false);
 		mpInpShadowAffectDynamic->SetValue(mpLight->GetShadowsAffectDynamic(),false);
 	}
@@ -600,14 +570,12 @@ void cEditorWindowEntityEditBoxLight::OnUpdate(float afTimeStep)
 
 	// Raytraced group: show the effective values whether or not they are
 	// authored, so enabling the override never moves the light.
-	if(mpInpReduxEnabled)
+	if(mpInpReduxIntensity)
 	{
-		mpInpReduxEnabled->SetValue(mpLight->HasReduxOverride(eVariableType_Float, eLightFloat_Intensity), false);
 		mpInpReduxIntensity->SetValue(mpLight->GetEffectiveIntensity(), false);
 		mpInpReduxReach->SetValue(mpLight->GetEffectiveReach(), false);
 		mpInpReduxReachDerived->SetValue(mpLight->HasReduxOverride(eVariableType_Float, eLightFloat_Radius)==false, false);
 		mpInpReduxSourceRadius->SetValue(mpLight->GetEffectiveSourceRadius(), false);
-		mpInpReduxFlickerOff->SetValue(mpLight->GetEffectiveFlickerOffValue(), false);
 		UpdateRayTracedGroupState();
 	}
 
@@ -729,11 +697,6 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 	{
 		pAction = mpEntity->CreateSetPropertyActionBool(eLightBool_CastShadows, mpInpCastShadows->GetValue());
 	}
-	// Shadow Resolution
-    else if(apInput==mpInpShadowRes)
-	{
-		pAction = mpEntity->CreateSetPropertyActionString(eLightStr_ShadowResolution, cString::To8Char(mpInpShadowRes->GetEnumValue(mpInpShadowRes->GetValue())));
-	}
 	// Shadow affect static
 	else if(apInput==mpInpShadowAffectStatic)
 	{
@@ -833,22 +796,7 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 	}
 
 	///////////////////////////
-	// Raytraced overrides. Enabling one seeds it with the value the light would
-	// have been promoted to, so the first click never changes the scene.
-	else if(apInput==mpInpReduxEnabled)
-	{
-		// One undo step for the whole photometric set, otherwise Ctrl+Z leaves
-		// the light half-overridden.
-		const bool bEnable = mpInpReduxEnabled->GetValue();
-		cEditorActionCompoundAction* pCompound = hplNew(cEditorActionCompoundAction,("Set ray-traced override"));
-		const int lIds[] = { eLightFloat_Intensity, eLightFloat_SourceRadius, eLightFloat_FlickerOffIntensity };
-		for(size_t i=0; i<sizeof(lIds)/sizeof(lIds[0]); ++i)
-		{
-			const int lSetId = mpLight->GetReduxSetPropId(eVariableType_Float, lIds[i]);
-			if(lSetId>=0) pCompound->AddAction(mpEntity->CreateSetPropertyActionBool(lSetId, bEnable));
-		}
-		pAction = pCompound;
-	}
+	// Version 2 photometry (the Re_ values of point and spot lights).
 	else if(apInput==mpInpReduxReachDerived)
 	{
 		// "Derived" is the absence of an authored reach, exactly as in the file.
@@ -871,16 +819,14 @@ bool cEditorWindowEntityEditBoxLight::WindowSpecificInputCallback(iEditorInput* 
 		pAction = mpEntity->CreateSetPropertyActionFloat(eLightFloat_SourceRadius + LightReduxPropIdOffset,
 														 mpInpReduxSourceRadius->GetValue());
 	}
-	else if(apInput==mpInpReduxFlickerOff)
-	{
-		pAction = mpEntity->CreateSetPropertyActionFloat(eLightFloat_FlickerOffIntensity + LightReduxPropIdOffset,
-														 mpInpReduxFlickerOff->GetValue());
-	}
 
-	// Off Radius (legacy) / Off Intensity (ray-traced)
+	// Off Intensity: the area light's own value, the Re_ value for point and
+	// spot lights, the retail radius only for the inert box light.
 	else if(apInput==mpInpFlickerOffRadius)
 	{
-		pAction = mpEntity->CreateSetPropertyActionFloat(mpLight->IsRayTracedOnly() ? eLightFloat_FlickerOffIntensity : eLightFloat_FlickerOffRadius,
+		pAction = mpEntity->CreateSetPropertyActionFloat(mpLight->IsRayTracedOnly() ? eLightFloat_FlickerOffIntensity
+														 : mpLight->SupportsReduxOverrides() ? eLightFloat_FlickerOffIntensity + LightReduxPropIdOffset
+														 : eLightFloat_FlickerOffRadius,
 														 mpInpFlickerOffRadius->GetValue());
 	}
 

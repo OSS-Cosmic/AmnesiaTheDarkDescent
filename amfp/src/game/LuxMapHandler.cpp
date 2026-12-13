@@ -238,7 +238,7 @@ void cLuxMapHandler::UpdateViewportRenderProperties()
 {
 	cRenderSettings *pRenderSettings = mpViewport->GetRenderSettings();
 	pRenderSettings->mbRenderWorldReflection = gpBase->mpConfigHandler->mbWorldReflection;
-	pRenderSettings->mbRenderShadows = gpBase->mpConfigHandler->mbShadowsActive;
+	pRenderSettings->mbSSAOActive = gpBase->mpConfigHandler->mbSSAOActive;
 	mpViewport->SetTemporalUpscalerSettings(gpBase->mpConfigHandler->mSuperSampling);
 }
 

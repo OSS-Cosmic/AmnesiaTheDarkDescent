@@ -364,7 +364,6 @@ namespace hpl {
 
 			//Create entity
 			mpEntity = apWorld->CreateMeshEntity(asName, mpMesh, mbLoadAsStatic);
-			mpEntity->SetRendererMask(mlInstanceRendererMask);
 			
 			if(mpMesh->GetSkeleton()!=NULL)
 				mpEntity->SetMatrix(cMath::MatrixScale(mvScale));
@@ -485,12 +484,6 @@ namespace hpl {
 					const tString sEntityType = pEntityElem->Value();
 					iEntity3D *pEntity = NULL;
 
-					// Child objects tagged for the other renderer backend are not created.
-					// Lights are exempt from this filter: they carry both backends'
-					// tuning and their mask gates rendering, not creation.
-					if(cEngineFileLoading::IsElementEnabledForWorld(pEntityElem, apWorld)==false)
-						continue;
-
 					/////////////////////////
 					// Particle System
 					if(sEntityType == "ParticleSystem")
@@ -547,10 +540,6 @@ namespace hpl {
 					// Add to list and scale!
 					if(pEntity)
 					{
-						// Children belong only to the renderers their instance does.
-						iRenderable *pRenderable = dynamic_cast<iRenderable*>(pEntity);
-						if(pRenderable) pRenderable->SetRendererMask(pRenderable->GetRendererMask() & mlInstanceRendererMask);
-
 						//Scale the local position accoringly!
 						cVector3f vPos = pEntity->GetLocalPosition();
 						pEntity->SetPosition(vPos * mvScale);

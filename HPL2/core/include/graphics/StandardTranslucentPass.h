@@ -105,19 +105,18 @@ public:
             std::span<iRenderable *>, cFrustum *, cWorld *,
             RIProgram::DescriptorBinding *frameBinding,
             RIProgram::DescriptorBinding *fogBinding,
-            RITextureView *standardShadowView,
-            RISharedPointer<RIBuffer> *pointLights,
-            RISharedPointer<RIBuffer> *spotLights, uint32_t pointLightCount,
-            uint32_t spotLightCount, const OcclusionCull *cull = nullptr);
+            const OcclusionCull *cull = nullptr);
   // Main-viewport call shape, unchanged for existing callers.
   bool Draw(cGraphics::FrameContext *, cViewport::StandardViewportState *,
             uint32_t imageIndex, std::span<iRenderable *>, cFrustum *, cWorld *,
             RIProgram::DescriptorBinding *, RIProgram::DescriptorBinding *,
-            RITextureView *,
-            RISharedPointer<RIBuffer> *,
-            RISharedPointer<RIBuffer> *, uint32_t, uint32_t,
             const OcclusionCull *cull = nullptr);
+  // Borrowed from the renderer: lit translucents add its indirect diffuse.
+  // Null leaves them direct-lit only. Its sampling bindings are required by
+  // the shader, so the renderer only hands over a loaded instance.
+  void SetIndirectLighting(struct StandardRadianceCascadeTargets *gi) { m_rcTargets = gi; }
 private:
+  struct StandardRadianceCascadeTargets *m_rcTargets = nullptr;
   cGraphics *mpGraphics;
   cResources *mpResources;
   std::shared_ptr<RIProgram> m_program;

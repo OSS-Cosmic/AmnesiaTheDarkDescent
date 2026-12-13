@@ -242,7 +242,15 @@ public void pathTraceHandleHit(TriangleHit triangleHit, inout ScatterPayload sca
                                            sd.surfaceFootprintW, lightIdx,
                                            origin, Ldir, LiNdotL))
             {
-                float3 perLight = evalBrdf(s, V, Ldir) * LiNdotL;
+                // Diffuse lobe from evalBrdf with the specular lobe off; the
+                // light's highlight as the direct pass shades it (legacy
+                // per-light specular amount, no Fresnel).
+                SurfaceBRDF sDiffuse = s;
+                sDiffuse.hasSpecular = false;
+                float3 f = evalBrdf(sDiffuse, V, Ldir) +
+                           evalSpecularNoFresnel(s, V, Ldir) *
+                               getLight(lightIdx).getSpecularScale();
+                float3 perLight = f * LiNdotL;
                 scatterPayload.radiance += scatterPayload.thp * (perLight * invPdf);
             }
         }
