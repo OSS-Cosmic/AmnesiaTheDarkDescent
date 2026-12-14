@@ -609,7 +609,9 @@ bool cStandardRadianceCascades::Record(RICmd *cmd, uint32_t frameIndex,
                      RIDescriptor::storageBuffer(dev, buffer.Get(), 0, bytes, stride, false, true));
     };
     storage("gRcCache", targets.cache, cacheBytes, 4);
-    storage("gRcDirections", targets.directions, directionBytes, 16);
+    // Writers index it as flat uint words (Metal has no atomics on a uint4
+    // component); the resolve-time read binding keeps the uint4 stride.
+    storage("gRcDirections", targets.directions, directionBytes, 4);
     storage("gRcLights", targets.lights, lightBytes, 4);
     storage("gRcDispatch", targets.dispatchArgs, 16, 4);
     storage("gRcRayCount", targets.rayCount, 4u * constants.baseSlots, 4);
