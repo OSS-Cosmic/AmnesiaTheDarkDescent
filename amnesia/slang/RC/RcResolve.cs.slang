@@ -34,10 +34,10 @@ void rcMergeProbes(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
     for (uint i=lane; i<side*side; i+=64)
     {
         uint at = 2u*(rcDirOffset(slot,c)+i);
-        uint4 sum = gRcDirections[at];
-        gRcDirections[at] = uint4(0);
+        uint4 sum = rcDirLoad(at);
+        rcDirStore(at,uint4(0));
         uint4 old = uint4(0);
-        if (!fresh) old = gRcDirections[at+1];
+        if (!fresh) old = rcDirLoad(at+1);
         float4 interval = rcUnpack(old.xy);
         float previous = rcMergeHistory(rcDecodeQuality(rcUnpack(old.zw).a),rcMergeCap(c));
         float count = float(sum.w & 65535u);
@@ -75,13 +75,13 @@ void rcMergeProbes(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
                 {
                     uint2 d = start+uint2(k&1u,k>>1u);
                     uint index = first+d.y*nextSide+d.x;
-                    float4 sample = rcUnpack(gRcDirections[2*index+1].zw);
+                    float4 sample = rcUnpack(rcDirLoad(2*index+1).zw);
                     float w = weights[j]*rcQualityWeight(sample.a);
                     far += w*float4(sample.rgb,1);
                 }
             }
         }
         float3 color = rcMergeInterval(interval,float4(far.rgb/max(far.a,1e-5f),1)).rgb;
-        gRcDirections[at+1] = uint4(rcPack(interval),rcPack(float4(color,rcEncodeQuality(min(quality,rcMergeCap(c))))));
+        rcDirStore(at+1,uint4(rcPack(interval),rcPack(float4(color,rcEncodeQuality(min(quality,rcMergeCap(c)))))));
     }
 }

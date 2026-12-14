@@ -26,7 +26,7 @@ void rcAge(uint3 id : SV_DispatchThreadID)
         while (slot >= rcSlotStart(c+1u,gRc.baseSlots)) ++c;
         uint first = rcDirOffset(slot,c);
         for (uint j=0; j<rcSide(c)*rcSide(c); ++j)
-            gRcDirections[2*(first+j)] = uint4(0);
+            rcDirStore(2*(first+j),uint4(0));
     }
     else if (gRc.tick-gRcCache[p+3] >= rcLifetime(gRc.pixelStride) && gRcCache[p] != 0u)
         gRcCache[p] = 2u; // deleted, continue searching through this slot

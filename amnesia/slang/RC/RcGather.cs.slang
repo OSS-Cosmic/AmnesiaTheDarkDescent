@@ -14,7 +14,7 @@ void rcGather(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
     float3 v = rcDecode((float2(lane&3u,lane>>2u)+0.5f)*0.25f);
     float inv = rsqrt(dot(v,v));
     directions[lane] = float4(v*inv,inv*inv*inv);
-    samples[lane] = rcUnpack(gRcDirections[2*(rcDirOffset(slot,0)+lane)+1].zw);
+    samples[lane] = rcUnpack(rcDirLoad(2*(rcDirOffset(slot,0)+lane)+1).zw);
     GroupMemoryBarrierWithGroupSync();
     float4 result = float4(0);
     float total = 0;
