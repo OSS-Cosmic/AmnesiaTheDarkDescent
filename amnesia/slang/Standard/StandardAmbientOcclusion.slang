@@ -23,15 +23,20 @@ public struct AOConstants {
   public uint2 viewportDim;
   public uint2 quarterDim;
   public float2 viewportTexel;
+  // Options-menu quality/strength (cStandardAmbientOcclusionPass presets).
+  public uint numDirections;
+  public uint numSteps;
+  public float strength;
+  public float pad0;
 };
 
 public static const float RADIUS = 1.3f;
 public static const float NEG_INV_RADIUS_SQUARED = -1.0f / (RADIUS * RADIUS);
 public static const float VIEW_COS_BIAS = 0.3f;
 public static const float SMALL_SCALE_AO_AMOUNT = 1.0f;
-public static const float LARGE_SCALE_AO_AMOUNT = 1.0f;
-public static const uint NUM_DIRECTIONS = 9;
-public static const uint NUM_STEPS = 10;
+public static const float LARGE_SCALE_AO_AMOUNT = 0.35f; // RC covers large-scale occlusion
+// Direction/step counts come from AOConstants (options-menu quality preset).
+public static const uint MAX_DIRECTIONS = 32;
 
 // (cos(rand), sin(rand), rand)
 public static const float3 JITTER[32] = {

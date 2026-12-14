@@ -85,15 +85,17 @@ void csMain(uint3 did : SV_DispatchThreadID)
     const float smallScaleAOFactor = SMALL_SCALE_AO_AMOUNT * aoScaleFactor * 2.0f;
     const float largeScaleAOFactor = LARGE_SCALE_AO_AMOUNT * aoScaleFactor;
 
-    const float stepSizePixels = (radiusPixels / 4.0f) / float(NUM_STEPS + 1);
-    const float alpha = (2.0f * 3.14159265359f) / float(NUM_DIRECTIONS);
+    const uint numDirections = clamp(c.numDirections, 1u, MAX_DIRECTIONS);
+    const uint numSteps = clamp(c.numSteps, 1u, 32u);
+    const float stepSizePixels = (radiusPixels / 4.0f) / float(numSteps + 1);
+    const float alpha = (2.0f * 3.14159265359f) / float(numDirections);
     // Per SLICE first. Hashing did.xy alone handed all 16 pixels of a 4x4 block
     // the same rotation, so the noise changed only between blocks -- the grid.
     const float3 jitter = JITTER[standardAoJitterIndex(did.xy, sliceIndex)];
 
     float smallScaleAO = 0.0f;
     float largeScaleAO = 0.0f;
-    for (uint directionIndex = 0; directionIndex < NUM_DIRECTIONS; ++directionIndex)
+    for (uint directionIndex = 0; directionIndex < numDirections; ++directionIndex)
     {
         const float angle = alpha * float(directionIndex);
         const float2 direction = RotateDirection(float2(cos(angle), sin(angle)), jitter.xy);
@@ -102,7 +104,7 @@ void csMain(uint3 did : SV_DispatchThreadID)
 
         AccumulateAO(smallScaleAO, rayPixels, sliceIndex, fullResPos, stepSizePixels,
                      direction, viewPos, viewNormal, negInvR2);
-        for (uint stepIndex = 1; stepIndex < NUM_STEPS; ++stepIndex)
+        for (uint stepIndex = 1; stepIndex < numSteps; ++stepIndex)
         {
             AccumulateAO(largeScaleAO, rayPixels, sliceIndex, fullResPos, stepSizePixels,
                          direction, viewPos, viewNormal, negInvR2);
@@ -110,6 +112,6 @@ void csMain(uint3 did : SV_DispatchThreadID)
     }
 
     float ao = smallScaleAO * smallScaleAOFactor + largeScaleAO * largeScaleAOFactor;
-    ao /= float(NUM_DIRECTIONS * NUM_STEPS);
-    aoQuarterTexture[uint3(did.xy, sliceIndex)] = saturate(1.0f - ao * 2.0f);
+    ao /= float(numDirections * numSteps);
+    aoQuarterTexture[uint3(did.xy, sliceIndex)] = saturate(1.0f - ao * 2.0f * max(c.strength, 0.0f));
 }

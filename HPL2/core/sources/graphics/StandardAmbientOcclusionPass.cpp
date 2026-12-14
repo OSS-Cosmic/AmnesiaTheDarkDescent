@@ -10,6 +10,8 @@
 #include "resources/Resources.h"
 #include "system/Hasher.h"
 
+#include <algorithm>
+
 #include <array>
 #include <functional>
 #include <vector>
@@ -83,7 +85,7 @@ void cStandardAmbientOcclusionPass::DestroyData() {
 bool cStandardAmbientOcclusionPass::Render(
     cGraphics::FrameContext *frame, RICmd *cmd, uint32_t frameIndex,
     cViewport::StandardViewportState *state, uint32_t image, cFrustum *frustum,
-    RIProgram::DescriptorBinding *frameBinding) {
+    RIProgram::DescriptorBinding *frameBinding, int quality, int strength) {
   (void)frame;
   if (!IsLoaded() || !m_programs[1] || !m_programs[2] || !cmd || !state ||
       !frustum || !frameBinding || state->width == 0 || state->height == 0)
@@ -110,7 +112,16 @@ bool cStandardAmbientOcclusionPass::Render(
     uint32_t viewportWidth, viewportHeight;
     uint32_t quarterWidth, quarterHeight;
     float viewportTexelX, viewportTexelY;
+    uint32_t numDirections, numSteps;
+    float strength;
+    float pad0;
   };
+
+  // Options-menu presets. High is the original enhanced HBAO sample count.
+  struct QualityPreset { uint32_t directions, steps; };
+  static constexpr QualityPreset kQuality[] = {{4, 4}, {6, 6}, {9, 10}};
+  static constexpr float kStrength[] = {0.5f, 1.0f, 1.5f};
+  const QualityPreset preset = kQuality[std::clamp(quality, 1, 3) - 1];
 
   const cMatrixf &projMat = frustum->GetProjectionMatrix();
   float tanHalfFOVY = 1.0f / projMat.m[1][1];
@@ -131,6 +142,10 @@ bool cStandardAmbientOcclusionPass::Render(
   aoConst.quarterHeight = (state->height + 3) / 4;
   aoConst.viewportTexelX = 1.0f / state->width;
   aoConst.viewportTexelY = 1.0f / state->height;
+  aoConst.numDirections = preset.directions;
+  aoConst.numSteps = preset.steps;
+  aoConst.strength = kStrength[std::clamp(strength, 0, 2)];
+  aoConst.pad0 = 0.0f;
 
   const uint32_t groupsX = (aoConst.quarterWidth + 15) / 16;
   const uint32_t groupsY = (aoConst.quarterHeight + 15) / 16;

@@ -165,6 +165,9 @@ private:
 
 	// Indirect lighting quality: item index is iRenderer's 0 (off) .. 3 (high).
 	cWidgetComboBox *mpCBIndirectLighting;
+	// SSAO: item 0 off, 1..3 = SSAOQuality. Strength: item = SSAOStrength.
+	cWidgetComboBox *mpCBSSAO;
+	cWidgetComboBox *mpCBSSAOStrength;
 	cWidgetComboBox *mpCBTemporalUpscaler;
 	cWidgetComboBox *mpCBTemporalUpscalerQuality;
 	cWidgetComboBox *mpCBRenderScale;
@@ -199,7 +202,6 @@ private:
 	cWidgetCheckBox *mpChBSepia;
 	cWidgetCheckBox *mpChBRadialBlur;
 	cWidgetCheckBox *mpChBColorGrading;
-	cWidgetCheckBox *mpChBSSAO;
 
 	cWidgetLabel	*mpLGamma;
 	cWidgetSlider	*mpSGamma;

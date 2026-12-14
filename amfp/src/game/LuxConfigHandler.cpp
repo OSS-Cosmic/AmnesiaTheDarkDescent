@@ -27,6 +27,8 @@
 #include "LuxHelpFuncs.h"
 #include "graphics/Graphics.h"
 
+#include <algorithm>
+
 // TODO: there is some cleanup to do here
 
 static const float gvRenderScalePresets[] = {1.0f, 0.90f, 0.75f, 0.66f, 0.50f, 0.33f};
@@ -114,6 +116,8 @@ void cLuxConfigHandler::LoadMainConfig()
 
 	// SSAO
 	mbSSAOActive =		gpBase->mpMainConfig->GetBool("Graphics","SSAOActive", true);
+	mlSSAOQuality =		std::clamp(gpBase->mpMainConfig->GetInt("Graphics","SSAOQuality", 3), 1, 3);
+	mlSSAOStrength =	std::clamp(gpBase->mpMainConfig->GetInt("Graphics","SSAOStrength", 1), 0, 2);
 	mlSSAOSamples =		gpBase->mpMainConfig->GetInt("Graphics","SSAOSamples", 8);
 	mlSSAOResolution =	gpBase->mpMainConfig->GetInt("Graphics","SSAOResolution", 0);
 	
@@ -184,6 +188,8 @@ void cLuxConfigHandler::SaveMainConfig()
 	gpBase->mpMainConfig->SetFloat("Graphics","TextureAnisotropy", mfTextureAnisotropy);
 
 	gpBase->mpMainConfig->SetBool("Graphics","SSAOActive",mbSSAOActive);
+	gpBase->mpMainConfig->SetInt("Graphics","SSAOQuality",mlSSAOQuality);
+	gpBase->mpMainConfig->SetInt("Graphics","SSAOStrength",mlSSAOStrength);
 	gpBase->mpMainConfig->SetInt("Graphics","SSAOResolution",mlSSAOResolution);
 	gpBase->mpMainConfig->SetInt("Graphics","SSAOSamples",mlSSAOSamples);
 	

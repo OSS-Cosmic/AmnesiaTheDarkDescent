@@ -23,7 +23,8 @@ public:
 
   bool Render(cGraphics::FrameContext *frame, RICmd *cmd, uint32_t frameIndex,
               cViewport::StandardViewportState *state, uint32_t image,
-              cFrustum *frustum, RIProgram::DescriptorBinding *frameBinding);
+              cFrustum *frustum, RIProgram::DescriptorBinding *frameBinding,
+              int quality, int strength);
 
 private:
   cGraphics *mpGraphics;

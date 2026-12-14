@@ -105,17 +105,26 @@ float4 standardLightPixel(V v)
     uint aoWidth, aoHeight;
     standardAmbientOcclusionInput.GetDimensions(aoWidth, aoHeight);
     uint2 aoPixel = min(pixel, uint2(max(aoWidth, 1u) - 1u, max(aoHeight, 1u) - 1u));
-    float ao = standardAmbientOcclusionInput.Load(int3(aoPixel, 0)).x;
+    float surfaceAo = standardAmbientOcclusionInput.Load(int3(aoPixel, 0)).x;
+#if defined(STANDARD_RC)
+    // RC traces exact direct shadows and occludes indirect at cascade scale, so
+    // AO only attenuates the indirect terms below; folding it into albedo would
+    // darken lit surfaces and double the cascades' large-scale occlusion.
+    const float albedoAo = 1.0f;
+#else
+    // No-RC fallback has no indirect term: keep the base game's albedo multiply.
+    const float albedoAo = surfaceAo;
+#endif
     float3 albedo = color.rgb;
     bool decalTouched = any(decalMul != float3(1.0f)) || any(decalAdd != float3(0.0f));
-    if (decalTouched || ao != 1.0f)
+    if (decalTouched || albedoAo != 1.0f)
     {
         float3 albedoDisplay = linearToSRGB(max(albedo, 0.0f));
         if (decalTouched)
             albedoDisplay = saturate(albedoDisplay * decalMul + decalAdd);
-        albedo = sRGBToLinear(albedoDisplay * ao);
+        albedo = sRGBToLinear(albedoDisplay * albedoAo);
     }
-    surface.color = albedo; // pre-light material color, decals and AO applied
+    surface.color = albedo; // pre-light material color, decals (and fallback AO) applied
     surface.position = position.xyz;
     surface.uv = uv;
     surface.specular = specular;
@@ -195,7 +204,8 @@ float4 standardLightPixel(V v)
     }
 
 #if defined(STANDARD_RC)
-    float3 indirect = rcIndirect(surface.position,brdf.N);
+    // Screen-space AO supplies contact occlusion below the cascade cell size.
+    float3 indirect = rcIndirect(surface.position,brdf.N) * surfaceAo;
     // Diffuse and specular visibility are separate ratios: an occluded light's
     // highlight must not survive on other lights' diffuse visibility.
     float3 visibility = float3(1), specularVisibility = float3(1);
@@ -212,7 +222,9 @@ float4 standardLightPixel(V v)
         float noV = saturate(dot(brdf.N, V));
         float2 sb = rcEnvBrdfScaleBias(noV, brdf.rough);
         float3 env = saturate(brdf.F0 * sb.x + sb.y);
-        indirectSpecular = rcSpecular(surface.position, reflect(-V, brdf.N), brdf.rough) * env;
+        // Specular occlusion from AO (Lagarde & de Rousiers 2014).
+        float specularAo = saturate(pow(noV + surfaceAo, exp2(-16.0f * sqrt(brdf.rough) - 1.0f)) - 1.0f + surfaceAo);
+        indirectSpecular = rcSpecular(surface.position, reflect(-V, brdf.N), brdf.rough) * env * specularAo;
     }
     if (gRc.shadowDebug == 7u)
         return float4(float3(gRcVisibility.Load(int4(pixel, 1, 0)).a), 1.0f);

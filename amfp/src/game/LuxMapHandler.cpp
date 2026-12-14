@@ -240,6 +240,8 @@ void cLuxMapHandler::UpdateViewportRenderProperties()
 	cRenderSettings *pRenderSettings = mpViewport->GetRenderSettings();
 	pRenderSettings->mbRenderWorldReflection = gpBase->mpConfigHandler->mbWorldReflection;
 	pRenderSettings->mbSSAOActive = gpBase->mpConfigHandler->mbSSAOActive;
+	pRenderSettings->mlSSAOQuality = gpBase->mpConfigHandler->mlSSAOQuality;
+	pRenderSettings->mlSSAOStrength = gpBase->mpConfigHandler->mlSSAOStrength;
 	mpViewport->SetTemporalUpscalerSettings(gpBase->mpConfigHandler->mSuperSampling);
 }
 

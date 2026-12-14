@@ -83,6 +83,9 @@ public:
 	int mlIndirectLighting;
 
 	bool mbSSAOActive;
+	// [Graphics] SSAOQuality 1 low .. 3 high, SSAOStrength 0 low .. 2 high (Standard AO).
+	int mlSSAOQuality;
+	int mlSSAOStrength;
 	int mlSSAOSamples;
 	int mlSSAOResolution; //0= medium(div2), 1=high (same as screen resolution)
 	

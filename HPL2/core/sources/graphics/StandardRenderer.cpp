@@ -2387,7 +2387,9 @@ void cStandardRenderer::Draw(cGraphics::FrameContext *cntx, cViewport *viewport,
       m_ambientOcclusionLoaded) {
     aoRendered = m_ambientOcclusion->Render(cntx, &mpGraphics->primary.cmds[0],
                                             mpGraphics->frameIndex, state,
-                                            index, apFrustum, &frameBinding);
+                                            index, apFrustum, &frameBinding,
+                                            apSettings->mlSSAOQuality,
+                                            apSettings->mlSSAOStrength);
   }
   // From here on the render depth sits in SHADER_RESOURCE. Every exit must hand
   // it back in DEPTH_ATTACHMENT_OPTIMAL, the same contract as

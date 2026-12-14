@@ -95,6 +95,9 @@ public:
   ////////////////////////////
   // Light settings
   bool mbSSAOActive;
+  // Standard AO presets: quality 1 low .. 3 high, strength 0 low .. 2 high.
+  int mlSSAOQuality = 3;
+  int mlSSAOStrength = 1;
 
   ////////////////////////////
   // Output
