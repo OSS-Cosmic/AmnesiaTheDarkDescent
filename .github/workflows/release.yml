@@ -19,6 +19,10 @@ on:
         description: 'Push Amnesia: A Machine for Pigs to itch.io'
         type: boolean
         default: true
+      publish_macos:
+        description: 'Build and publish macOS (arm64) alongside Linux and Windows'
+        type: boolean
+        default: true
 
 env:
   AMNESIA_ITCH_TARGET: mpollind/amnesia-the-dark-descent-redux
@@ -39,8 +43,18 @@ jobs:
       name_suffix: -${{ github.event.inputs.tag }}
       build_version: ${{ github.event.inputs.tag }}
 
+  macos:
+    if: ${{ inputs.publish_macos }}
+    uses: ./.github/workflows/macos-build.yml
+    with:
+      config: release
+      name_suffix: -${{ github.event.inputs.tag }}
+      build_version: ${{ github.event.inputs.tag }}
+
   publish:
-    needs: [linux, windows]
+    needs: [linux, windows, macos]
+    # Run when macOS was skipped by the input, but never after a failed build.
+    if: ${{ !cancelled() && needs.linux.result == 'success' && needs.windows.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -51,10 +65,12 @@ jobs:
       # The build workflows upload one artifact per game per platform:
       #   {linux,win}-x86_64-release-<tag>        (TDD)
       #   amfp-{linux,win}-x86_64-release-<tag>   (AMFP)
+      #   macos-arm64-release-<tag>               (TDD)
+      #   amfp-macos-arm64-release-<tag>          (AMFP)
       - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
-          pattern: '*-x86_64-release-${{ github.event.inputs.tag }}'
+          pattern: '*-release-${{ github.event.inputs.tag }}'
           path: artifacts
 
       # Unpack into per-game, per-platform trees. butler pushes a directory,
@@ -63,6 +79,7 @@ jobs:
       - name: Stage payloads
         env:
           TAG: ${{ github.event.inputs.tag }}
+          PUBLISH_MACOS: ${{ inputs.publish_macos }}
         run: |
           set -euo pipefail
           mkdir -p release
@@ -93,6 +110,16 @@ jobs:
           TOML
           }
 
+          # macOS has no editors yet (premake/tools.lua skips them there).
+          write_play_manifest() {
+            local dir="$1" game="$2"
+            cat > "${dir}/.itch.toml" <<TOML
+          [[actions]]
+          name = "play"
+          path = "${game}"
+          TOML
+          }
+
           # stage_game <stage dir> <artifact prefix> <executable> <resources dir>
           stage_game() {
             local stage="$1" prefix="$2" game="$3" resources="$4"
@@ -117,6 +144,18 @@ jobs:
 
             tar -C "${stage}/linux" -zcf "release/${game}-linux-x86_64-${TAG}.tar.gz" .
             (cd "${stage}/windows" && zip -qr "${GITHUB_WORKSPACE}/release/${game}-win-x86_64-${TAG}.zip" .)
+
+            if [[ "${PUBLISH_MACOS}" == "true" ]]; then
+              local mac_name="${prefix}macos-arm64-release-${TAG}"
+              mkdir -p "${stage}/macos"
+              # tar keeps the executable bits that butler and the itch app need.
+              tar -xzf "artifacts/${mac_name}/${mac_name}.tar.gz" -C "${stage}/macos"
+              write_play_manifest "${stage}/macos" "${game}"
+              if [[ -d "${resources}" ]]; then
+                cp -a "${resources}/." "${stage}/macos/"
+              fi
+              tar -C "${stage}/macos" -zcf "release/${game}-macos-arm64-${TAG}.tar.gz" .
+            fi
           }
 
           stage_game stage/amnesia ""      Amnesia     amnesia/resources
@@ -143,6 +182,9 @@ jobs:
           set -euo pipefail
           butler push stage/amnesia/linux   "${AMNESIA_ITCH_TARGET}:linux${SUFFIX}"   --userversion "$TAG"
           butler push stage/amnesia/windows "${AMNESIA_ITCH_TARGET}:windows${SUFFIX}" --userversion "$TAG"
+          if [[ -d stage/amnesia/macos ]]; then
+            butler push stage/amnesia/macos "${AMNESIA_ITCH_TARGET}:osx${SUFFIX}" --userversion "$TAG"
+          fi
           butler status "${AMNESIA_ITCH_TARGET}"
 
       - name: Push AMFP to itch.io
@@ -155,6 +197,9 @@ jobs:
           set -euo pipefail
           butler push stage/amfp/linux   "${AMFP_ITCH_TARGET}:linux${SUFFIX}"   --userversion "$TAG"
           butler push stage/amfp/windows "${AMFP_ITCH_TARGET}:windows${SUFFIX}" --userversion "$TAG"
+          if [[ -d stage/amfp/macos ]]; then
+            butler push stage/amfp/macos "${AMFP_ITCH_TARGET}:osx${SUFFIX}" --userversion "$TAG"
+          fi
           butler status "${AMFP_ITCH_TARGET}"
 
       - name: Publish GitHub release
